@@ -274,6 +274,15 @@ test(
           continue;
         }
 
+        if (classification === "patient-portal-cancellation") {
+          assert.ok(entry.body.includes("supabase.auth.getUser"));
+          assert.ok(entry.body.includes("email_confirmed_at"));
+          assert.ok(entry.body.includes("normalizedEmail: email"));
+          assert.ok(entry.body.includes("portalAccessEnabled: true"));
+          assert.ok(entry.body.includes("appointments: {"));
+          continue;
+        }
+
         if (classification === "delegated-owner") {
           assert.ok(entry.body.includes("mutateMembership"));
           assert.ok(source.includes("requireClinicRole"));
