@@ -87,3 +87,23 @@ The helper appears to support the Storage policies, but direct RPC exposure need
 6. Keep production payments, refunds, WhatsApp sends, scheduled live delivery, and production environment changes disabled without separate explicit approval.
 
 This snapshot is read-only evidence, not a production tenant-isolation certification. The guarded two-clinic integration suite and independent review remain outstanding.
+
+## 7. Follow-up read-only verification — 2026-11-28
+
+A second read-only check was performed against both the production project `dentalflow-production` and staging project `dentalflow-staging`.
+
+### Effective billing grants rechecked
+
+For each of the three tables above, `has_table_privilege` returned `true` for **SELECT, INSERT, UPDATE, DELETE, and TRUNCATE** for each of `anon`, `authenticated`, and `service_role` in **both** projects (9 table/role combinations per environment). The query's own session reported `current_user = postgres` and `session_user = postgres` in both projects.
+
+### Prisma migration ledger rechecked
+
+A read-only query of `public."_prisma_migrations"` confirmed that the latest completed migration visible in production remains `20261121150000_revoke_remaining_clinic_api_grants`. The latest completed migration visible in staging is `20261121120000_indian_insurance_policy_fields` (the subsequent `20261121150000_revoke_remaining_clinic_api_grants` row is also present). The target migration `20261125203000_revoke_billing_data_api_grants` is not applied in either environment.
+
+### Runtime-role observation remains inconclusive
+
+A read-only `pg_stat_activity` snapshot in both environments showed system/service sessions (`authenticator` / PostgREST, `pgbouncer`, `mgmt-api`, `pg_net`, and `supabase_admin`) but no identifiable DentalFlow Prisma/Vercel application connection at the instant queried. Vercel environment-variable metadata confirms that `DATABASE_URL` and `DIRECT_URL` are configured for Production and Preview, but their secret values were not retrieved or inspected. The presence of these variables does not identify the database login role or prove the deployed application's actual connection path.
+
+**Conclusion:** the runtime role/connection path remains **UNVERIFIED**. Do not infer it from this `postgres` inspection session, environment-variable names, or the existence of a server-side service-role key. Keep the billing grant migration unapplied until the runtime connection role, pooling mode, and server-only access requirements are independently established and the user explicitly approves the migration window.
+
+No database state was modified by these checks.
