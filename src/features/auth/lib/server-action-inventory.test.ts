@@ -150,11 +150,11 @@ type ActionEntry = {
 };
 
 function getExportedActions(source: string): ActionEntry[] {
-  const matches = [
-    ...source.matchAll(
+  const matches = Array.from(
+    source.matchAll(
       /export\s+(?:async\s+)?function\s+([A-Za-z0-9_]+)|export\s+const\s+([A-Za-z0-9_]+)\s*=/g,
     ),
-  ];
+  );
 
   return matches.map((match, index) => {
     const name = match[1] ?? match[2];
