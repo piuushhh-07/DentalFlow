@@ -9,13 +9,13 @@
 
 ### GitHub PR task count
 
-The actual PRs in the tracked range `#140–#229` total **88 PR-sized changes**:
+The actual PRs in the tracked range `#140–#232` total **91 PR-sized changes**:
 
-- **85 merged** (through PR #228)
-- **1 open** (#229 — complete Server Action inventory regression test; GitHub Actions is running)
-- **2 closed without merge** (#152 — superseded by #216; #227 — superseded by current-master replacement #229)
+- **87 merged** (85 through PR #228, plus PRs #230 and #231)
+- **1 open** (#232 — current-master Server Action inventory regression; GitHub Actions run `46172709645` is in progress on head `1b050cbdabb65a65e253b40cbd163906a85c2d96`)
+- **3 closed without merge** (#152 — superseded by merged PR #216; #227 — superseded by #229; #229 — superseded by current-master replacement #232)
 
-This is a count of actual PRs, not the numeric range length, not all product tasks, and not a percentage of production readiness. Counts were checked against GitHub PR states on 2026-11-28.
+This is a count of actual PRs, not the numeric range length, not all product tasks, and not a percentage of production readiness. Counts checked against GitHub PR states on 2026-11-28.
 
 ### Latest verified changes
 
@@ -35,8 +35,12 @@ This is a count of actual PRs, not the numeric range length, not all product tas
 - **PR #226 — progress and tenant audit evidence refresh:** merged; GitHub Actions run `46168988351` passed all stages, including build.
 - **PR #227 — initial Server Action inventory test:** closed without merge. Its first CI attempt failed TypeScript iteration compatibility and subsequent formatting; it was superseded because its branch diverged from current master.
 - **PR #228 — follow-up read-only billing grant verification:** merged; GitHub Actions run `46169760199` passed all stages, including build. Fresh read-only checks confirmed SELECT/INSERT/UPDATE/DELETE/TRUNCATE remain effective for all three Data API roles on the three billing tables in both staging and production. Both Prisma migration ledgers still lack `20261125203000_revoke_billing_data_api_grants`. No identifiable DentalFlow Prisma/Vercel connection appeared in the instantaneous `pg_stat_activity` snapshots; the runtime role remains unverified. A full sweep of every ordinary public table found only these three billing tables with any effective SELECT/INSERT/UPDATE/DELETE/TRUNCATE privilege for the three API roles. Supabase Security Advisor also reports 66 INFO RLS-enabled/no-policy findings, one authenticated-executable SECURITY DEFINER Storage RPC warning, and a staging-only leaked-password-protection warning; see the appended audit section for exact privilege and function checks.
-- **PR #229 — complete Server Action inventory regression test:** open. It expands the source inventory from 23 modules / 91 exports to **30 modules / 105 exports**, adding seven `"use server"` files previously omitted. CI run `46170112586` failed because the patient-cancellation action's portal-specific trust model was not classified. After adding that exception, run `46170280014` passed unit tests, typecheck, lint, and Prisma validation but failed formatting. The test and catalog formatting were corrected; latest-head run `46170658416` is queued. Merge only after all checks pass on the exact head.
-- **Vercel preview builds:** failing due the current build-rate-limit response. This is separate from GitHub Actions and is not treated as source-code failure.
+- **PR #229 — complete Server Action inventory regression test:** closed without merge. Its branch became stale while the inventory test was being corrected and was replaced from current master by PR #232.
+- **PR #230 — progress tracker refresh:** merged. It established this roadmap as the living progress tracker; current counts and later PRs are refreshed in this revision.
+- **PR #231 — tenant page/loader access inventory:** merged. It catalogs 29 clinic-scoped page/export handlers plus the health and Auth callback routes, including observed guard markers and direct Prisma model references. This is static discovery evidence only; indirect repository calls and per-query authorization remain to be reviewed.
+- **PR #232 — complete Server Action inventory regression test:** open. It adds an automatic scan for all `"use server"` TypeScript modules and updates the catalog to **30 modules / 105 exports**, including seven previously omitted modules. GitHub Actions run `46172709645` is **in progress** on exact head `1b050cbdabb65a65e253b40cbd163906a85c2d96`; do not merge until all required GitHub Actions checks pass on that exact head. This is a static inventory/guard-presence regression, not proof that all action queries are clinic-scoped.
+- **PR #152 — Razorpay streaming body limit:** closed without merge because its long-lived branch became stale and CI did not pass. The same fix was recreated from current master in PR #216, which is merged (head `6d0ff442a377fc131346ffd66652548306ffe137`, merge `5f66a1e13ac024d6441fd21ae52e3ce84849e7b3`). The replacement, not #152, is the completed work item.
+- **Vercel preview builds:** remain rate-limited by the current build quota. This is separate from GitHub Actions and is not treated as source-code failure.
 
 ### Current production security blocker — **P0 / NOT APPROVED TO CHANGE**
 
@@ -71,11 +75,11 @@ This is a production configuration gap relative to current master. It is not pro
 
 ### P0.1 Tenant isolation proof — **PARTIAL / NOT CLOSED**
 
-Existing evidence includes server-side membership/role guards, clinic-scoped repositories, composite relationships, selected two-clinic integration assertions, raw SQL audit work, insurance Storage checks, and the #213 Data API grant test across 28 tables. PR #229 (open) adds a static regression inventory for 30 Server Action modules / 105 exports; it does not prove each action's query scope or authorization correctness.
+Existing evidence includes server-side membership/role guards, clinic-scoped repositories, composite relationships, selected two-clinic integration assertions, raw SQL audit work, insurance Storage checks, and the #213 Data API grant test across 28 tables. PR #232 (open; CI pending) proposes a static regression inventory for 30 Server Action modules / 105 exports; PR #231 has merged the complementary static page/loader inventory for 29 clinic-scoped handlers. Neither inventory proves each action or loader's query scope or authorization correctness.
 
 Remaining work:
 
-1. Complete the per-export authorization and data-flow review for all 105 Server Action functions across 30 modules (the expanded catalog is proposed in open PR #229); the module/export inventory exists, but each export still needs its trusted clinic source, guard, role, and linked-record query traced. Extend the inventory to server-rendered tenant-data loaders, API routes, Prisma repositories, browser table/RPC operations, Storage, cron jobs, payment webhooks, and membership lifecycle paths.
+1. Complete the per-export authorization and data-flow review for all 105 Server Action functions across 30 modules (the expanded catalog and automatic module scan are proposed in open PR #232; do not count them as merged until CI passes and the PR is merged). The 29 clinic page/export handlers have a preliminary static inventory in PR #231, but each loader still needs its trusted clinic source, guard, role, and linked-record query traced. Continue the inventory through feature repositories, API routes, browser table/RPC operations, Storage, cron jobs, payment webhooks, and membership lifecycle paths.
 2. For each tenant-owned operation, document the trusted clinic-identity source, authorization guard, role, data operation, and positive/negative two-clinic test.
 3. Inspect actual target-project RLS policies, table grants, runtime database role attributes, connection/pooler behavior, and Storage bucket/policy configuration.
 4. Configure the `disposable-integration` GitHub environment secrets listed in PR #225, then manually run the guarded disposable Supabase workflow with two independent synthetic clinic users and production-equivalent runtime role/connection behavior. The workflow is implemented but has not yet been run.
@@ -283,8 +287,9 @@ A user approval for one operation does not imply approval for another.
 
 - `docs/SAAS_IMPLEMENTATION_PLAN.md` — feature baseline, milestones, rollout/rollback principles, and explicit unknowns.
 - `docs/TENANT_ISOLATION_AUDIT_INVENTORY.md` — tenant access surfaces, evidence, test procedure, and isolation exit criteria.
-- `docs/TENANT_ACCESS_SURFACE_CATALOG.md` — 23 Server Action modules, 91 exports, and API route catalog.
+- `docs/TENANT_ACCESS_SURFACE_CATALOG.md` — 23 modules / 91 exports on the currently merged baseline; PR #232 proposes expansion to 30 modules / 105 exports and an automatic source scan.
 - `docs/TENANT_RAW_SQL_INVENTORY.md` — 15 production raw-SQL source files and preliminary predicate review.
+- `docs/TENANT_PAGE_LOADER_INVENTORY.md` — 29 clinic-scoped page/export handlers and two non-clinic route entries; static discovery only.
 - `docs/STAGING_SECURITY_AUDIT_2026-11-28.md` and `docs/PRODUCTION_SECURITY_AUDIT_2026-11-28.md` — read-only environment snapshots and outstanding grant/Storage review items.
 - `docs/OPERATIONS_RUNBOOK.md` — health endpoint semantics, operational triage, deployment checklist, and known operational gaps.
 - `docs/OWNER_STAFF_PERMISSION_MATRIX.md` — role and membership access model.
