@@ -86,8 +86,8 @@ Remaining work:
 
 ### P0.2 Database and migration safety — **PARTIAL / TARGET STATE UNVERIFIED**
 
-- Reconcile checked-in Prisma migrations against the intended non-production project and migration ledger.
-- Review pending migrations, including `20261125203000_revoke_billing_data_api_grants`, against the deployed Prisma runtime role and server-only billing access design. It remains pending in staging and production.
+- Reconcile checked-in Prisma migrations against the intended non-production project and migration ledger. A full read-only comparison found 55 migration directories in the repo and 53 successful migrations in each environment, with exactly two pending in both: `20261125100000_index_uncovered_foreign_keys` (18 ordinary `CREATE INDEX IF NOT EXISTS` statements; none of the target indexes currently exist) and `20261125203000_revoke_billing_data_api_grants`.
+- Review the billing grant migration against the deployed Prisma runtime role and server-only billing access design. It remains pending in staging and production; the deployed role is still unverified. The index migration targets are currently tiny, but ordinary index creation still takes DDL locks. Historical rolled-back attempts were each followed by a successful attempt; there are no database-only migration names.
 - Validate clean-database migration and representative staging restore/migration behavior on disposable targets.
 - Confirm indexes, constraints, RLS/policies, grants, and Storage bucket idempotency.
 - Verify runtime transaction-pooler and direct migration connection configuration separately.
