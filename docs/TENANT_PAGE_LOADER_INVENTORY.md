@@ -14,37 +14,93 @@ The file summaries below record the clinic guard marker found in the file and di
 
 ## Clinic-scoped page and export inventory
 
-| Route/file | Guard marker | Direct Prisma model references |
-|---|---|---|
-| `clinic/[clinicId]/finance/cashbook/page.tsx` | `requireClinicMembership` | `clinic`, `treatmentFinancialEntry`, `clinicExpense`, `dentistPayoutPayment`, `vendorBillPayment`, `cashRegisterClose` |
-| `clinic/[clinicId]/branches/trends/export/route.ts` | `requireClinicRole` | `clinic`, `clinicGroup`, `treatmentFinancialEntry`, `appointment` |
-| `clinic/[clinicId]/branches/reports/export/route.ts` | `requireClinicRole` | `clinic`, `clinicGroup`, `patient`, `appointment`, `treatmentFinancialEntry` |
-| `clinic/[clinicId]/settings/hours/page.tsx` | `requireClinicRole` | `clinic` |
-| `clinic/[clinicId]/lab/page.tsx` | `requireClinicMembership` | `clinic`, `patient`, `treatmentPlan`, `dentalLabPartner`, `dentalLabOrder` |
-| `clinic/[clinicId]/settings/profile/page.tsx` | `requireClinicRole` | `clinic` |
-| `clinic/[clinicId]/branches/page.tsx` | `requireClinicRole` | `clinic`, `clinicGroup` |
-| `clinic/[clinicId]/expenses/page.tsx` | `requireClinicMembership` | `clinic`, `clinicExpense` |
-| `clinic/[clinicId]/branches/reports/page.tsx` | `requireClinicRole` | `clinic`, `clinicGroup`, `patient`, `appointment`, `treatmentFinancialEntry` |
-| `clinic/[clinicId]/patients/[patientId]/export/route.ts` | `requireClinicRole` | Feature repository calls; no direct Prisma model reference detected |
-| `clinic/[clinicId]/hr/leave/page.tsx` | `requireClinicMembership` | `clinic`, `clinicStaffProfile`, `clinicStaffLeaveRequest` |
-| `clinic/[clinicId]/inventory/procurement/page.tsx` | `requireClinicMembership` | `clinic`, `inventorySupplier`, `inventoryItem`, `inventoryPurchaseOrder`, `inventoryBatch`, `inventoryTransaction` |
-| `clinic/[clinicId]/reports/export/route.ts` | `requireClinicMembership` | Feature repository calls; no direct Prisma model reference detected |
-| `clinic/[clinicId]/leads/page.tsx` | `requireClinicRole` | `clinic`, `patientLead` |
-| `clinic/[clinicId]/hr/attendance/page.tsx` | `requireClinicRole` | `clinic`, `clinicMembership`, `clinicStaffAttendance` |
-| `clinic/[clinicId]/equipment/page.tsx` | `requireClinicMembership` | `clinic`, `clinicEquipment`, `equipmentMaintenanceRecord` |
-| `clinic/[clinicId]/inventory/page.tsx` | `requireClinicMembership` | `clinic`, `inventoryItem`, `inventoryTransaction` |
-| `clinic/[clinicId]/branches/trends/page.tsx` | `requireClinicRole` | `clinic`, `clinicGroup`, `treatmentFinancialEntry`, `appointment` |
-| `clinic/[clinicId]/sterilisation/page.tsx` | `requireClinicMembership` | `clinic`, `sterilisationCycle`, `instrumentPouch`, `infectionControlLog` |
-| `clinic/[clinicId]/hr/attendance/reports/export/route.ts` | `requireClinicRole` | `clinic` |
-| `clinic/[clinicId]/inventory/batches/page.tsx` | `requireClinicMembership` | `clinic`, `inventoryBatch` |
-| `clinic/[clinicId]/page.tsx` | `requireClinicMembership` | `clinic` plus feature repository calls |
-| `clinic/[clinicId]/messages/templates/page.tsx` | `requireClinicMembership` | `clinic` plus feature repository calls |
-| `clinic/[clinicId]/reports/page.tsx` | `requireClinicMembership` | `clinic` plus feature repository calls |
-| `clinic/[clinicId]/finance/dentist-payouts/page.tsx` | `requireClinicMembership` | `clinic`, `clinicDentist`, `dentistPayout` |
-| `clinic/[clinicId]/finance/payables/page.tsx` | `requireClinicMembership` | `clinic`, `vendorBill` |
-| `clinic/[clinicId]/finance/reports/page.tsx` | `requireClinicRole` | `clinic` plus report repository calls |
-| `clinic/[clinicId]/billing/patient-ledger/page.tsx` | `requireClinicMembership` | `clinic` plus feature repository calls |
-| `clinic/[clinicId]/hr/attendance/reports/page.tsx` | `requireClinicRole` | `clinic` plus report repository calls |
+- `clinic/[clinicId]/finance/cashbook/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic`, `treatmentFinancialEntry`, `clinicExpense`, `dentistPayoutPayment`, `vendorBillPayment`, `cashRegisterClose`
+- `clinic/[clinicId]/branches/trends/export/route.ts`
+  - Guard: `requireClinicRole`
+  - Direct models: `clinic`, `clinicGroup`, `treatmentFinancialEntry`, `appointment`
+- `clinic/[clinicId]/branches/reports/export/route.ts`
+  - Guard: `requireClinicRole`
+  - Direct models: `clinic`, `clinicGroup`, `patient`, `appointment`, `treatmentFinancialEntry`
+- `clinic/[clinicId]/settings/hours/page.tsx`
+  - Guard: `requireClinicRole`
+  - Direct models: `clinic`
+- `clinic/[clinicId]/lab/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic`, `patient`, `treatmentPlan`, `dentalLabPartner`, `dentalLabOrder`
+- `clinic/[clinicId]/settings/profile/page.tsx`
+  - Guard: `requireClinicRole`
+  - Direct models: `clinic`
+- `clinic/[clinicId]/branches/page.tsx`
+  - Guard: `requireClinicRole`
+  - Direct models: `clinic`, `clinicGroup`
+- `clinic/[clinicId]/expenses/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic`, `clinicExpense`
+- `clinic/[clinicId]/branches/reports/page.tsx`
+  - Guard: `requireClinicRole`
+  - Direct models: `clinic`, `clinicGroup`, `patient`, `appointment`, `treatmentFinancialEntry`
+- `clinic/[clinicId]/patients/[patientId]/export/route.ts`
+  - Guard: `requireClinicRole`
+  - Direct models: feature repository calls; no direct Prisma model reference detected
+- `clinic/[clinicId]/hr/leave/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic`, `clinicStaffProfile`, `clinicStaffLeaveRequest`
+- `clinic/[clinicId]/inventory/procurement/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic`, `inventorySupplier`, `inventoryItem`, `inventoryPurchaseOrder`, `inventoryBatch`, `inventoryTransaction`
+- `clinic/[clinicId]/reports/export/route.ts`
+  - Guard: `requireClinicMembership`
+  - Direct models: feature repository calls; no direct Prisma model reference detected
+- `clinic/[clinicId]/leads/page.tsx`
+  - Guard: `requireClinicRole`
+  - Direct models: `clinic`, `patientLead`
+- `clinic/[clinicId]/hr/attendance/page.tsx`
+  - Guard: `requireClinicRole`
+  - Direct models: `clinic`, `clinicMembership`, `clinicStaffAttendance`
+- `clinic/[clinicId]/equipment/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic`, `clinicEquipment`, `equipmentMaintenanceRecord`
+- `clinic/[clinicId]/inventory/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic`, `inventoryItem`, `inventoryTransaction`
+- `clinic/[clinicId]/branches/trends/page.tsx`
+  - Guard: `requireClinicRole`
+  - Direct models: `clinic`, `clinicGroup`, `treatmentFinancialEntry`, `appointment`
+- `clinic/[clinicId]/sterilisation/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic`, `sterilisationCycle`, `instrumentPouch`, `infectionControlLog`
+- `clinic/[clinicId]/hr/attendance/reports/export/route.ts`
+  - Guard: `requireClinicRole`
+  - Direct models: `clinic`
+- `clinic/[clinicId]/inventory/batches/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic`, `inventoryBatch`
+- `clinic/[clinicId]/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic` plus feature repository calls
+- `clinic/[clinicId]/messages/templates/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic` plus feature repository calls
+- `clinic/[clinicId]/reports/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic` plus feature repository calls
+- `clinic/[clinicId]/finance/dentist-payouts/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic`, `clinicDentist`, `dentistPayout`
+- `clinic/[clinicId]/finance/payables/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic`, `vendorBill`
+- `clinic/[clinicId]/finance/reports/page.tsx`
+  - Guard: `requireClinicRole`
+  - Direct models: `clinic` plus report repository calls
+- `clinic/[clinicId]/billing/patient-ledger/page.tsx`
+  - Guard: `requireClinicMembership`
+  - Direct models: `clinic` plus feature repository calls
+- `clinic/[clinicId]/hr/attendance/reports/page.tsx`
+  - Guard: `requireClinicRole`
+  - Direct models: `clinic` plus report repository calls
 
 The guard marker is only a starting point. It does not prove that the guard receives the correct route clinic ID, that every downstream query uses the authorized clinic ID, or that linked patient/dentist/chair/branch IDs are checked against that clinic.
 
