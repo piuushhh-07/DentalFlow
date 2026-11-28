@@ -9,31 +9,34 @@
 
 ### GitHub PR task count
 
-The actual PRs in the tracked range `#140–#225` total **84 PR-sized changes**:
+The actual PRs in the tracked range `#140–#229` total **88 PR-sized changes**:
 
-- **83 merged**
-- **0 open**
-- **1 closed without merge** (#152 — superseded by the clean replacement #216)
+- **85 merged** (through PR #228)
+- **1 open** (#229 — complete Server Action inventory regression test; GitHub Actions is running)
+- **2 closed without merge** (#152 — superseded by #216; #227 — superseded by current-master replacement #229)
 
-This is a count of actual PRs, not the numeric range length, not all product tasks, and not a percentage of production readiness. #152 is not counted as merged. All PR states were rechecked against GitHub on 2026-11-28.
+This is a count of actual PRs, not the numeric range length, not all product tasks, and not a percentage of production readiness. Counts were checked against GitHub PR states on 2026-11-28.
 
 ### Latest verified changes
 
 - **PR #213 — Supabase Data API grant audit:** merged; GitHub Actions passed. It covers 28 clinic-data tables and asserts RLS enabled plus no table-level SELECT/INSERT/UPDATE/DELETE privileges for `anon`, `authenticated`, and `service_role`. This is completed test coverage only—not complete tenant-isolation verification.
 - **PR #214 — production SaaS roadmap:** merged; GitHub Actions run `46164224050` passed, including build.
-- **PR #215 — tenant access surface catalog:** merged; GitHub Actions run `46164478750` passed, including build. It catalogs 23 Server Action modules, 91 exports, and 3 API route files / 5 handlers. This is inventory, not per-action authorization proof.
+- **PR #215 — initial tenant access surface catalog:** merged; GitHub Actions run `46164478750` passed, including build. It catalogued 23 `actions.ts` modules and 91 exports, but did not include seven other files declaring `"use server"`.
 - **PR #216 — Razorpay streaming body limit:** merged; GitHub Actions run `46165227568` passed all validation stages, including build. PR #152 was closed without merge as superseded.
 - **PR #217 — progress tracker refresh:** merged; GitHub Actions passed.
 - **PR #218 — raw SQL inventory:** merged; GitHub Actions run `46166708884` passed. It catalogs 15 production source files with Prisma `$queryRaw` / `$executeRaw` and records a preliminary predicate review. It is not an exhaustive query-by-query authorization audit.
-- **PR #219 — read-only staging security snapshot:** merged; GitHub Actions run `46166080416` passed. Staging showed 69/69 public tables with RLS enabled, but three billing tables still had effective Data API grants; the pending grant-revocation migration was not applied.
-- **PR #220 — advisory-lock result compatibility:** merged; GitHub Actions run `46168126767` passed unit tests, typecheck, lint, Prisma validation, formatting, and build. Remaining Prisma raw advisory-lock calls now select a boolean instead of PostgreSQL's `void` return value.
-- **PR #221 — read-only production security snapshot:** merged; GitHub Actions run `46166274976` passed. Production showed 69/69 public tables with RLS enabled, but `billing_plan_versions`, `billing_payments`, and `clinic_subscriptions` still had effective table privileges for `anon`, `authenticated`, and `service_role`. The pending migration `20261125203000_revoke_billing_data_api_grants` is absent from the production migration ledger. The inspection session was `postgres`; the deployed Prisma runtime role remains unverified.
+- **PR #219 — read-only staging security snapshot:** merged; GitHub Actions run `46166080416` passed. Staging showed 69/69 public tables with RLS enabled, but three billing tables still had effective Data API grants.
+- **PR #220 — advisory-lock result compatibility:** merged; GitHub Actions run `46168126767` passed unit tests, typecheck, lint, Prisma validation, formatting, and build.
+- **PR #221 — read-only production security snapshot:** merged; GitHub Actions run `46166274976` passed. Production showed 69/69 public tables with RLS enabled, but `billing_plan_versions`, `billing_payments`, and `clinic_subscriptions` still had effective table privileges for `anon`, `authenticated`, and `service_role`.
 - **PR #222 — public-booking tenant test:** merged; GitHub Actions run `46166903963` passed. The guarded two-clinic integration suite asserts Clinic A cannot use Clinic B's dentist/chair IDs, including mixed-clinic resources, and rejected requests create no Clinic A request row.
 - **PR #223 — roadmap evidence refresh:** merged; GitHub Actions passed.
-- **PR #224 — insurance Storage authorization RPC tests:** merged; GitHub Actions run `46168568148` passed all stages, including build. The guarded integration suite now tests owning-clinic access, cross-clinic denial, anonymous denial, malformed/unknown paths, and revoked membership. This is test coverage; the hosted disposable-Supabase suite has not yet been demonstrated as executed.
-- **PR #225 — guarded disposable Supabase workflow:** merged; GitHub Actions run `46167808585` passed. A manual, master-only workflow now requires explicit confirmation and blocks the known production and staging project refs before database access. The hosted suite still requires the dedicated environment secrets and two synthetic Auth users.
+- **PR #224 — insurance Storage authorization RPC tests:** merged; GitHub Actions run `46168568148` passed all stages, including build. It adds direct RPC assertions for owning-clinic access, cross-clinic denial, anonymous denial, malformed/unknown paths, and revoked membership. This is test coverage; hosted execution is still unverified.
+- **PR #225 — guarded disposable Supabase workflow:** merged; GitHub Actions run `46167808585` passed. A manual, master-only workflow requires explicit confirmation and blocks the known production and staging project refs. Dedicated environment secrets and two synthetic Auth users are required.
+- **PR #226 — progress and tenant audit evidence refresh:** merged; GitHub Actions run `46168988351` passed all stages, including build.
+- **PR #227 — initial Server Action inventory test:** closed without merge. Its first CI attempt failed TypeScript iteration compatibility and subsequent formatting; it was superseded because its branch diverged from current master.
+- **PR #228 — follow-up read-only billing grant verification:** merged; GitHub Actions run `46169760199` passed all stages, including build. Fresh read-only checks confirmed SELECT/INSERT/UPDATE/DELETE/TRUNCATE remain effective for all three Data API roles on the three billing tables in both staging and production. Both Prisma migration ledgers still lack `20261125203000_revoke_billing_data_api_grants`. No identifiable DentalFlow Prisma/Vercel connection appeared in the instantaneous `pg_stat_activity` snapshots; the runtime role remains unverified.
+- **PR #229 — complete Server Action inventory regression test:** open. It expands the source inventory from 23 modules / 91 exports to **30 modules / 105 exports**, adding seven `"use server"` files previously omitted. GitHub Actions run `46170112586` is in progress. Merge only after all checks pass on the exact head.
 - **Vercel preview builds:** failing due the current build-rate-limit response. This is separate from GitHub Actions and is not treated as source-code failure.
-
 ### Current production security blocker — **P0 / NOT APPROVED TO CHANGE**
 
 The production snapshot in `docs/PRODUCTION_SECURITY_AUDIT_2026-11-28.md` records the three billing-table grant drift described above. RLS is enabled, and the inspected browser-facing policies are SELECT-only, so this is not evidence that a cross-clinic exploit succeeded. However, the intended no-Data-API-grants condition is not met.
@@ -67,11 +70,11 @@ This is a production configuration gap relative to current master. It is not pro
 
 ### P0.1 Tenant isolation proof — **PARTIAL / NOT CLOSED**
 
-Existing evidence includes server-side membership/role guards, clinic-scoped repositories, composite relationships, selected two-clinic integration assertions, raw SQL audit work, insurance Storage checks, and the #213 Data API grant test across 28 tables.
+Existing evidence includes server-side membership/role guards, clinic-scoped repositories, composite relationships, selected two-clinic integration assertions, raw SQL audit work, insurance Storage checks, and the #213 Data API grant test across 28 tables. PR #229 (open) adds a static regression inventory for 30 Server Action modules / 105 exports; it does not prove each action's query scope or authorization correctness.
 
 Remaining work:
 
-1. Complete the per-export authorization and data-flow review for the 91 Server Action functions catalogued in `docs/TENANT_ACCESS_SURFACE_CATALOG.md`; the module/export inventory exists, but each export still needs its trusted clinic source, guard, role, and linked-record query traced. Extend the inventory to server-rendered tenant-data loaders, API routes, Prisma repositories, browser table/RPC operations, Storage, cron jobs, payment webhooks, and membership lifecycle paths.
+1. Complete the per-export authorization and data-flow review for all 105 Server Action functions across 30 modules (the expanded catalog is proposed in open PR #229); the module/export inventory exists, but each export still needs its trusted clinic source, guard, role, and linked-record query traced. Extend the inventory to server-rendered tenant-data loaders, API routes, Prisma repositories, browser table/RPC operations, Storage, cron jobs, payment webhooks, and membership lifecycle paths.
 2. For each tenant-owned operation, document the trusted clinic-identity source, authorization guard, role, data operation, and positive/negative two-clinic test.
 3. Inspect actual target-project RLS policies, table grants, runtime database role attributes, connection/pooler behavior, and Storage bucket/policy configuration.
 4. Configure the `disposable-integration` GitHub environment secrets listed in PR #225, then manually run the guarded disposable Supabase workflow with two independent synthetic clinic users and production-equivalent runtime role/connection behavior. The workflow is implemented but has not yet been run.
