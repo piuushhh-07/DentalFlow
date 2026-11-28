@@ -8,7 +8,7 @@ No automatic dependency upgrades or `npm audit fix` operations have been perform
 
 ## Automated report
 
-The **Dependency Security Audit** workflow runs weekly and can also be triggered manually. It produces two reports:
+The **Dependency Security Audit** workflow runs weekly, after changes to `package.json` or `package-lock.json` on `master`, and can also be triggered manually. It produces two reports:
 
 - All locked dependencies.
 - Production dependencies only (`npm audit --omit=dev`).
