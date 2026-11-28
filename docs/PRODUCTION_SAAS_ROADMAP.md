@@ -35,8 +35,9 @@ This is a count of actual PRs, not the numeric range length, not all product tas
 - **PR #226 — progress and tenant audit evidence refresh:** merged; GitHub Actions run `46168988351` passed all stages, including build.
 - **PR #227 — initial Server Action inventory test:** closed without merge. Its first CI attempt failed TypeScript iteration compatibility and subsequent formatting; it was superseded because its branch diverged from current master.
 - **PR #228 — follow-up read-only billing grant verification:** merged; GitHub Actions run `46169760199` passed all stages, including build. Fresh read-only checks confirmed SELECT/INSERT/UPDATE/DELETE/TRUNCATE remain effective for all three Data API roles on the three billing tables in both staging and production. Both Prisma migration ledgers still lack `20261125203000_revoke_billing_data_api_grants`. No identifiable DentalFlow Prisma/Vercel connection appeared in the instantaneous `pg_stat_activity` snapshots; the runtime role remains unverified. A full sweep of every ordinary public table found only these three billing tables with any effective SELECT/INSERT/UPDATE/DELETE/TRUNCATE privilege for the three API roles. Supabase Security Advisor also reports 66 INFO RLS-enabled/no-policy findings, one authenticated-executable SECURITY DEFINER Storage RPC warning, and a staging-only leaked-password-protection warning; see the appended audit section for exact privilege and function checks.
-- **PR #229 — complete Server Action inventory regression test:** open. It expands the source inventory from 23 modules / 91 exports to **30 modules / 105 exports**, adding seven `"use server"` files previously omitted. Its first CI run `46170112586` failed because the new patient-cancellation action's portal-specific trust model was not yet classified. That exception was added; the latest head's CI run `46170280014` is in progress. Merge only after all checks pass on the exact head.
+- **PR #229 — complete Server Action inventory regression test:** open. It expands the source inventory from 23 modules / 91 exports to **30 modules / 105 exports**, adding seven `"use server"` files previously omitted. CI run `46170112586` failed because the patient-cancellation action's portal-specific trust model was not classified. After adding that exception, run `46170280014` passed unit tests, typecheck, lint, and Prisma validation but failed formatting. The test and catalog formatting were corrected; latest-head run `46170658416` is queued. Merge only after all checks pass on the exact head.
 - **Vercel preview builds:** failing due the current build-rate-limit response. This is separate from GitHub Actions and is not treated as source-code failure.
+
 ### Current production security blocker — **P0 / NOT APPROVED TO CHANGE**
 
 The production snapshot in `docs/PRODUCTION_SECURITY_AUDIT_2026-11-28.md` records the three billing-table grant drift described above. RLS is enabled, and the inspected browser-facing policies are SELECT-only, so this is not evidence that a cross-clinic exploit succeeded. However, the intended no-Data-API-grants condition is not met.
@@ -188,6 +189,7 @@ Use synthetic data only. CI currently does not establish that browser E2E or hos
 - Do not change Supabase Auth settings or function grants without reviewing impact and explicitly approving production configuration changes.
 
 **Exit evidence:** staged Auth hardening verified, production settings independently checked, and the Storage RPC's intended privilege boundary exercised in the hosted disposable environment.
+
 ## 5. P2 — professional product maturity and scale
 
 These are not launch blockers unless included in the commercial promise. Prioritize using customer evidence and measured demand.
