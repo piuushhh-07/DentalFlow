@@ -174,7 +174,9 @@ function actionKey(path: string, name: string): string {
   return `${path}:${name}`;
 }
 
-test("all exported Server Actions are represented in the reviewed inventory", () => {
+test(
+  "all exported Server Actions are represented in the reviewed inventory",
+  () => {
   assert.equal(Object.keys(actionInventory).length, 23);
 
   let actionCount = 0;
@@ -187,7 +189,7 @@ test("all exported Server Actions are represented in the reviewed inventory", ()
     assert.deepEqual(
       actualNames,
       [...expectedNames].sort(),
-      `${relativePath} exports changed; review and update the tenant-access catalog.`,
+      "Export list changed; update the tenant-access catalog.",
     );
     actionCount += actualNames.length;
   }
@@ -195,7 +197,9 @@ test("all exported Server Actions are represented in the reviewed inventory", ()
   assert.equal(actionCount, 91);
 });
 
-test("every Server Action has a direct clinic guard or an explicit access exception", () => {
+test(
+  "every Server Action has a direct clinic guard or an explicit access exception",
+  () => {
   const actualActionKeys = new Set<string>();
   for (const relativePath of Object.keys(actionInventory)) {
     const source = readFileSync(join(process.cwd(), relativePath), "utf8");
@@ -205,7 +209,9 @@ test("every Server Action has a direct clinic guard or an explicit access except
       const key = actionKey(relativePath, entry.name);
       actualActionKeys.add(key);
       const classification =
-        nonClinicAccess[actionKey(relativePath, entry.name) as keyof typeof nonClinicAccess];
+        nonClinicAccess[
+          actionKey(relativePath, entry.name) as keyof typeof nonClinicAccess
+        ];
 
       if (classification === "public-booking") {
         assert.ok(entry.body.includes("getPublicBookingClinic"));
