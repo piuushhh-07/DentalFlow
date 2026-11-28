@@ -168,8 +168,6 @@ const nonClinicAccess = {
   "src/features/patients/actions.ts:signOutPatientPortal": "patient-portal",
   "src/features/team/actions.ts:changeClinicMemberRole": "delegated-owner",
   "src/features/team/actions.ts:removeClinicMember": "delegated-owner",
-  "src/features/appointments/patient-cancellation-actions.ts:requestPatientAppointmentCancellation":
-    "patient-portal-cancellation",
 } as const;
 
 type ActionEntry = {
@@ -180,7 +178,11 @@ type ActionEntry = {
 function getExportedActions(source: string): ActionEntry[] {
   const matches = Array.from(
     source.matchAll(
-      /export\s+(?:async\s+)?function\s+([A-Za-z0-9_]+)|export\s+const\s+([A-Za-z0-9_]+)\s*=/g,
+      new RegExp(
+      "export\\s+(?:async\\s+)?function\\s+([A-Za-z0-9_]+)|" +
+        "export\\s+const\\s+([A-Za-z0-9_]+)\\s*=",
+      "g",
+    ),
     ),
   );
 
@@ -208,7 +210,9 @@ test(
     assert.equal(Object.keys(actionInventory).length, 30);
 
     let actionCount = 0;
-    for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
+    for (const [relativePath, expectedNames] of Object.entries(
+      actionInventory,
+    )) {
       const source = readFileSync(join(process.cwd(), relativePath), "utf8");
       const actualNames = getExportedActions(source)
         .map((entry) => entry.name)
@@ -274,7 +278,11 @@ test(
           continue;
         }
 
-        if (classification === "patient-portal-cancellation") {
+        if (
+          relativePath ===
+            "src/features/appointments/patient-cancellation-actions.ts" &&
+          entry.name === "requestPatientAppointmentCancellation"
+        ) {
           assert.ok(entry.body.includes("supabase.auth.getUser"));
           assert.ok(entry.body.includes("email_confirmed_at"));
           assert.ok(entry.body.includes("normalizedEmail: email"));
@@ -297,7 +305,7 @@ test(
       }
     }
 
-    assert.equal(Object.keys(nonClinicAccess).length, 9);
+    assert.equal(Object.keys(nonClinicAccess).length, 8);
     for (const exceptionKey of Object.keys(nonClinicAccess)) {
       assert.ok(
         actualActionKeys.has(exceptionKey),
