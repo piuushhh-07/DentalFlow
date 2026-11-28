@@ -26,7 +26,7 @@ test("accepts a valid HMAC-SHA256 signature for the exact raw body", () => {
   );
 });
 
-test("accepts the same signature when the exact body is supplied as bytes", () => {
+test("accepts the signature when the body is supplied as bytes", () => {
   const signature = signatureFor(rawBody);
 
   assert.equal(
@@ -75,7 +75,7 @@ test("rejects missing, malformed, and non-hex webhook signatures", () => {
   }
 });
 
-test("accepts only HTTPS checkout links on the exact Razorpay short-link host", () => {
+test("accepts only HTTPS links on the Razorpay short-link host", () => {
   assert.equal(isRazorpayCheckoutUrl("https://rzp.io/i/synthetic"), true);
   assert.equal(isRazorpayCheckoutUrl("http://rzp.io/i/synthetic"), false);
   assert.equal(
