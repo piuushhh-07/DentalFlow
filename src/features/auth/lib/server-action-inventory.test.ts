@@ -156,13 +156,18 @@ function getExportedActions(source: string): ActionEntry[] {
     ),
   ];
 
-  return matches.map((match, index) => ({
-    name: match[1] ?? match[2],
-    body: source.slice(
-      match.index,
-      matches[index + 1]?.index ?? source.length,
-    ),
-  }));
+  return matches.map((match, index) => {
+    const name = match[1] ?? match[2];
+    if (!name) throw new Error("Unable to parse an exported action name.");
+
+    return {
+      name,
+      body: source.slice(
+        match.index,
+        matches[index + 1]?.index ?? source.length,
+      ),
+    };
+  });
 }
 
 function actionKey(path: string, name: string): string {
@@ -191,11 +196,14 @@ test("all exported Server Actions are represented in the reviewed inventory", ()
 });
 
 test("every Server Action has a direct clinic guard or an explicit access exception", () => {
-  for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
+  const actualActionKeys = new Set<string>();
+  for (const relativePath of Object.keys(actionInventory)) {
     const source = readFileSync(join(process.cwd(), relativePath), "utf8");
     const entries = getExportedActions(source);
 
     for (const entry of entries) {
+      const key = actionKey(relativePath, entry.name);
+      actualActionKeys.add(key);
       const classification =
         nonClinicAccess[actionKey(relativePath, entry.name) as keyof typeof nonClinicAccess];
 
@@ -240,10 +248,16 @@ test("every Server Action has a direct clinic guard or an explicit access except
       assert.ok(
         entry.body.includes("requireClinicRole") ||
           entry.body.includes("requireClinicMembership"),
-        actionKey(relativePath, entry.name),
+        key,
       );
     }
   }
 
   assert.equal(Object.keys(nonClinicAccess).length, 8);
+  for (const exceptionKey of Object.keys(nonClinicAccess)) {
+    assert.ok(
+      actualActionKeys.has(exceptionKey),
+      `Stale access exception: ${exceptionKey}`,
+    );
+  }
 });
