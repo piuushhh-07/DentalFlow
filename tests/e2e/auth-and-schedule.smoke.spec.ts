@@ -4,9 +4,9 @@ const email = process.env.E2E_OWNER_EMAIL;
 const password = process.env.E2E_OWNER_PASSWORD;
 const expectedClinicId = process.env.E2E_TEST_CLINIC_ID;
 
-test("owner can see the clinic setup checklist and open the schedule (read-only)", async ({
-  page,
-}) => {
+test(
+  "owner can see the clinic setup checklist and open the schedule (read-only)",
+  async ({ page }) => {
   test.skip(
     !email || !password || !expectedClinicId,
     "Set owner credentials and E2E_TEST_CLINIC_ID for the dedicated synthetic clinic.",
@@ -46,14 +46,15 @@ test("owner can see the clinic setup checklist and open the schedule (read-only)
   await expect(
     page.getByRole("heading", { name: "Schedule resources" }),
   ).toBeVisible();
-});
+  },
+);
 
 const staffEmail = process.env.E2E_STAFF_EMAIL;
 const staffPassword = process.env.E2E_STAFF_PASSWORD;
 
-test("staff can use clinic operations but cannot open owner administration (read-only)", async ({
-  page,
-}) => {
+test(
+  "staff can use clinic operations but cannot open owner administration (read-only)",
+  async ({ page }) => {
   test.skip(
     !staffEmail || !staffPassword || !expectedClinicId,
     "Set staff credentials and E2E_TEST_CLINIC_ID for the dedicated synthetic clinic.",
@@ -83,7 +84,7 @@ test("staff can use clinic operations but cannot open owner administration (read
     page.getByRole("link", { name: "Billing", exact: true }),
   ).toHaveCount(0);
 
-  // A direct URL must be denied by the server-side OWNER guard, not just hidden in navigation.
+  // A direct URL must be denied by the server-side OWNER guard, not just hidden.
   await page.goto(`/clinic/${clinicId}/settings/team`);
   await expect(
     page.getByRole("heading", { name: "Team & access", exact: true }),
@@ -103,4 +104,5 @@ test("staff can use clinic operations but cannot open owner administration (read
   await expect(
     page.getByRole("heading", { name: "Schedule resources" }),
   ).toBeVisible();
-});
+  },
+);
