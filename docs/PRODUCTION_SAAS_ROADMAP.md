@@ -127,6 +127,17 @@ Remaining work:
 
 **Exit evidence:** recoverable backup confirmed and a documented isolated restore drill completed. Never run restore tests against production.
 
+### P0.5 Production operations and release controls — **PARTIAL / DEPLOYMENT EVIDENCE REQUIRED**
+
+- Configure external uptime/error monitoring and alert routing for app, Auth, database, connection saturation, Storage, scheduled jobs, and provider failures.
+- Establish support intake, on-call ownership, severity levels, escalation, and incident timeline procedure.
+- Verify environment separation, secret scopes, Auth URLs/redirect allowlists, domain/SSL, and least-privilege access.
+- Ensure CI covers tests, typecheck, lint, Prisma validation, formatting, and build. PR #225 adds a guarded manual disposable integration workflow; configure its dedicated environment secrets and separately add/run E2E with protected test-only credentials.
+- Rehearse deploy, rollback, forward-fix, and incident response.
+- Verify production health and synthetic smoke tests after an explicitly approved deployment.
+
+**Exit evidence:** alerts demonstrated with synthetic failures; runbooks rehearsed; release gate evidence recorded. A passing `/api/health` checks only the database probe and is not full dependency health.
+
 ### P0.6 Supported dependency and security baseline — **BLOCKER / PATCH REQUIRED**
 
 The first package-level npm audit completed on 2026-11-28 (master run `46176207735`):
@@ -148,17 +159,6 @@ This is an npm advisory inventory, not proof that every listed vulnerability is 
 5. Keep production deployment and production database migrations disabled until the upgraded app has passed review and the user explicitly approves release operations.
 
 No dependency versions or lockfiles have been changed by the audit workflow.
-
-### P0.5 Production operations and release controls — **PARTIAL / DEPLOYMENT EVIDENCE REQUIRED**
-
-- Configure external uptime/error monitoring and alert routing for app, Auth, database, connection saturation, Storage, scheduled jobs, and provider failures.
-- Establish support intake, on-call ownership, severity levels, escalation, and incident timeline procedure.
-- Verify environment separation, secret scopes, Auth URLs/redirect allowlists, domain/SSL, and least-privilege access.
-- Ensure CI covers tests, typecheck, lint, Prisma validation, formatting, and build. PR #225 adds a guarded manual disposable integration workflow; configure its dedicated environment secrets and separately add/run E2E with protected test-only credentials.
-- Rehearse deploy, rollback, forward-fix, and incident response.
-- Verify production health and synthetic smoke tests after an explicitly approved deployment.
-
-**Exit evidence:** alerts demonstrated with synthetic failures; runbooks rehearsed; release gate evidence recorded. A passing `/api/health` checks only the database probe and is not full dependency health.
 
 ## 4. P1 — complete before broad paid rollout, or document an approved deferral
 
