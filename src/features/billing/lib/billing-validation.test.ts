@@ -60,7 +60,11 @@ test("verifies Razorpay HMAC-SHA256 against the exact raw request body", () => {
 
   assert.equal(verifyRazorpayWebhookSignature(body, signature, secret), true);
   assert.equal(
-    verifyRazorpayWebhookSignature(Buffer.from(body, "utf8"), signature, secret),
+    verifyRazorpayWebhookSignature(
+      Buffer.from(body, "utf8"),
+      signature,
+      secret,
+    ),
     true,
   );
   assert.equal(
@@ -68,7 +72,11 @@ test("verifies Razorpay HMAC-SHA256 against the exact raw request body", () => {
     false,
   );
   assert.equal(
-    verifyRazorpayWebhookSignature(body, signature, "different-synthetic-secret"),
+    verifyRazorpayWebhookSignature(
+      body,
+      signature,
+      "different-synthetic-secret",
+    ),
     false,
   );
 
