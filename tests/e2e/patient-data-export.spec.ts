@@ -4,6 +4,7 @@ const ownerEmail = process.env.E2E_OWNER_EMAIL;
 const ownerPassword = process.env.E2E_OWNER_PASSWORD;
 const staffEmail = process.env.E2E_STAFF_EMAIL;
 const staffPassword = process.env.E2E_STAFF_PASSWORD;
+const expectedClinicId = process.env.E2E_TEST_CLINIC_ID;
 
 async function signIn(
   page: import("@playwright/test").Page,
@@ -20,7 +21,7 @@ async function signIn(
     timeout: 30_000,
   });
   const clinicId = page.url().match(/\/clinic\/([0-9a-f-]{36})/i)?.[1];
-  expect(clinicId).toBeTruthy();
+  expect(clinicId).toBe(expectedClinicId);
   return clinicId!;
 }
 
@@ -28,8 +29,8 @@ test("clinic OWNER can export a patient record as a private JSON attachment", as
   page,
 }) => {
   test.skip(
-    !ownerEmail || !ownerPassword,
-    "Set E2E_OWNER_EMAIL and E2E_OWNER_PASSWORD for a dedicated staging OWNER.",
+    !ownerEmail || !ownerPassword || !expectedClinicId,
+    "Set owner credentials and E2E_TEST_CLINIC_ID for the synthetic clinic.",
   );
 
   const clinicId = await signIn(page, ownerEmail!, ownerPassword!);
@@ -40,7 +41,7 @@ test("clinic OWNER can export a patient record as a private JSON attachment", as
     .first();
   test.skip(
     (await patientLink.count()) === 0,
-    "The staging clinic needs at least one synthetic patient for export coverage.",
+    "The synthetic clinic needs a patient for export coverage.",
   );
 
   await patientLink.click();
@@ -66,12 +67,12 @@ test("clinic OWNER can export a patient record as a private JSON attachment", as
   expect(payload.exportedAt).toBeTruthy();
 });
 
-test("clinic STAFF cannot export patient data even with a direct endpoint request", async ({
+test("clinic STAFF cannot export patient data through a direct request", async ({
   page,
 }) => {
   test.skip(
-    !staffEmail || !staffPassword,
-    "Set E2E_STAFF_EMAIL and E2E_STAFF_PASSWORD for a dedicated staging STAFF.",
+    !staffEmail || !staffPassword || !expectedClinicId,
+    "Set staff credentials and E2E_TEST_CLINIC_ID for the synthetic clinic.",
   );
 
   const clinicId = await signIn(page, staffEmail!, staffPassword!);
@@ -82,7 +83,7 @@ test("clinic STAFF cannot export patient data even with a direct endpoint reques
     .first();
   test.skip(
     (await patientLink.count()) === 0,
-    "The staging clinic needs at least one synthetic patient for export coverage.",
+    "The synthetic clinic needs a patient for export coverage.",
   );
 
   await patientLink.click();

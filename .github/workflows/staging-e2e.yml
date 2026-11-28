@@ -1,0 +1,95 @@
+name: Guarded Staging Playwright E2E
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_staging_target:
+        description: "Confirm this run targets the dedicated synthetic staging clinic"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+      include_resource_mutations:
+        description: "Opt in to creating and deactivating synthetic dentists and chairs"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dentalflow-staging-e2e
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    if: ${{ github.ref == 'refs/heads/master' && inputs.confirm_staging_target == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: e2e-staging
+    env:
+      PLAYWRIGHT_BASE_URL: ${{ secrets.PLAYWRIGHT_BASE_URL }}
+      E2E_ALLOWED_HOST: ${{ secrets.E2E_ALLOWED_HOST }}
+      E2E_OWNER_EMAIL: ${{ secrets.E2E_OWNER_EMAIL }}
+      E2E_OWNER_PASSWORD: ${{ secrets.E2E_OWNER_PASSWORD }}
+      E2E_STAFF_EMAIL: ${{ secrets.E2E_STAFF_EMAIL }}
+      E2E_STAFF_PASSWORD: ${{ secrets.E2E_STAFF_PASSWORD }}
+      E2E_TEST_CLINIC_ID: ${{ secrets.E2E_TEST_CLINIC_ID }}
+      E2E_RESOURCE_TEST_CLINIC_ID: ${{ secrets.E2E_TEST_CLINIC_ID }}
+      E2E_RESOURCE_TEST_ALLOWED_HOST: ${{ secrets.E2E_ALLOWED_HOST }}
+      E2E_ALLOW_RESOURCE_MUTATIONS: ${{ inputs.include_resource_mutations && '1' || '0' }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify dedicated staging target
+        shell: bash
+        run: |
+          node <<'NODE'
+          const target = new URL(process.env.PLAYWRIGHT_BASE_URL);
+          const allowedHost = process.env.E2E_ALLOWED_HOST;
+          const productionHost = "dental-flow-brown.vercel.app";
+
+          if (target.protocol !== "https:") {
+            throw new Error("E2E target must use HTTPS.");
+          }
+          if (!allowedHost || target.hostname !== allowedHost) {
+            throw new Error("E2E target host does not match E2E_ALLOWED_HOST.");
+          }
+          if (target.hostname === productionHost) {
+            throw new Error("Production host is explicitly forbidden for E2E.");
+          }
+          for (const name of [
+            "E2E_OWNER_EMAIL",
+            "E2E_OWNER_PASSWORD",
+            "E2E_STAFF_EMAIL",
+            "E2E_STAFF_PASSWORD",
+            "E2E_TEST_CLINIC_ID",
+          ]) {
+            if (!process.env[name]) {
+              throw new Error(`Missing required E2E environment secret: ${name}`);
+            }
+          }
+          if (process.env.E2E_ALLOW_RESOURCE_MUTATIONS === "1" &&
+              process.env.E2E_RESOURCE_TEST_CLINIC_ID !== process.env.E2E_TEST_CLINIC_ID) {
+            throw new Error("Resource mutation clinic must match the dedicated synthetic E2E clinic.");
+          }
+          console.log("Verified dedicated HTTPS staging host and synthetic clinic configuration.");
+          NODE
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run staging browser tests
+        run: npm run test:e2e
