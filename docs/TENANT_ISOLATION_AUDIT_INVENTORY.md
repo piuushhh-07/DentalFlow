@@ -12,11 +12,11 @@ Provide a repeatable review plan for proving that one clinic cannot read or muta
 - `docs/TENANT_ACCESS_SURFACE_CATALOG.md` catalogs 23 feature Server Action modules with 91 exported actions, plus 3 API route files / 5 HTTP handlers. This is an export inventory, not an action-by-action authorization proof.
 - `docs/TENANT_RAW_SQL_INVENTORY.md` lists 15 production source files using Prisma `$queryRaw` and/or `$executeRaw`, including advisory locks, row locks, aggregates, and insurance Storage cleanup queue operations. The catalog is discovery evidence only; each statement still requires query-by-query review for clinic predicates, lock-key scope, joins, and mutation ownership.
 - Insurance document access also uses the private Supabase Storage bucket `dentalflow-insurance-private`; database row isolation alone does not prove object isolation.
-- Expanded raw SQL discovery is recorded in `docs/TENANT_RAW_SQL_INVENTORY.md`: 15 production source files use Prisma `$queryRaw` and/or `$executeRaw`; this is a catalog, not a query-by-query authorization review.
 - Read-only staging and production snapshots in `docs/STAGING_SECURITY_AUDIT_2026-11-28.md` and `docs/PRODUCTION_SECURITY_AUDIT_2026-11-28.md` found 69/69 public tables with RLS enabled in each environment, but `billing_plan_versions`, `billing_payments`, and `clinic_subscriptions` still have effective Data API grants for `anon`, `authenticated`, and `service_role`. Migration `20261125203000_revoke_billing_data_api_grants` is pending in both environments. Do not apply it without explicit approval and a reviewed runtime-access plan.
 - The production SQL inspection session was `postgres`; the deployed Prisma runtime role/connection path remains unverified.
 - The insurance Storage authorization RPC `can_access_insurance_storage_object` is a `SECURITY DEFINER` function callable by authenticated users. It is used by Storage policies and checks membership, clinic, claim, document, and path relationships; it must be tested directly, not blindly revoked.
-- PR #224 adds gated direct-RPC assertions for owning-clinic allow, cross-clinic deny, anonymous execute denial, malformed/unknown path denial, and revoked-member denial. These assertions are test coverage only until the hosted disposable integration suite is run.
+- PR #222 adds a guarded two-clinic test rejecting public booking requests that use another clinic's dentist/chair IDs. PR #224 adds gated direct-RPC assertions for owning-clinic allow, cross-clinic deny, anonymous execute denial, malformed/unknown path denial, and revoked-member denial. These assertions are test coverage only until the hosted disposable integration suite is run.
+- PR #225 adds a manual, master-only disposable-Supabase integration workflow with explicit confirmation and hard blocks for the known production/staging project refs. It requires the `disposable-integration` environment secrets and two synthetic Auth users; it has not yet been run.
 
 ## Audit inventory — complete before launch
 
@@ -30,13 +30,13 @@ Provide a repeatable review plan for proving that one clinic cannot read or muta
 
 - **Required inventory:** Every clinic page and server component that reads tenant data.
 - **Required proof:** A user from clinic B cannot load clinic A records by changing route/query identifiers.
-- **Current state:** The catalog identifies 3 API route files / 5 handlers; complete call-path, tenant-ownership, and failure-mode review remains pending.
+- **Current state:** Not yet exhaustively inventoried.
 
 ### Route handlers and API endpoints
 
 - **Required inventory:** Every `src/app/api/**/route.ts` handler, including cron and webhook routes.
 - **Required proof:** Correct authentication model; tenant scope derived from trusted server context, not caller-supplied clinic IDs.
-- **Current state:** Not yet exhaustively inventoried.
+- **Current state:** The catalog identifies 3 API route files / 5 handlers; complete call-path, tenant-ownership, and failure-mode review remains pending.
 
 ### Prisma repositories
 
