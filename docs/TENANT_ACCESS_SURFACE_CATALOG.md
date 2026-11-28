@@ -53,7 +53,6 @@ The export list below was extracted from the checked-in files. Guard markers wer
 - `src/features/equipment/actions.ts` — 3 exports: `createClinicEquipment`, `recordEquipmentMaintenance`, `updateClinicEquipmentStatus`. Static guard marker: `requireClinicRole`.
 - `src/features/sterilisation/actions.ts` — 5 exports: `createSterilisationCycle`, `recordSterilisationCycleResult`, `createInstrumentPouch`, `updateInstrumentPouchStatus`, `createInfectionControlLog`. Static guard marker: `requireClinicRole`.
 
-
 ## Additional Server Action modules
 
 These seven files also declare `"use server"` and are part of the authorization review surface. They were absent from the original `actions.ts`-only catalog:
@@ -65,7 +64,6 @@ These seven files also declare `"use server"` and are part of the authorization 
 - `src/features/finance/dentist-payout-actions.ts` — 2 exports: `createDentistPayout`, `recordDentistPayoutPayment`. OWNER role guard; dentist/payout/payment queries require continued clinic-scope review.
 - `src/features/inventory/procurement-actions.ts` — 4 exports: `createInventorySupplier`, `createInventoryPurchaseOrder`, `receiveInventoryPurchaseOrderLine`, `returnInventoryBatchToSupplier`. OWNER role guard; linked supplier, item, order, line, and batch identifiers require continued clinic-scope review.
 - `src/features/appointments/patient-cancellation-actions.ts` — 2 exports: `requestPatientAppointmentCancellation`, `reviewPatientAppointmentCancellationRequest`. Patient request uses a verified Supabase user email and matches the enabled patient record plus the appointment; clinic review uses active clinic membership. These two distinct trust models must be tested separately.
-
 
 ## API route catalog
 
