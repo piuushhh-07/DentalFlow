@@ -65,10 +65,11 @@ test(
     expect(payload.patient.id).toBeTruthy();
     expect(payload.patient.clinicId).toBe(clinicId);
     expect(payload.exportedAt).toBeTruthy();
-  });
+  },
+);
 
-  test(
-    "clinic STAFF cannot export patient data through a direct request",
+test(
+  "clinic STAFF cannot export patient data through a direct request",
     async ({ page }) => {
     test.skip(
       !staffEmail || !staffPassword || !expectedClinicId,
