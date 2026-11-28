@@ -9,9 +9,9 @@
 
 ### GitHub PR task count
 
-The actual PRs in the tracked range `#140–#235` total **94 PR-sized changes**:
+The actual PRs in the tracked range `#140–#239` total **98 PR-sized changes**:
 
-- **91 merged** (88 through PR #232, plus PRs #233, #234, and #235)
+- **95 merged** (91 through PR #235, plus PRs #236–#239)
 - **0 open** in this tracked range
 - **3 closed without merge** (#152 — superseded by merged PR #216; #227 — superseded by #229; #229 — superseded by merged current-master replacement #232)
 
@@ -42,6 +42,11 @@ This is a count of actual PRs, not the numeric range length, not all product tas
 - **PR #233 — exact pending Prisma migration state:** merged; GitHub Actions run `46172210703` passed. The read-only ledger comparison records 55 migration directories, 53 successful migrations in each of staging and production, no database-only migration names, and exactly two pending migrations in both environments: `20261125100000_index_uncovered_foreign_keys` and `20261125203000_revoke_billing_data_api_grants`. It also records the 18 missing index targets, historical rolled-back attempts, and that the deployed Prisma runtime role remains unverified. No migration was applied.
 - **PR #234 — progress tracker refresh:** merged; GitHub Actions run `46173069925` passed. It corrected the tracked PR totals through #232 and recorded the merged Server Action and page/loader inventories.
 - **PR #235 — guarded staging Playwright E2E workflow:** merged; GitHub Actions run `46174129351` passed on exact head `af36c7852368a2017aa20f093d477a4be88f3097`; merge commit `481d688c9fce9e6d166d1a2fa9050100096826f6`. It adds a manual-only staging workflow, exact host and clinic-ID guards, and an opt-in resource-mutation suite. This is an execution path, **not evidence that hosted E2E has run or passed**. The `e2e-staging` environment and synthetic clinic credentials/data must be configured before a manual run.
+- **PR #236 — progress tracker refresh:** merged; GitHub Actions run `46174513489` passed; merge commit `5e495d1433fb96b5ca5fa9548c43d6d77b388b2e`.
+- **PR #237 — Razorpay webhook signature edge cases:** merged; GitHub Actions run `46175346552` passed; merge commit `e8658fa82cc069735c188016ac1c4059828c55fa`. Adds raw-byte signature verification and rejection tests for wrong secrets and malformed encodings; no provider calls.
+- **PR #238 — dependency security audit:** merged; GitHub Actions run `46175635151` passed; merge commit `31f7f2b527bc54a19ca7943a6a65f9939d65eb3d`.
+- **PR #239 — dependency audit triggers:** merged; GitHub Actions run `46175920544` passed; merge commit `1ca3993cee30a90abd8f8e3fd926b331a9454fa7`. The audit now runs weekly, manually, and when dependency manifests/lockfiles change.
+- **Dependency audit run #46176207735:** completed successfully on master commit `1ca3993cee30a90abd8f8e3fd926b331a9454fa7`. Full dependency tree: **16 findings** (1 critical, 8 high, 7 moderate). Production-only tree: **6 findings** (1 critical, 5 high). See [the run and 30-day JSON artifact](https://github.com/piuushhh-07/DentalFlow/actions/runs/46176207735). This changes the dependency security baseline to a **P0 launch blocker**; see P0.6 below.
 - **PR #152 — Razorpay streaming body limit:** closed without merge because its long-lived branch became stale and CI did not pass. The same fix was recreated from current master in PR #216, which is merged (head `6d0ff442a377fc131346ffd66652548306ffe137`, merge `5f66a1e13ac024d6441fd21ae52e3ce84849e7b3`). The replacement, not #152, is the completed work item.
 - **Vercel preview builds:** remain rate-limited by the current build quota. This is separate from GitHub Actions and is not treated as source-code failure.
 
@@ -132,6 +137,28 @@ Remaining work:
 - Verify production health and synthetic smoke tests after an explicitly approved deployment.
 
 **Exit evidence:** alerts demonstrated with synthetic failures; runbooks rehearsed; release gate evidence recorded. A passing `/api/health` checks only the database probe and is not full dependency health.
+
+### P0.6 Supported dependency and security baseline — **BLOCKER / PATCH REQUIRED**
+
+The first package-level npm audit completed on 2026-11-28 (master run `46176207735`):
+
+- All dependencies: **16 findings** — 1 critical, 8 high, 7 moderate.
+- Production dependencies only: **6 findings** — 1 critical, 5 high.
+- Direct production packages: `next@14.2.35` (critical) and `prisma@6.19.2` (high).
+- Production transitive findings include `@prisma/config` via `deepmerge-ts` and `effect`, plus `postcss`.
+- Development-only findings include ESLint/TypeScript ESLint packages, `glob`, `minimatch`, and `postcss-selector-parser`.
+
+This is an npm advisory inventory, not proof that every listed vulnerability is exploitable in this deployment. However, both direct dependencies are on unsupported release lines: Next.js 14 is listed as unsupported, and Prisma ORM 6 security support ended on 19 November 2026. Next.js lists 15.5.29 (Maintenance LTS through 31 January 2027) and 16.4.5+ (Active LTS) as patched release lines. The npm audit fix metadata recommends `next@16.4.6` and `prisma@7.10.1`. See [Next.js support policy](https://nextjs.org/support-policy), [Next.js November 2026 security release](https://nextjs.org/blog/november-2026-security-release), and [Prisma ORM release status](https://www.prisma.io/docs/orm/release-status).
+
+**Required work:**
+
+1. Create a dedicated dependency-upgrade branch; do not run blanket `npm audit fix --force`.
+2. Upgrade Next.js and React as a coordinated change, targeting the current Active LTS line after checking React, route handlers, middleware, image optimization, build output, and all Playwright flows.
+3. Upgrade Prisma from v6 to supported v7 (not Prisma 8 RC for production). Prisma v7 requires ESM support, an explicit generated-client output/import path, `prisma.config.ts`, a PostgreSQL driver adapter, and deliberate connection-pool/SSL configuration. See [Prisma v7 upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7).
+4. Re-run unit, typecheck, lint, Prisma validation, build, disposable Supabase integration, and dedicated staging E2E. Validate the actual runtime connection role and pool limits.
+5. Keep production deployment and production database migrations disabled until the upgraded app has passed review and the user explicitly approves release operations.
+
+No dependency versions or lockfiles have been changed by the audit workflow.
 
 ## 4. P1 — complete before broad paid rollout, or document an approved deferral
 
