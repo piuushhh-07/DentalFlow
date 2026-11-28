@@ -217,7 +217,6 @@ function findServerActionModules(directory: string): string[] {
   });
 }
 
-
 test("every Server Action module is present in the inventory", () => {
   const actualModules = findServerActionModules(
     join(process.cwd(), "src"),
