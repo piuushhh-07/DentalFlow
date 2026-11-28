@@ -234,7 +234,7 @@ test("every Server Action module is present in the inventory", () => {
     join(process.cwd(), "src"),
   ).sort();
   assert.deepEqual(actualModules, Object.keys(actionInventory).sort());
-});;
+});
 
 test("all exported Server Actions match the reviewed inventory", () => {
   assert.equal(Object.keys(actionInventory).length, 30);
@@ -257,7 +257,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
   }
 
   assert.equal(actionCount, 105);
-});;
+});
 
 test("each Server Action has a guard or explicit access exception", () => {
   const actualActionKeys = new Set<string>();
@@ -339,4 +339,4 @@ test("each Server Action has a guard or explicit access exception", () => {
       `Stale access exception: ${exceptionKey}`,
     );
   }
-});;
+});
