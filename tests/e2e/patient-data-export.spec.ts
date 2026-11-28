@@ -4,6 +4,7 @@ const ownerEmail = process.env.E2E_OWNER_EMAIL;
 const ownerPassword = process.env.E2E_OWNER_PASSWORD;
 const staffEmail = process.env.E2E_STAFF_EMAIL;
 const staffPassword = process.env.E2E_STAFF_PASSWORD;
+const expectedClinicId = process.env.E2E_TEST_CLINIC_ID;
 
 async function signIn(
   page: import("@playwright/test").Page,
@@ -28,8 +29,8 @@ test("clinic OWNER can export a patient record as a private JSON attachment", as
   page,
 }) => {
   test.skip(
-    !ownerEmail || !ownerPassword,
-    "Set E2E_OWNER_EMAIL and E2E_OWNER_PASSWORD for a dedicated staging OWNER.",
+    !ownerEmail || !ownerPassword || !expectedClinicId,
+    "Set owner credentials and E2E_TEST_CLINIC_ID for the dedicated synthetic staging clinic.",
   );
 
   const clinicId = await signIn(page, ownerEmail!, ownerPassword!);
@@ -70,8 +71,8 @@ test("clinic STAFF cannot export patient data even with a direct endpoint reques
   page,
 }) => {
   test.skip(
-    !staffEmail || !staffPassword,
-    "Set E2E_STAFF_EMAIL and E2E_STAFF_PASSWORD for a dedicated staging STAFF.",
+    !staffEmail || !staffPassword || !expectedClinicId,
+    "Set staff credentials and E2E_TEST_CLINIC_ID for the dedicated synthetic staging clinic.",
   );
 
   const clinicId = await signIn(page, staffEmail!, staffPassword!);
