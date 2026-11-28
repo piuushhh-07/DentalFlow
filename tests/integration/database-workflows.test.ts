@@ -312,10 +312,10 @@ async function uploadAndVerifyInsuranceDocument(
     rejectionReason: null,
   });
 
-  const ownRead = await supabaseA.rpc(
-    "can_access_insurance_storage_object",
-    { object_name: storagePath, access_mode: "read" },
-  );
+  const ownRead = await supabaseA.rpc("can_access_insurance_storage_object", {
+    object_name: storagePath,
+    access_mode: "read",
+  });
   assert.equal(ownRead.error, null);
   assert.equal(
     ownRead.data,
@@ -336,7 +336,10 @@ async function uploadAndVerifyInsuranceDocument(
 
   const malformedPath = await supabaseA.rpc(
     "can_access_insurance_storage_object",
-    { object_name: `${clinicAId}/not-a-claim/not-a-document/file.pdf`, access_mode: "read" },
+    {
+      object_name: `${clinicAId}/not-a-claim/not-a-document/file.pdf`,
+      access_mode: "read",
+    },
   );
   assert.equal(malformedPath.error, null);
   assert.equal(malformedPath.data, false);
