@@ -174,6 +174,12 @@ Use synthetic data only. CI currently does not establish that browser E2E or hos
 - Monitor background-job lag/failures, webhook processing, payment reconciliation, database pool saturation, Storage usage, backup status, and restore outcomes.
 - Add operational dashboards and documented manual recovery for stuck jobs.
 
+### P1.6 Subscription and clinic onboarding operations — **PARTIAL**
+
+- Verify trial/plan activation, plan changes, cancellation, renewal, grace, delinquency, access restrictions, and reactivation.
+- Build clinic onboarding checklist, owner setup, staff access, import/export support, and support escalation.
+- Ensure no user-supplied clinic or role identifier bypasses trusted membership checks.
+
 ### P1.7 Authentication and Supabase security configuration — **PARTIAL**
 
 - The 2026-11-28 Supabase Security Advisor snapshot reports leaked-password protection disabled in staging; production did not return this finding in the same snapshot.
@@ -182,13 +188,6 @@ Use synthetic data only. CI currently does not establish that browser E2E or hos
 - Do not change Supabase Auth settings or function grants without reviewing impact and explicitly approving production configuration changes.
 
 **Exit evidence:** staged Auth hardening verified, production settings independently checked, and the Storage RPC's intended privilege boundary exercised in the hosted disposable environment.
-
-### P1.6 Subscription and clinic onboarding operations — **PARTIAL**
-
-- Verify trial/plan activation, plan changes, cancellation, renewal, grace, delinquency, access restrictions, and reactivation.
-- Build clinic onboarding checklist, owner setup, staff access, import/export support, and support escalation.
-- Ensure no user-supplied clinic or role identifier bypasses trusted membership checks.
-
 ## 5. P2 — professional product maturity and scale
 
 These are not launch blockers unless included in the commercial promise. Prioritize using customer evidence and measured demand.
