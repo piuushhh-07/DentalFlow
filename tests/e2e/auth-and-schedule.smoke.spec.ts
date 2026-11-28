@@ -2,13 +2,14 @@ import { expect, test } from "@playwright/test";
 
 const email = process.env.E2E_OWNER_EMAIL;
 const password = process.env.E2E_OWNER_PASSWORD;
+const expectedClinicId = process.env.E2E_TEST_CLINIC_ID;
 
 test("owner can see the clinic setup checklist and open the schedule (read-only)", async ({
   page,
 }) => {
   test.skip(
-    !email || !password,
-    "Set E2E_OWNER_EMAIL and E2E_OWNER_PASSWORD for the test account.",
+    !email || !password || !expectedClinicId,
+    "Set owner credentials and E2E_TEST_CLINIC_ID for the dedicated synthetic clinic.",
   );
 
   await page.goto("/");
@@ -51,8 +52,8 @@ test("staff can use clinic operations but cannot open owner administration (read
   page,
 }) => {
   test.skip(
-    !staffEmail || !staffPassword,
-    "Set E2E_STAFF_EMAIL and E2E_STAFF_PASSWORD for a dedicated STAFF test account.",
+    !staffEmail || !staffPassword || !expectedClinicId,
+    "Set staff credentials and E2E_TEST_CLINIC_ID for the dedicated synthetic clinic.",
   );
 
   await page.goto("/");
@@ -68,7 +69,7 @@ test("staff can use clinic operations but cannot open owner administration (read
   });
 
   const clinicId = page.url().match(/\/clinic\/([0-9a-f-]{36})/i)?.[1];
-  expect(clinicId).toBeTruthy();
+  expect(clinicId).toBe(expectedClinicId);
 
   await expect(page.getByText("Clinic staff", { exact: true })).toBeVisible();
   await expect(
