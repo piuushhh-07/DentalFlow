@@ -205,24 +205,39 @@ function actionKey(path: string, name: string): string {
 }
 
 function findServerActionModules(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+  const entries = readdirSync(directory, { withFileTypes: true });
+  const matches: string[] = [];
+
+  for (const entry of entries) {
     const absolutePath = join(directory, entry.name);
-    if (entry.isDirectory()) return findServerActionModules(absolutePath);
-    if (!entry.isFile() || !/\.tsx?$/.test(entry.name)) return [];
+    if (entry.isDirectory()) {
+      matches.push(...findServerActionModules(absolutePath));
+      continue;
+    }
 
-    const firstLine = readFileSync(absolutePath, "utf8").split("\n", 1)[0];
-    return firstLine?.trim().startsWith('"use server"')
-      ? [relative(process.cwd(), absolutePath).replaceAll("\\", "/")]
-      : [];
-  });
+    const isTypeScriptFile =
+      entry.name.endsWith(".ts") || entry.name.endsWith(".tsx");
+    if (!entry.isFile() || !isTypeScriptFile) continue;
+
+    const source = readFileSync(absolutePath, "utf8");
+    if (source.startsWith('"use server"')) {
+      matches.push(
+        relative(process.cwd(), absolutePath).replaceAll("\\", "/"),
+      );
+    }
+  }
+
+  return matches;
 }
-
-test("every Server Action module is present in the inventory", () => {
-  const actualModules = findServerActionModules(
-    join(process.cwd(), "src"),
-  ).sort();
-  assert.deepEqual(actualModules, Object.keys(actionInventory).sort());
-});
+test(
+  "every Server Action module is present in the inventory",
+  () => {
+    const actualModules = findServerActionModules(
+      join(process.cwd(), "src"),
+    ).sort();
+    assert.deepEqual(actualModules, Object.keys(actionInventory).sort());
+  },
+);
 
 test(
   "all exported Server Actions match the reviewed inventory",
