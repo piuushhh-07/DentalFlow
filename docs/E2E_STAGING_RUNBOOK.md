@@ -33,6 +33,7 @@ The workflow rejects non-HTTPS targets, requires an exact host match, explicitly
 The schedule-resource suite creates synthetic dentists and chairs, tests duplicate/rename handling, and deactivates the created resources. It is skipped by default.
 
 Only enable **include_resource_mutations** when:
+
 - the configured clinic is dedicated to E2E and contains no real clinic resources;
 - the staging host is the exact allow-listed host;
 - the run has been explicitly reviewed as a disposable synthetic test.
