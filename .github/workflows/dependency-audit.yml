@@ -4,6 +4,13 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "0 9 * * 1"
+  push:
+    branches:
+      - master
+    paths:
+      - package.json
+      - package-lock.json
+      - .github/workflows/dependency-audit.yml
 
 permissions:
   contents: read
