@@ -1,6 +1,11 @@
 "use server";
 
-import { ClinicRole, DentistPayoutStatus, PaymentMethod, Prisma } from "@prisma/client";
+import {
+  ClinicRole,
+  DentistPayoutStatus,
+  PaymentMethod,
+  Prisma,
+} from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -18,18 +23,20 @@ import {
 } from "@/features/finance/lib/dentist-payouts";
 import { prisma } from "@/lib/db/prisma";
 
-const payoutSchema = z.object({
-  clinicId: z.string().uuid(),
-  dentistId: z.string().uuid(),
-  periodStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  description: z.string().trim().min(2).max(240),
-  amount: z.coerce.number().finite().positive().max(1_000_000_000),
-  notes: z.string().trim().max(1000).optional(),
-}).refine((value) => value.periodEnd >= value.periodStart, {
-  message: "Period end cannot be before period start.",
-  path: ["periodEnd"],
-});
+const payoutSchema = z
+  .object({
+    clinicId: z.string().uuid(),
+    dentistId: z.string().uuid(),
+    periodStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    description: z.string().trim().min(2).max(240),
+    amount: z.coerce.number().finite().positive().max(1_000_000_000),
+    notes: z.string().trim().max(1000).optional(),
+  })
+  .refine((value) => value.periodEnd >= value.periodStart, {
+    message: "Period end cannot be before period start.",
+    path: ["periodEnd"],
+  });
 
 const paymentSchema = z.object({
   clinicId: z.string().uuid(),
@@ -47,9 +54,14 @@ function payoutsPath(clinicId: string, status: string): string {
 
 function localDateInZone(timeZone: string): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
   }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  const values = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value]),
+  );
   return `${values.year}-${values.month}-${values.day}`;
 }
 
@@ -65,7 +77,9 @@ export async function createDentistPayout(formData: FormData): Promise<never> {
   });
   if (!parsed.success) redirect("/clinics");
 
-  const membership = await requireClinicRole(parsed.data.clinicId, [ClinicRole.OWNER]);
+  const membership = await requireClinicRole(parsed.data.clinicId, [
+    ClinicRole.OWNER,
+  ]);
   try {
     await prisma.$transaction(async (tx) => {
       await assertFeatureEnabled(tx, membership.clinicId, "expenseManagement");
@@ -83,7 +97,11 @@ export async function createDentistPayout(formData: FormData): Promise<never> {
         SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NULL
       `;
       const dentist = await tx.clinicDentist.findFirst({
-        where: { id: parsed.data.dentistId, clinicId: membership.clinicId, active: true },
+        where: {
+          id: parsed.data.dentistId,
+          clinicId: membership.clinicId,
+          active: true,
+        },
         select: { id: true },
       });
       if (!dentist) throw new Error("PAYOUT_DENTIST_NOT_FOUND");
@@ -115,11 +133,17 @@ export async function createDentistPayout(formData: FormData): Promise<never> {
       });
     });
   } catch (error) {
-    if (error instanceof BillingFeatureUnavailableError) redirect(payoutsPath(membership.clinicId, "upgrade-required"));
-    if (error instanceof BillingAccessRestrictedError) redirect(payoutsPath(membership.clinicId, "subscription-restricted"));
-    if (error instanceof Error && error.message === "PAYOUT_PERIOD_OVERLAP") redirect(payoutsPath(membership.clinicId, "period-overlap"));
-    if (error instanceof Error && error.message === "PAYOUT_FUTURE_PERIOD") redirect(payoutsPath(membership.clinicId, "future-period"));
-    console.error("Dentist payout creation failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    if (error instanceof BillingFeatureUnavailableError)
+      redirect(payoutsPath(membership.clinicId, "upgrade-required"));
+    if (error instanceof BillingAccessRestrictedError)
+      redirect(payoutsPath(membership.clinicId, "subscription-restricted"));
+    if (error instanceof Error && error.message === "PAYOUT_PERIOD_OVERLAP")
+      redirect(payoutsPath(membership.clinicId, "period-overlap"));
+    if (error instanceof Error && error.message === "PAYOUT_FUTURE_PERIOD")
+      redirect(payoutsPath(membership.clinicId, "future-period"));
+    console.error("Dentist payout creation failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     redirect(payoutsPath(membership.clinicId, "error"));
   }
 
@@ -128,7 +152,9 @@ export async function createDentistPayout(formData: FormData): Promise<never> {
   redirect(payoutsPath(membership.clinicId, "created"));
 }
 
-export async function recordDentistPayoutPayment(formData: FormData): Promise<never> {
+export async function recordDentistPayoutPayment(
+  formData: FormData,
+): Promise<never> {
   const parsed = paymentSchema.safeParse({
     clinicId: formData.get("clinicId"),
     payoutId: formData.get("payoutId"),
@@ -140,7 +166,9 @@ export async function recordDentistPayoutPayment(formData: FormData): Promise<ne
   });
   if (!parsed.success) redirect("/clinics");
 
-  const membership = await requireClinicRole(parsed.data.clinicId, [ClinicRole.OWNER]);
+  const membership = await requireClinicRole(parsed.data.clinicId, [
+    ClinicRole.OWNER,
+  ]);
   try {
     await prisma.$transaction(async (tx) => {
       await assertFeatureEnabled(tx, membership.clinicId, "expenseManagement");
@@ -154,7 +182,9 @@ export async function recordDentistPayoutPayment(formData: FormData): Promise<ne
       }
 
       const lockKey = `dentist-payout-payment:${membership.clinicId}:${parsed.data.payoutId}`;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NULL`;
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NULL
+      `;
       const payout = await tx.dentistPayout.findFirst({
         where: {
           id: parsed.data.payoutId,
@@ -198,11 +228,17 @@ export async function recordDentistPayoutPayment(formData: FormData): Promise<ne
       });
     });
   } catch (error) {
-    if (error instanceof BillingFeatureUnavailableError) redirect(payoutsPath(membership.clinicId, "upgrade-required"));
-    if (error instanceof BillingAccessRestrictedError) redirect(payoutsPath(membership.clinicId, "subscription-restricted"));
-    if (error instanceof Error && error.message === "PAYOUT_OVERPAYMENT") redirect(payoutsPath(membership.clinicId, "overpayment"));
-    if (error instanceof Error && error.message === "PAYOUT_FUTURE_PAYMENT") redirect(payoutsPath(membership.clinicId, "future-payment"));
-    console.error("Dentist payout payment failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    if (error instanceof BillingFeatureUnavailableError)
+      redirect(payoutsPath(membership.clinicId, "upgrade-required"));
+    if (error instanceof BillingAccessRestrictedError)
+      redirect(payoutsPath(membership.clinicId, "subscription-restricted"));
+    if (error instanceof Error && error.message === "PAYOUT_OVERPAYMENT")
+      redirect(payoutsPath(membership.clinicId, "overpayment"));
+    if (error instanceof Error && error.message === "PAYOUT_FUTURE_PAYMENT")
+      redirect(payoutsPath(membership.clinicId, "future-payment"));
+    console.error("Dentist payout payment failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     redirect(payoutsPath(membership.clinicId, "payment-error"));
   }
 
