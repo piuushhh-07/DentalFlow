@@ -9,26 +9,29 @@
 
 ### GitHub PR task count
 
-The actual PRs in the tracked range `#140–#222` currently total **81 PR-sized changes**:
+The actual PRs in the tracked range `#140–#225` total **84 PR-sized changes**:
 
-- **79 merged** (including #213–#219, #221, and #222)
-- **1 open** (#220 — advisory-lock result compatibility; CI formatting failure is being corrected)
+- **83 merged**
+- **0 open**
 - **1 closed without merge** (#152 — superseded by the clean replacement #216)
 
-This is a count of actual PRs, not the numeric range length, not all product tasks, and not a percentage of production readiness. #152 is not counted as merged. The latest PR state and exact CI evidence must be checked before changing this count.
+This is a count of actual PRs, not the numeric range length, not all product tasks, and not a percentage of production readiness. #152 is not counted as merged. All PR states were rechecked against GitHub on 2026-11-28.
 
 ### Latest verified changes
 
-- **PR #213 — Supabase Data API grant audit:** merged. GitHub Actions passed. It covers 28 clinic-data tables and asserts RLS enabled plus no table-level SELECT/INSERT/UPDATE/DELETE privileges for `anon`, `authenticated`, and `service_role`. This is completed test coverage only—not complete tenant-isolation verification.
+- **PR #213 — Supabase Data API grant audit:** merged; GitHub Actions passed. It covers 28 clinic-data tables and asserts RLS enabled plus no table-level SELECT/INSERT/UPDATE/DELETE privileges for `anon`, `authenticated`, and `service_role`. This is completed test coverage only—not complete tenant-isolation verification.
 - **PR #214 — production SaaS roadmap:** merged; GitHub Actions run `46164224050` passed, including build.
 - **PR #215 — tenant access surface catalog:** merged; GitHub Actions run `46164478750` passed, including build. It catalogs 23 Server Action modules, 91 exports, and 3 API route files / 5 handlers. This is inventory, not per-action authorization proof.
-- **PR #216 — Razorpay streaming body limit:** merged as `5f66a1e13ac024d6441fd21ae52e3ce84849e7b3`; GitHub Actions run `46165227568` passed all validation stages, including build. PR #152 was closed without merge as superseded.
-- **PR #217 — progress tracker refresh:** merged; latest GitHub Actions run `46165279788` passed.
-- **PR #218 — raw SQL inventory:** merged; GitHub Actions run `46166708884` passed. The catalog identifies 15 production source files with Prisma `$queryRaw` / `$executeRaw` and preliminarily reviews aggregate, lock, onboarding, and insurance cleanup patterns. It is not exhaustive and does not close the raw SQL audit.
+- **PR #216 — Razorpay streaming body limit:** merged; GitHub Actions run `46165227568` passed all validation stages, including build. PR #152 was closed without merge as superseded.
+- **PR #217 — progress tracker refresh:** merged; GitHub Actions passed.
+- **PR #218 — raw SQL inventory:** merged; GitHub Actions run `46166708884` passed. It catalogs 15 production source files with Prisma `$queryRaw` / `$executeRaw` and records a preliminary predicate review. It is not an exhaustive query-by-query authorization audit.
 - **PR #219 — read-only staging security snapshot:** merged; GitHub Actions run `46166080416` passed. Staging showed 69/69 public tables with RLS enabled, but three billing tables still had effective Data API grants; the pending grant-revocation migration was not applied.
+- **PR #220 — advisory-lock result compatibility:** merged; GitHub Actions run `46168126767` passed unit tests, typecheck, lint, Prisma validation, formatting, and build. Remaining Prisma raw advisory-lock calls now select a boolean instead of PostgreSQL's `void` return value.
 - **PR #221 — read-only production security snapshot:** merged; GitHub Actions run `46166274976` passed. Production showed 69/69 public tables with RLS enabled, but `billing_plan_versions`, `billing_payments`, and `clinic_subscriptions` still had effective table privileges for `anon`, `authenticated`, and `service_role`. The pending migration `20261125203000_revoke_billing_data_api_grants` is absent from the production migration ledger. The inspection session was `postgres`; the deployed Prisma runtime role remains unverified.
-- **PR #222 — public-booking tenant test:** merged; GitHub Actions run `46166903963` passed. The guarded two-clinic integration suite now asserts Clinic A cannot use Clinic B's dentist/chair IDs, including mixed-clinic resources, and rejected requests create no Clinic A request row. Ordinary CI passing does not mean the guarded hosted integration test itself was executed.
-- **PR #220 — advisory-lock result compatibility:** open, not merged. The first CI run `46166120349` and the follow-up `46167011853` failed only at changed-file formatting; unit tests, typecheck, lint, and Prisma validation passed in those runs, while build was skipped. Formatting must be fixed and the exact new head must pass full CI before merge.
+- **PR #222 — public-booking tenant test:** merged; GitHub Actions run `46166903963` passed. The guarded two-clinic integration suite asserts Clinic A cannot use Clinic B's dentist/chair IDs, including mixed-clinic resources, and rejected requests create no Clinic A request row.
+- **PR #223 — roadmap evidence refresh:** merged; GitHub Actions passed.
+- **PR #224 — insurance Storage authorization RPC tests:** merged; GitHub Actions run `46168568148` passed all stages, including build. The guarded integration suite now tests owning-clinic access, cross-clinic denial, anonymous denial, malformed/unknown paths, and revoked membership. This is test coverage; the hosted disposable-Supabase suite has not yet been demonstrated as executed.
+- **PR #225 — guarded disposable Supabase workflow:** merged; GitHub Actions run `46167808585` passed. A manual, master-only workflow now requires explicit confirmation and blocks the known production and staging project refs before database access. The hosted suite still requires the dedicated environment secrets and two synthetic Auth users.
 - **Vercel preview builds:** failing due the current build-rate-limit response. This is separate from GitHub Actions and is not treated as source-code failure.
 
 ### Current production security blocker — **P0 / NOT APPROVED TO CHANGE**
@@ -68,19 +71,19 @@ Existing evidence includes server-side membership/role guards, clinic-scoped rep
 
 Remaining work:
 
-1. Complete the per-export review for the 91 Server Action functions catalogued in `docs/TENANT_ACCESS_SURFACE_CATALOG.md`; extend it to server-rendered tenant-data loaders, API routes, Prisma repositories, browser table/RPC operations, Storage, cron jobs, payment webhooks, and membership lifecycle paths.
+1. Complete the per-export authorization and data-flow review for the 91 Server Action functions catalogued in `docs/TENANT_ACCESS_SURFACE_CATALOG.md`; the module/export inventory exists, but each export still needs its trusted clinic source, guard, role, and linked-record query traced. Extend the inventory to server-rendered tenant-data loaders, API routes, Prisma repositories, browser table/RPC operations, Storage, cron jobs, payment webhooks, and membership lifecycle paths.
 2. For each tenant-owned operation, document the trusted clinic-identity source, authorization guard, role, data operation, and positive/negative two-clinic test.
 3. Inspect actual target-project RLS policies, table grants, runtime database role attributes, connection/pooler behavior, and Storage bucket/policy configuration.
-4. Run the guarded disposable Supabase integration suite with two independent synthetic clinic users and production-equivalent runtime role/connection behavior.
+4. Configure the `disposable-integration` GitHub environment secrets listed in PR #225, then manually run the guarded disposable Supabase workflow with two independent synthetic clinic users and production-equivalent runtime role/connection behavior. The workflow is implemented but has not yet been run.
 5. Include cross-clinic reads, inserts, updates, deletes, mismatched linked IDs, revoked/downgraded membership, raw SQL, REST/Data API, and private Storage object access.
 6. Have an independent reviewer inspect the completed inventory and evidence.
 
-**Exit evidence:** exhaustive inventory; green hosted disposable integration run; recorded effective grants/policies/role attributes; Storage verification; independent review. #213 is one supporting test, not this exit evidence.
+**Exit evidence:** exhaustive inventory; green hosted disposable integration run; recorded effective grants/policies/role attributes; direct Storage RPC and object-policy verification; independent review. PR #213 and PR #224 add test coverage, but neither proves the hosted suite passed.
 
 ### P0.2 Database and migration safety — **PARTIAL / TARGET STATE UNVERIFIED**
 
 - Reconcile checked-in Prisma migrations against the intended non-production project and migration ledger.
-- Review pending migrations, including previously identified pending production migrations, without applying them.
+- Review pending migrations, including `20261125203000_revoke_billing_data_api_grants`, against the deployed Prisma runtime role and server-only billing access design. It remains pending in staging and production.
 - Validate clean-database migration and representative staging restore/migration behavior on disposable targets.
 - Confirm indexes, constraints, RLS/policies, grants, and Storage bucket idempotency.
 - Verify runtime transaction-pooler and direct migration connection configuration separately.
@@ -113,7 +116,7 @@ Remaining work:
 - Configure external uptime/error monitoring and alert routing for app, Auth, database, connection saturation, Storage, scheduled jobs, and provider failures.
 - Establish support intake, on-call ownership, severity levels, escalation, and incident timeline procedure.
 - Verify environment separation, secret scopes, Auth URLs/redirect allowlists, domain/SSL, and least-privilege access.
-- Ensure CI covers tests, typecheck, lint, Prisma validation, formatting, and build. Add E2E and disposable integration workflows with protected test-only credentials.
+- Ensure CI covers tests, typecheck, lint, Prisma validation, formatting, and build. PR #225 adds a guarded manual disposable integration workflow; configure its dedicated environment secrets and separately add/run E2E with protected test-only credentials.
 - Rehearse deploy, rollback, forward-fix, and incident response.
 - Verify production health and synthetic smoke tests after an explicitly approved deployment.
 
@@ -123,7 +126,7 @@ Remaining work:
 
 ### P1.1 End-to-end workflow assurance — **PARTIAL**
 
-PR #222 adds a guarded two-clinic integration assertion for public-booking resource IDs. It is covered by ordinary CI only as a compiled/test-file change; the gated hosted integration suite has not been demonstrated as executed. Build and run browser E2E coverage for the critical clinic journeys:
+PR #222 adds a guarded two-clinic integration assertion for public-booking resource IDs, and PR #224 adds direct insurance Storage RPC assertions. Ordinary CI verifies the test files compile and the application builds; it does not execute the gated hosted Supabase integration suite. The new PR #225 workflow makes that run possible after disposable environment secrets are configured. Build and run browser E2E coverage for the critical clinic journeys:
 
 - Signup/sign-in, onboarding, clinic selection, owner/staff permissions, invitations/revocation.
 - Patient registration/update, consent, archive/export/retention lifecycle.
@@ -137,7 +140,7 @@ Use synthetic data only. CI currently does not establish that browser E2E or hos
 
 ### P1.2 Billing lifecycle and entitlements — **PARTIAL**
 
-- Razorpay webhook streaming/body-limit fix is merged in PR #216; PR #152 remains closed without merge. PR #220 is correcting Prisma's unsupported PostgreSQL advisory-lock `void` query results; do not merge until formatting and all CI stages pass.
+- Razorpay webhook streaming/body-limit fix is merged in PR #216; PR #152 remains closed without merge. PR #220 has fixed the remaining Prisma advisory-lock `void` query results and passed all GitHub Actions stages. Continue provider reconciliation, retry, duplicate-event, and sandbox lifecycle tests.
 - Test sandbox checkout, signature validation, duplicate/replayed events, ambiguous provider outcomes, retries, refunds, cancellations, grace periods, delinquency, plan changes, and reconciliation.
 - Verify tenant-bound server-side entitlements, owner access, staff restrictions, and feature/module limits.
 - Add operator reconciliation and support workflows.
@@ -146,7 +149,7 @@ Use synthetic data only. CI currently does not establish that browser E2E or hos
 
 ### P1.3 Insurance Storage and document safety — **PARTIAL**
 
-- Verify actual private bucket existence, allowed MIME types/size limits, RLS/storage policies, and path semantics in a disposable hosted project.
+- Verify actual private bucket existence, allowed MIME types/size limits, RLS/storage policies, and path semantics in a disposable hosted project. PR #224 adds direct RPC authorization tests, but hosted execution is still pending.
 - Test upload/download/sign/delete, wrong clinic/claim/document IDs, malformed paths, oversized or mismatched content, cleanup failures, and replacement recovery.
 - Confirm failed database registration cannot leave uncontrolled orphan objects and failed cleanup is observable/retryable.
 - Verify backup and restore coverage for private objects.
