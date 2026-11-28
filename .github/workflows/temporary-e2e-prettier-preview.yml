@@ -1,0 +1,26 @@
+name: Temporary E2E Prettier Preview
+
+on:
+  push:
+    branches:
+      - test/staging-playwright-e2e-gate
+
+permissions:
+  contents: read
+
+jobs:
+  format-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Print Prettier output for changed E2E files
+        run: |
+          for file in docs/E2E_STAGING_RUNBOOK.md tests/e2e/auth-and-schedule.smoke.spec.ts tests/e2e/patient-data-export.spec.ts; do
+            echo "===== PRETTIER OUTPUT: $file ====="
+            npx prettier "$file"
+          done
