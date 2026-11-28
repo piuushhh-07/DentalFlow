@@ -1,6 +1,6 @@
 # Tenant Access Surface Catalog
 
-**Baseline:** `master` after PR #231 (2026-11-28)  
+**Baseline:** `master` after PR #232 (2026-11-28)  
 **Purpose:** Enumerate the currently visible Server Action modules and API route handlers as the first step of the tenant-isolation audit. This is a static catalog, not an authorization review or tenant-isolation certification. The complementary page/loader discovery inventory is in `docs/TENANT_PAGE_LOADER_INVENTORY.md`.
 
 ## Snapshot
@@ -12,7 +12,7 @@ The recursive Git tree for the baseline commit returned `truncated: false` and c
 - **30 total** Server Action modules and **105 exported actions**.
 - **3** API route files with **5** HTTP handler exports (WhatsApp cron GET/POST, health GET, Razorpay webhook POST).
 
-The expanded count comes from a repository-wide search for `"use server"` under `src/`, followed by inspection of all 30 matching source files. The 23-module list below remains the original `actions.ts` catalog; the seven additional modules are listed separately.
+The expanded count comes from a repository-wide scan for `"use server"` under `src/`, followed by inspection of all 30 matching source files. PR #232 adds `src/features/auth/lib/server-action-inventory.test.ts`, which automatically scans TypeScript files under `src/` and compares discovered Server Action modules against this inventory in CI. This prevents newly added modules from silently escaping the catalog; it does not prove action-level authorization or query scope. The 23-module list below remains the original `actions.ts` catalog; the seven additional modules are listed separately.
 
 The export list below was extracted from the checked-in files. Guard markers were also searched statically, but their presence in a file does not prove that every exported action is guarded correctly. Each export still needs a per-action trace and positive/negative two-clinic test.
 

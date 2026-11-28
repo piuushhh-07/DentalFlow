@@ -9,9 +9,9 @@
 
 ### GitHub PR task count
 
-The actual PRs in the tracked range `#140–#232` total **91 PR-sized changes**:
+The actual PRs in the tracked range `#140–#235` total **94 PR-sized changes**:
 
-- **88 merged** (85 through PR #228, plus PRs #230, #231, and #232)
+- **91 merged** (88 through PR #232, plus PRs #233, #234, and #235)
 - **0 open** in this tracked range
 - **3 closed without merge** (#152 — superseded by merged PR #216; #227 — superseded by #229; #229 — superseded by merged current-master replacement #232)
 
@@ -39,6 +39,9 @@ This is a count of actual PRs, not the numeric range length, not all product tas
 - **PR #230 — progress tracker refresh:** merged. It established this roadmap as the living progress tracker; current counts and later PRs are refreshed in this revision.
 - **PR #231 — tenant page/loader access inventory:** merged. It catalogs 29 clinic-scoped page/export handlers plus the health and Auth callback routes, including observed guard markers and direct Prisma model references. This is static discovery evidence only; indirect repository calls and per-query authorization remain to be reviewed.
 - **PR #232 — complete Server Action inventory regression test:** merged after GitHub Actions CI run `46172709645` passed on exact head `1b050cbdabb65a65e253b40cbd163906a85c2d96`; merge commit `53374dde9e05e972284a6587d162d25e6f2d26db`. It adds an automatic scan for all `"use server"` TypeScript modules and expands the catalog to **30 modules / 105 exports**, including seven previously omitted modules. This is a static inventory/guard-presence regression, not proof that all action queries are clinic-scoped.
+- **PR #233 — exact pending Prisma migration state:** merged; GitHub Actions run `46172210703` passed. The read-only ledger comparison records 55 migration directories, 53 successful migrations in each of staging and production, no database-only migration names, and exactly two pending migrations in both environments: `20261125100000_index_uncovered_foreign_keys` and `20261125203000_revoke_billing_data_api_grants`. It also records the 18 missing index targets, historical rolled-back attempts, and that the deployed Prisma runtime role remains unverified. No migration was applied.
+- **PR #234 — progress tracker refresh:** merged; GitHub Actions run `46173069925` passed. It corrected the tracked PR totals through #232 and recorded the merged Server Action and page/loader inventories.
+- **PR #235 — guarded staging Playwright E2E workflow:** merged; GitHub Actions run `46174129351` passed on exact head `af36c7852368a2017aa20f093d477a4be88f3097`; merge commit `481d688c9fce9e6d166d1a2fa9050100096826f6`. It adds a manual-only staging workflow, exact host and clinic-ID guards, and an opt-in resource-mutation suite. This is an execution path, **not evidence that hosted E2E has run or passed**. The `e2e-staging` environment and synthetic clinic credentials/data must be configured before a manual run.
 - **PR #152 — Razorpay streaming body limit:** closed without merge because its long-lived branch became stale and CI did not pass. The same fix was recreated from current master in PR #216, which is merged (head `6d0ff442a377fc131346ffd66652548306ffe137`, merge `5f66a1e13ac024d6441fd21ae52e3ce84849e7b3`). The replacement, not #152, is the completed work item.
 - **Vercel preview builds:** remain rate-limited by the current build quota. This is separate from GitHub Actions and is not treated as source-code failure.
 
@@ -90,7 +93,7 @@ Remaining work:
 
 ### P0.2 Database and migration safety — **PARTIAL / TARGET STATE UNVERIFIED**
 
-- Reconcile checked-in Prisma migrations against the intended non-production project and migration ledger. A full read-only comparison found 55 migration directories in the repo and 53 successful migrations in each environment, with exactly two pending in both: `20261125100000_index_uncovered_foreign_keys` (18 ordinary `CREATE INDEX IF NOT EXISTS` statements; none of the target indexes currently exist) and `20261125203000_revoke_billing_data_api_grants`.
+- Reconcile checked-in Prisma migrations against the intended non-production project and migration ledger. PR #233's read-only comparison found 55 migration directories in the repo and 53 successful migrations in each environment, with exactly two pending in both: `20261125100000_index_uncovered_foreign_keys` (18 ordinary `CREATE INDEX IF NOT EXISTS` statements; none of the target indexes currently exist) and `20261125203000_revoke_billing_data_api_grants`.
 - Review the billing grant migration against the deployed Prisma runtime role and server-only billing access design. It remains pending in staging and production; the deployed role is still unverified. The index migration targets are currently tiny, but ordinary index creation still takes DDL locks. Historical rolled-back attempts were each followed by a successful attempt; there are no database-only migration names.
 - Validate clean-database migration and representative staging restore/migration behavior on disposable targets.
 - Confirm indexes, constraints, RLS/policies, grants, and Storage bucket idempotency.
@@ -134,7 +137,7 @@ Remaining work:
 
 ### P1.1 End-to-end workflow assurance — **PARTIAL**
 
-PR #222 adds a guarded two-clinic integration assertion for public-booking resource IDs, and PR #224 adds direct insurance Storage RPC assertions. Ordinary CI verifies the test files compile and the application builds; it does not execute the gated hosted Supabase integration suite. The new PR #225 workflow makes that run possible after disposable environment secrets are configured. Build and run browser E2E coverage for the critical clinic journeys:
+PR #222 adds a guarded two-clinic integration assertion for public-booking resource IDs, and PR #224 adds direct insurance Storage RPC assertions. Ordinary CI verifies the test files compile and the application builds; it does not execute the gated hosted Supabase integration suite. The new PR #225 workflow makes that run possible after disposable environment secrets are configured. PR #235 adds a manual-only, host-allow-listed Playwright workflow in `e2e-staging`. Owner/staff and patient-export tests are pinned to a configured synthetic clinic ID; resource mutation tests remain disabled unless explicitly selected. The workflow has not yet been run because the dedicated GitHub environment and synthetic account secrets are not confirmed configured. Build and run browser E2E coverage for the critical clinic journeys:
 
 - Signup/sign-in, onboarding, clinic selection, owner/staff permissions, invitations/revocation.
 - Patient registration/update, consent, archive/export/retention lifecycle.
@@ -288,6 +291,7 @@ A user approval for one operation does not imply approval for another.
 - `docs/SAAS_IMPLEMENTATION_PLAN.md` — feature baseline, milestones, rollout/rollback principles, and explicit unknowns.
 - `docs/TENANT_ISOLATION_AUDIT_INVENTORY.md` — tenant access surfaces, evidence, test procedure, and isolation exit criteria.
 - `docs/TENANT_ACCESS_SURFACE_CATALOG.md` — 30 Server Action modules / 105 exports, with an automatic source scan enforced by CI after PR #232.
+- `docs/E2E_STAGING_RUNBOOK.md` — dedicated staging environment secrets, host guard, manual Playwright run procedure, and optional resource-mutation controls.
 - `docs/TENANT_RAW_SQL_INVENTORY.md` — 15 production raw-SQL source files and preliminary predicate review.
 - `docs/TENANT_PAGE_LOADER_INVENTORY.md` — 29 clinic-scoped page/export handlers and two non-clinic route entries; static discovery only.
 - `docs/STAGING_SECURITY_AUDIT_2026-11-28.md` and `docs/PRODUCTION_SECURITY_AUDIT_2026-11-28.md` — read-only environment snapshots and outstanding grant/Storage review items.
