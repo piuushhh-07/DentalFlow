@@ -1,15 +1,18 @@
 # Tenant Access Surface Catalog
 
-**Baseline:** `master` after PR #213 (2026-11-28)  
-**Purpose:** Enumerate the currently visible Server Action modules and API route handlers as the first step of the tenant-isolation audit. This is a static catalog, not an authorization review or tenant-isolation certification.
+**Baseline:** `master` after PR #231 (2026-11-28)  
+**Purpose:** Enumerate the currently visible Server Action modules and API route handlers as the first step of the tenant-isolation audit. This is a static catalog, not an authorization review or tenant-isolation certification. The complementary page/loader discovery inventory is in `docs/TENANT_PAGE_LOADER_INVENTORY.md`.
 
 ## Snapshot
 
 The recursive Git tree for the baseline commit returned `truncated: false` and contained:
 
-- **23** feature `actions.ts` modules.
-- **91** exported action functions across those modules.
+- **23** feature `actions.ts` modules containing **91** exports.
+- **7 additional** feature Server Action modules with **14** exports (the files use names such as `attendance-actions.ts`, `payables-actions.ts`, and `patient-cancellation-actions.ts`, rather than `actions.ts`).
+- **30 total** Server Action modules and **105 exported actions**.
 - **3** API route files with **5** HTTP handler exports (WhatsApp cron GET/POST, health GET, Razorpay webhook POST).
+
+The expanded count comes from a repository-wide search for `"use server"` under `src/`, followed by inspection of all 30 matching source files. The 23-module list below remains the original `actions.ts` catalog; the seven additional modules are listed separately.
 
 The export list below was extracted from the checked-in files. Guard markers were also searched statically, but their presence in a file does not prove that every exported action is guarded correctly. Each export still needs a per-action trace and positive/negative two-clinic test.
 
@@ -50,15 +53,27 @@ The export list below was extracted from the checked-in files. Guard markers wer
 - `src/features/equipment/actions.ts` — 3 exports: `createClinicEquipment`, `recordEquipmentMaintenance`, `updateClinicEquipmentStatus`. Static guard marker: `requireClinicRole`.
 - `src/features/sterilisation/actions.ts` — 5 exports: `createSterilisationCycle`, `recordSterilisationCycleResult`, `createInstrumentPouch`, `updateInstrumentPouchStatus`, `createInfectionControlLog`. Static guard marker: `requireClinicRole`.
 
+## Additional Server Action modules
+
+These seven files also declare `"use server"` and are part of the authorization review surface. They were absent from the original `actions.ts`-only catalog:
+
+- `src/features/team/attendance-actions.ts` — 1 export: `saveStaffAttendance`. Owner guard; the target user is separately checked against an active STAFF membership and active staff profile in the selected clinic.
+- `src/features/team/staff-leave-actions.ts` — 2 exports: `createStaffLeaveRequest`, `reviewStaffLeaveRequest`. Staff membership for self-service leave submission; OWNER role for review.
+- `src/features/clinic-settings/working-hours-actions.ts` — 1 export: `saveClinicWorkingHours`. OWNER role guard.
+- `src/features/finance/payables-actions.ts` — 2 exports: `createVendorBill`, `recordVendorBillPayment`. OWNER role guard; payment/bill lookup and transaction predicates require continued clinic-scope review.
+- `src/features/finance/dentist-payout-actions.ts` — 2 exports: `createDentistPayout`, `recordDentistPayoutPayment`. OWNER role guard; dentist/payout/payment queries require continued clinic-scope review.
+- `src/features/inventory/procurement-actions.ts` — 4 exports: `createInventorySupplier`, `createInventoryPurchaseOrder`, `receiveInventoryPurchaseOrderLine`, `returnInventoryBatchToSupplier`. OWNER role guard; linked supplier, item, order, line, and batch identifiers require continued clinic-scope review.
+- `src/features/appointments/patient-cancellation-actions.ts` — 2 exports: `requestPatientAppointmentCancellation`, `reviewPatientAppointmentCancellationRequest`. Patient request uses a verified Supabase user email and matches the enabled patient record plus the appointment; clinic review uses active clinic membership. These two distinct trust models must be tested separately.
+
 ## API route catalog
 
 - `src/app/api/cron/whatsapp-reminders/route.ts` — `GET`, `POST`. The handler authenticates a bearer token before validating provider configuration; GET uses `CRON_SECRET`, POST uses `WHATSAPP_CRON_SECRET`. Verify scheduling, secret configuration, tenant ownership revalidation, retry semantics, and that live sends remain disabled in tests.
 - `src/app/api/health/route.ts` — `GET`. Public read-only readiness probe using Prisma `SELECT 1`; it reports database readiness only and is not a full dependency-health check.
-- `src/app/api/webhooks/razorpay/route.ts` — `POST`. Verifies Razorpay webhook signature and processes an event ID. Review signature/body handling, replay/idempotency, event-to-subscription tenant association, and provider reconciliation. PR #152 is still open and must not be treated as merged.
+- `src/app/api/webhooks/razorpay/route.ts` — `POST`. Verifies Razorpay webhook signature and processes an event ID. Review signature/body handling, replay/idempotency, event-to-subscription tenant association, and provider reconciliation. PR #216 hardened streaming body limits and is merged; PR #152 was closed without merge as superseded.
 
 ## Required audit work — not yet completed by this catalog
 
-For **each of the 91 Server Action exports**:
+For **each of the 105 Server Action exports across all 30 modules**:
 
 1. Record the authenticated identity source and how the selected clinic ID is derived.
 2. Record the exact guard and allowed role; distinguish authentication-only actions, public actions, and clinic-member actions.
@@ -74,7 +89,7 @@ For the **3 API routes**:
 3. Test replay, duplicate delivery, timeout, retry, oversized/malformed input, and failure recovery.
 4. Confirm provider side effects are mocked or disabled in automated tests.
 
-Then extend the catalog to server-rendered pages/loaders, Prisma repositories, raw SQL, browser Supabase table/RPC access, Storage operations, and background jobs. The existing `docs/TENANT_ISOLATION_AUDIT_INVENTORY.md` remains the canonical exit-criteria document.
+Then extend the catalog to feature repositories, browser Supabase table/RPC access, Storage operations, and background jobs. Direct Prisma page/loader references have a separate preliminary inventory in `docs/TENANT_PAGE_LOADER_INVENTORY.md`. The existing `docs/TENANT_ISOLATION_AUDIT_INVENTORY.md` remains the canonical exit-criteria document.
 
 ## Limitations
 
