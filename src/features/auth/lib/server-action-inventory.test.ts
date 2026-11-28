@@ -208,11 +208,11 @@ function findServerActionModules(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const absolutePath = join(directory, entry.name);
     if (entry.isDirectory()) return findServerActionModules(absolutePath);
-    if (!entry.isFile() || !/\\.tsx?$/.test(entry.name)) return [];
+    if (!entry.isFile() || !/\.tsx?$/.test(entry.name)) return [];
 
-    const firstLine = readFileSync(absolutePath, "utf8").split("\\n", 1)[0];
+    const firstLine = readFileSync(absolutePath, "utf8").split("\n", 1)[0];
     return firstLine?.trim().startsWith('"use server"')
-      ? [relative(process.cwd(), absolutePath).replaceAll("\\\\", "/")]
+      ? [relative(process.cwd(), absolutePath).replaceAll("\\", "/")]
       : [];
   });
 }
