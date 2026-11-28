@@ -1,0 +1,48 @@
+# Guarded staging Playwright E2E runbook
+
+## Purpose
+
+The repository has browser tests for owner/staff access, schedule navigation, patient export, and optional schedule-resource lifecycle operations. The normal GitHub Actions CI job does not execute Playwright against a hosted application. This workflow provides an explicit, manually triggered staging run.
+
+It is not a production smoke-test workflow and must not be pointed at a real clinic.
+
+## Required GitHub environment
+
+Create the GitHub Actions environment named `e2e-staging` and configure these environment secrets:
+
+- `PLAYWRIGHT_BASE_URL` — HTTPS URL of the dedicated staging deployment.
+- `E2E_ALLOWED_HOST` — exact hostname for that staging deployment (hostname only).
+- `E2E_OWNER_EMAIL` and `E2E_OWNER_PASSWORD` — dedicated staging OWNER account.
+- `E2E_STAFF_EMAIL` and `E2E_STAFF_PASSWORD` — dedicated staging STAFF account in the same synthetic clinic.
+- `E2E_TEST_CLINIC_ID` — UUID of the dedicated synthetic clinic used by both accounts.
+
+Do not put credentials in workflow inputs, source files, PR comments, or logs. Use dedicated test accounts and synthetic patient records only. The browser tests assert the clinic ID after login so credentials configured for a different clinic fail closed.
+
+## Run procedure
+
+1. Confirm the staging deployment is current and uses the staging Supabase project.
+2. Confirm the target clinic contains only synthetic test data and the OWNER/STAFF accounts belong to that clinic.
+3. Open **Actions → Guarded Staging Playwright E2E → Run workflow**.
+4. Run from `master`, select `yes` for the dedicated staging target, and leave resource mutations disabled for the normal read-only suite.
+5. Review the complete Playwright report and deployment logs. Record the workflow run URL and commit SHA in the progress tracker.
+
+The workflow rejects non-HTTPS targets, requires an exact host match, explicitly rejects `dental-flow-brown.vercel.app`, and requires the clinic and account secrets. It does not print secret values.
+
+## Optional resource mutation suite
+
+The schedule-resource suite creates synthetic dentists and chairs, tests duplicate/rename handling, and deactivates the created resources. It is skipped by default.
+
+Only enable **include_resource_mutations** when:
+- the configured clinic is dedicated to E2E and contains no real clinic resources;
+- the staging host is the exact allow-listed host;
+- the run has been explicitly reviewed as a disposable synthetic test.
+
+The workflow maps the resource test clinic and host to the same validated E2E clinic/host. Created resources are deactivated at the end of the test, but the test is still a write operation and must remain opt-in.
+
+## Boundaries
+
+- The workflow runs only by manual dispatch from `master`.
+- It must never be pointed at production or a real clinic.
+- It does not perform real payment transactions, Razorpay production calls, WhatsApp sends, migrations, or production data changes.
+- The test suite is only as reliable as its dedicated environment, accounts, and synthetic data.
+- A skipped test is not a pass. Review the report for passed, failed, and skipped test counts.
