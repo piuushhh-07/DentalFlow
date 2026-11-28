@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import test from "node:test";
 
 const actionInventory = {
@@ -203,6 +203,27 @@ function getExportedActions(source: string): ActionEntry[] {
 function actionKey(path: string, name: string): string {
   return `${path}:${name}`;
 }
+
+function findServerActionModules(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const absolutePath = join(directory, entry.name);
+    if (entry.isDirectory()) return findServerActionModules(absolutePath);
+    if (!entry.isFile() || !/\\.tsx?$/.test(entry.name)) return [];
+
+    const firstLine = readFileSync(absolutePath, "utf8").split("\\n", 1)[0];
+    return firstLine?.trim().startsWith('"use server"')
+      ? [relative(process.cwd(), absolutePath).replaceAll("\\\\", "/")]
+      : [];
+  });
+}
+
+
+test("every Server Action module is present in the inventory", () => {
+  const actualModules = findServerActionModules(
+    join(process.cwd(), "src"),
+  ).sort();
+  assert.deepEqual(actualModules, Object.keys(actionInventory).sort());
+});
 
 test(
   "all exported Server Actions match the reviewed inventory",
