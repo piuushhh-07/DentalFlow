@@ -129,6 +129,32 @@ const actionInventory = {
     "setTreatmentCatalogueStatus",
     "updateTreatmentPlanFinancialDetails",
   ],
+  "src/features/team/attendance-actions.ts": ["saveStaffAttendance"],
+  "src/features/team/staff-leave-actions.ts": [
+    "createStaffLeaveRequest",
+    "reviewStaffLeaveRequest",
+  ],
+  "src/features/clinic-settings/working-hours-actions.ts": [
+    "saveClinicWorkingHours",
+  ],
+  "src/features/finance/payables-actions.ts": [
+    "createVendorBill",
+    "recordVendorBillPayment",
+  ],
+  "src/features/finance/dentist-payout-actions.ts": [
+    "createDentistPayout",
+    "recordDentistPayoutPayment",
+  ],
+  "src/features/inventory/procurement-actions.ts": [
+    "createInventorySupplier",
+    "createInventoryPurchaseOrder",
+    "receiveInventoryPurchaseOrderLine",
+    "returnInventoryBatchToSupplier",
+  ],
+  "src/features/appointments/patient-cancellation-actions.ts": [
+    "requestPatientAppointmentCancellation",
+    "reviewPatientAppointmentCancellationRequest",
+  ],
 } as const;
 
 const nonClinicAccess = {
@@ -142,6 +168,8 @@ const nonClinicAccess = {
   "src/features/patients/actions.ts:signOutPatientPortal": "patient-portal",
   "src/features/team/actions.ts:changeClinicMemberRole": "delegated-owner",
   "src/features/team/actions.ts:removeClinicMember": "delegated-owner",
+  "src/features/appointments/patient-cancellation-actions.ts:requestPatientAppointmentCancellation":
+    "patient-portal-cancellation",
 } as const;
 
 type ActionEntry = {
@@ -177,7 +205,7 @@ function actionKey(path: string, name: string): string {
 test(
   "all exported Server Actions match the reviewed inventory",
   () => {
-    assert.equal(Object.keys(actionInventory).length, 23);
+    assert.equal(Object.keys(actionInventory).length, 30);
 
     let actionCount = 0;
     for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
@@ -194,7 +222,7 @@ test(
       actionCount += actualNames.length;
     }
 
-    assert.equal(actionCount, 91);
+    assert.equal(actionCount, 105);
   },
 );
 
@@ -260,7 +288,7 @@ test(
       }
     }
 
-    assert.equal(Object.keys(nonClinicAccess).length, 8);
+    assert.equal(Object.keys(nonClinicAccess).length, 9);
     for (const exceptionKey of Object.keys(nonClinicAccess)) {
       assert.ok(
         actualActionKeys.has(exceptionKey),
