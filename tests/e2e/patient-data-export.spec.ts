@@ -70,7 +70,7 @@ test(
 
 test(
   "clinic STAFF cannot export patient data through a direct request",
-    async ({ page }) => {
+  async ({ page }) => {
     test.skip(
       !staffEmail || !staffPassword || !expectedClinicId,
       "Set staff credentials and E2E_TEST_CLINIC_ID for the synthetic clinic.",
