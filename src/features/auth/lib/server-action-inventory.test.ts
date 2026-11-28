@@ -179,10 +179,10 @@ function getExportedActions(source: string): ActionEntry[] {
   const matches = Array.from(
     source.matchAll(
       new RegExp(
-      "export\\s+(?:async\\s+)?function\\s+([A-Za-z0-9_]+)|" +
-        "export\\s+const\\s+([A-Za-z0-9_]+)\\s*=",
-      "g",
-    ),
+        "export\\s+(?:async\\s+)?function\\s+([A-Za-z0-9_]+)|" +
+          "export\\s+const\\s+([A-Za-z0-9_]+)\\s*=",
+        "g",
+      ),
     ),
   );
 
