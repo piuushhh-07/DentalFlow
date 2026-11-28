@@ -25,9 +25,9 @@ async function signIn(
   return clinicId!;
 }
 
-test("clinic OWNER can export a patient record as a private JSON attachment", async ({
-  page,
-}) => {
+test(
+  "clinic OWNER can export a patient record as a private JSON attachment",
+  async ({ page }) => {
   test.skip(
     !ownerEmail || !ownerPassword || !expectedClinicId,
     "Set owner credentials and E2E_TEST_CLINIC_ID for the dedicated synthetic staging clinic.",
@@ -41,7 +41,7 @@ test("clinic OWNER can export a patient record as a private JSON attachment", as
     .first();
   test.skip(
     (await patientLink.count()) === 0,
-    "The staging clinic needs at least one synthetic patient for export coverage.",
+    "The synthetic clinic needs a patient for export coverage.",
   );
 
   await patientLink.click();
@@ -67,9 +67,9 @@ test("clinic OWNER can export a patient record as a private JSON attachment", as
   expect(payload.exportedAt).toBeTruthy();
 });
 
-test("clinic STAFF cannot export patient data even with a direct endpoint request", async ({
-  page,
-}) => {
+test(
+  "clinic STAFF cannot export patient data even with a direct endpoint request",
+  async ({ page }) => {
   test.skip(
     !staffEmail || !staffPassword || !expectedClinicId,
     "Set staff credentials and E2E_TEST_CLINIC_ID for the dedicated synthetic staging clinic.",
@@ -101,4 +101,5 @@ test("clinic STAFF cannot export patient data even with a direct endpoint reques
   expect(await response.json()).toEqual({
     error: "Owner access is required.",
   });
-});
+  },
+);
