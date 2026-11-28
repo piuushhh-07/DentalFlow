@@ -31,8 +31,9 @@ This is a count of actual PRs, not the numeric range length, not all product tas
 - **PR #222 — public-booking tenant test:** merged; GitHub Actions run `46166903963` passed. The guarded two-clinic integration suite asserts Clinic A cannot use Clinic B's dentist/chair IDs, including mixed-clinic resources, and rejected requests create no Clinic A request row.
 - **PR #223 — roadmap evidence refresh:** merged; GitHub Actions passed.
 - **PR #224 — insurance Storage authorization RPC tests:** merged; GitHub Actions run `46168568148` passed all stages, including build. The guarded integration suite now tests owning-clinic access, cross-clinic denial, anonymous denial, malformed/unknown paths, and revoked membership. This is test coverage; the hosted disposable-Supabase suite has not yet been demonstrated as executed.
-- **PR #225 — guarded disposable Supabase workflow:** merged; GitHub Actions passed. A manual, master-only workflow now requires explicit confirmation and blocks the known production and staging project refs before database access. The hosted suite still requires the dedicated environment secrets and two synthetic Auth users.
+- **PR #225 — guarded disposable Supabase workflow:** merged; GitHub Actions run `46167808585` passed. A manual, master-only workflow now requires explicit confirmation and blocks the known production and staging project refs before database access. The hosted suite still requires the dedicated environment secrets and two synthetic Auth users.
 - **Vercel preview builds:** failing due the current build-rate-limit response. This is separate from GitHub Actions and is not treated as source-code failure.
+
 ### Current production security blocker — **P0 / NOT APPROVED TO CHANGE**
 
 The production snapshot in `docs/PRODUCTION_SECURITY_AUDIT_2026-11-28.md` records the three billing-table grant drift described above. RLS is enabled, and the inspected browser-facing policies are SELECT-only, so this is not evidence that a cross-clinic exploit succeeded. However, the intended no-Data-API-grants condition is not met.
@@ -271,7 +272,6 @@ A user approval for one operation does not imply approval for another.
 - `docs/TENANT_ISOLATION_AUDIT_INVENTORY.md` — tenant access surfaces, evidence, test procedure, and isolation exit criteria.
 - `docs/TENANT_ACCESS_SURFACE_CATALOG.md` — 23 Server Action modules, 91 exports, and API route catalog.
 - `docs/TENANT_RAW_SQL_INVENTORY.md` — 15 production raw-SQL source files and preliminary predicate review.
-- `docs/PRODUCTION_SECURITY_AUDIT_2026-11-28.md` — read-only production grant, RLS, and Storage configuration evidence.
 - `docs/STAGING_SECURITY_AUDIT_2026-11-28.md` and `docs/PRODUCTION_SECURITY_AUDIT_2026-11-28.md` — read-only environment snapshots and outstanding grant/Storage review items.
 - `docs/OPERATIONS_RUNBOOK.md` — health endpoint semantics, operational triage, deployment checklist, and known operational gaps.
 - `docs/OWNER_STAFF_PERMISSION_MATRIX.md` — role and membership access model.
