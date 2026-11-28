@@ -1,6 +1,11 @@
 "use server";
 
-import { ClinicRole, PaymentMethod, Prisma, VendorBillStatus } from "@prisma/client";
+import {
+  ClinicRole,
+  PaymentMethod,
+  Prisma,
+  VendorBillStatus,
+} from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -25,23 +30,26 @@ const moneyAmountSchema = z
   .regex(/^\d+(?:\.\d{1,2})?$/)
   .transform(Number)
   .refine(
-    (amount) => Number.isFinite(amount) && amount > 0 && amount <= 1_000_000_000,
+    (amount) =>
+      Number.isFinite(amount) && amount > 0 && amount <= 1_000_000_000,
   );
 
-const billSchema = z.object({
-  clinicId: z.string().uuid(),
-  vendorName: z.string().trim().min(2).max(160),
-  invoiceNumber: z.string().trim().max(80).optional(),
-  description: z.string().trim().min(2).max(300),
-  category: z.string().trim().min(2).max(80),
-  billDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  amount: moneyAmountSchema,
-  notes: z.string().trim().max(1000).optional(),
-}).refine((value) => value.dueDate >= value.billDate, {
-  message: "Due date cannot be before the bill date.",
-  path: ["dueDate"],
-});
+const billSchema = z
+  .object({
+    clinicId: z.string().uuid(),
+    vendorName: z.string().trim().min(2).max(160),
+    invoiceNumber: z.string().trim().max(80).optional(),
+    description: z.string().trim().min(2).max(300),
+    category: z.string().trim().min(2).max(80),
+    billDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    amount: moneyAmountSchema,
+    notes: z.string().trim().max(1000).optional(),
+  })
+  .refine((value) => value.dueDate >= value.billDate, {
+    message: "Due date cannot be before the bill date.",
+    path: ["dueDate"],
+  });
 
 const paymentSchema = z.object({
   clinicId: z.string().uuid(),
@@ -71,7 +79,9 @@ export async function createVendorBill(formData: FormData): Promise<never> {
     notes: formData.get("notes") ?? "",
   });
   if (!parsed.success) redirect("/clinics");
-  const membership = await requireClinicRole(parsed.data.clinicId, [ClinicRole.OWNER]);
+  const membership = await requireClinicRole(parsed.data.clinicId, [
+    ClinicRole.OWNER,
+  ]);
   try {
     await prisma.$transaction(async (tx) => {
       await assertFeatureEnabled(tx, membership.clinicId, "expenseManagement");
@@ -91,16 +101,22 @@ export async function createVendorBill(formData: FormData): Promise<never> {
       });
     });
   } catch (error) {
-    if (error instanceof BillingFeatureUnavailableError) redirect(financePath(membership.clinicId, "upgrade-required"));
-    if (error instanceof BillingAccessRestrictedError) redirect(financePath(membership.clinicId, "subscription-restricted"));
-    console.error("Vendor bill creation failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    if (error instanceof BillingFeatureUnavailableError)
+      redirect(financePath(membership.clinicId, "upgrade-required"));
+    if (error instanceof BillingAccessRestrictedError)
+      redirect(financePath(membership.clinicId, "subscription-restricted"));
+    console.error("Vendor bill creation failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     redirect(financePath(membership.clinicId, "error"));
   }
   revalidatePath(`/clinic/${membership.clinicId}/finance/payables`);
   redirect(financePath(membership.clinicId, "created"));
 }
 
-export async function recordVendorBillPayment(formData: FormData): Promise<never> {
+export async function recordVendorBillPayment(
+  formData: FormData,
+): Promise<never> {
   const parsed = paymentSchema.safeParse({
     clinicId: formData.get("clinicId"),
     billId: formData.get("billId"),
@@ -112,7 +128,9 @@ export async function recordVendorBillPayment(formData: FormData): Promise<never
     notes: formData.get("notes") ?? "",
   });
   if (!parsed.success) redirect("/clinics");
-  const membership = await requireClinicRole(parsed.data.clinicId, [ClinicRole.OWNER]);
+  const membership = await requireClinicRole(parsed.data.clinicId, [
+    ClinicRole.OWNER,
+  ]);
   try {
     await prisma.$transaction(async (tx) => {
       await assertFeatureEnabled(tx, membership.clinicId, "expenseManagement");
@@ -122,9 +140,13 @@ export async function recordVendorBillPayment(formData: FormData): Promise<never
       });
       if (!clinic) throw new Error("CLINIC_NOT_FOUND");
       const requestLockKey = `vendor-bill-payment-request:${membership.clinicId}:${parsed.data.idempotencyKey}`;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${requestLockKey}, 0))`;
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended(${requestLockKey}, 0)) IS NULL
+      `;
       const lockKey = `vendor-bill-payment:${membership.clinicId}:${parsed.data.billId}`;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NULL
+      `;
       const existingPayment = await tx.vendorBillPayment.findUnique({
         where: {
           clinicId_idempotencyKey: {
@@ -181,18 +203,30 @@ export async function recordVendorBillPayment(formData: FormData): Promise<never
         data: {
           status: getVendorBillStatus(
             toMinorUnits(bill.amount.toString()),
-            toMinorUnits((newPaid._sum.amount ?? new Prisma.Decimal(0)).toString()),
+            toMinorUnits(
+              (newPaid._sum.amount ?? new Prisma.Decimal(0)).toString(),
+            ),
           ),
         },
       });
     });
   } catch (error) {
-    if (error instanceof BillingFeatureUnavailableError) redirect(financePath(membership.clinicId, "upgrade-required"));
-    if (error instanceof BillingAccessRestrictedError) redirect(financePath(membership.clinicId, "subscription-restricted"));
-    if (error instanceof Error && error.message === "VENDOR_BILL_OVERPAYMENT") redirect(financePath(membership.clinicId, "overpayment"));
-    if (error instanceof Error && error.message === "VENDOR_BILL_VOID") redirect(financePath(membership.clinicId, "void-bill"));
-    if (error instanceof Error && error.message === "VENDOR_BILL_PAYMENT_DUPLICATE") redirect(financePath(membership.clinicId, "payment-duplicate"));
-    console.error("Vendor bill payment failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    if (error instanceof BillingFeatureUnavailableError)
+      redirect(financePath(membership.clinicId, "upgrade-required"));
+    if (error instanceof BillingAccessRestrictedError)
+      redirect(financePath(membership.clinicId, "subscription-restricted"));
+    if (error instanceof Error && error.message === "VENDOR_BILL_OVERPAYMENT")
+      redirect(financePath(membership.clinicId, "overpayment"));
+    if (error instanceof Error && error.message === "VENDOR_BILL_VOID")
+      redirect(financePath(membership.clinicId, "void-bill"));
+    if (
+      error instanceof Error &&
+      error.message === "VENDOR_BILL_PAYMENT_DUPLICATE"
+    )
+      redirect(financePath(membership.clinicId, "payment-duplicate"));
+    console.error("Vendor bill payment failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     redirect(financePath(membership.clinicId, "payment-error"));
   }
   revalidatePath(`/clinic/${membership.clinicId}/finance/payables`);

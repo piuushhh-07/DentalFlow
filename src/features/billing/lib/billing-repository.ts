@@ -138,11 +138,11 @@ export async function startClinicSubscriptionCheckout(
     reservation = await prisma.$transaction(async (transaction) => {
       const lockKey = `clinic-billing-checkout:${clinicId}`;
       await transaction.$queryRaw`
-        SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
+        SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NULL
       `;
 
-      const activeSubscription =
-        await transaction.clinicSubscription.findFirst({
+      const activeSubscription = await transaction.clinicSubscription.findFirst(
+        {
           where: { clinicId, status: { in: [...CURRENT_STATUSES] } },
           orderBy: { createdAt: "desc" },
           select: {
@@ -153,7 +153,8 @@ export async function startClinicSubscriptionCheckout(
             checkoutExpiresAt: true,
             graceUntil: true,
           },
-        });
+        },
+      );
       const pendingCheckoutExpired =
         activeSubscription?.status ===
           BillingSubscriptionStatus.CHECKOUT_PENDING &&
@@ -297,35 +298,78 @@ export async function startClinicSubscriptionCheckout(
   }
 }
 
-
-export async function scheduleClinicPlanChange(clinicId: string, targetPlanVersionId: string): Promise<{ effectiveAt: Date }> {
+export async function scheduleClinicPlanChange(
+  clinicId: string,
+  targetPlanVersionId: string,
+): Promise<{ effectiveAt: Date }> {
   const targetPlan = await prisma.billingPlanVersion.findFirst({
-    where: { id: targetPlanVersionId, availableForSale: true, providerPlanId: { not: null } },
+    where: {
+      id: targetPlanVersionId,
+      availableForSale: true,
+      providerPlanId: { not: null },
+    },
     select: { id: true, providerPlanId: true },
   });
-  if (!targetPlan?.providerPlanId) throw new BillingPlanChangeUnavailableError();
+  if (!targetPlan?.providerPlanId)
+    throw new BillingPlanChangeUnavailableError();
 
   const reservation = await prisma.$transaction(async (transaction) => {
     const lockKey = `clinic-billing-checkout:${clinicId}`;
-    await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+    await transaction.$queryRaw`
+      SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NULL
+    `;
     const current = await transaction.clinicSubscription.findFirst({
-      where: { clinicId, status: BillingSubscriptionStatus.ACTIVE, providerSubscriptionId: { not: null } },
+      where: {
+        clinicId,
+        status: BillingSubscriptionStatus.ACTIVE,
+        providerSubscriptionId: { not: null },
+      },
       orderBy: { createdAt: "desc" },
-      select: { id: true, planVersionId: true, providerSubscriptionId: true, currentPeriodEnd: true, cancelAtPeriodEnd: true, pendingPlanVersionId: true },
+      select: {
+        id: true,
+        planVersionId: true,
+        providerSubscriptionId: true,
+        currentPeriodEnd: true,
+        cancelAtPeriodEnd: true,
+        pendingPlanVersionId: true,
+      },
     });
-    if (!current?.providerSubscriptionId || !current.currentPeriodEnd || current.cancelAtPeriodEnd) throw new BillingPlanChangeUnavailableError();
-    if (current.planVersionId === targetPlan.id) throw new BillingPlanChangeUnavailableError();
-    if (current.pendingPlanVersionId) throw new BillingPlanChangeAlreadyScheduledError();
+    if (
+      !current?.providerSubscriptionId ||
+      !current.currentPeriodEnd ||
+      current.cancelAtPeriodEnd
+    )
+      throw new BillingPlanChangeUnavailableError();
+    if (current.planVersionId === targetPlan.id)
+      throw new BillingPlanChangeUnavailableError();
+    if (current.pendingPlanVersionId)
+      throw new BillingPlanChangeAlreadyScheduledError();
     const reserved = await transaction.clinicSubscription.updateMany({
-      where: { id: current.id, clinicId, status: BillingSubscriptionStatus.ACTIVE, pendingPlanVersionId: null },
-      data: { pendingPlanVersionId: targetPlan.id, pendingPlanChangeAt: current.currentPeriodEnd },
+      where: {
+        id: current.id,
+        clinicId,
+        status: BillingSubscriptionStatus.ACTIVE,
+        pendingPlanVersionId: null,
+      },
+      data: {
+        pendingPlanVersionId: targetPlan.id,
+        pendingPlanChangeAt: current.currentPeriodEnd,
+      },
     });
-    if (reserved.count !== 1) throw new BillingPlanChangeAlreadyScheduledError();
-    return { id: current.id, providerSubscriptionId: current.providerSubscriptionId, effectiveAt: current.currentPeriodEnd };
+    if (reserved.count !== 1)
+      throw new BillingPlanChangeAlreadyScheduledError();
+    return {
+      id: current.id,
+      providerSubscriptionId: current.providerSubscriptionId,
+      effectiveAt: current.currentPeriodEnd,
+    };
   });
 
   try {
-    await scheduleRazorpayPlanChange({ providerSubscriptionId: reservation.providerSubscriptionId, planId: targetPlan.providerPlanId });
+    await scheduleRazorpayPlanChange({
+      providerSubscriptionId: reservation.providerSubscriptionId,
+      planId: targetPlan.providerPlanId,
+    });
     return { effectiveAt: reservation.effectiveAt };
   } catch (error) {
     // The provider request may have succeeded even if the response was lost.
@@ -373,7 +417,6 @@ export async function cancelClinicSubscriptionAtPeriodEnd(
     },
   });
 }
-
 
 export async function getClinicBillingUsage(clinicId: string) {
   const [patients, dentists, staff] = await Promise.all([
