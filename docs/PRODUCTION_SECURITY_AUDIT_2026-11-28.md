@@ -135,3 +135,38 @@ Advisor remediation references:
 - [Leaked password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
 
 All SQL checks in this section were SELECT-only. No database, Auth, policy, grant, or configuration state was modified.
+
+## 9. Full Prisma migration-ledger comparison — 2026-11-28
+
+A read-only comparison was performed between the repository's migration directories and the completed, non-rolled-back rows in `public."_prisma_migrations"` in both production and staging.
+
+- Repository: **55** Prisma migration directories.
+- Production: **53** successful migrations.
+- Staging: **53** successful migrations.
+- Database-only migration names: **none** in either environment.
+- Pending repository migrations in both environments:
+  1. `20261125100000_index_uncovered_foreign_keys`
+  2. `20261125203000_revoke_billing_data_api_grants`
+
+### Pending migration 1 — foreign-key covering indexes
+
+`20261125100000_index_uncovered_foreign_keys` contains **18** `CREATE INDEX IF NOT EXISTS` statements across 13 tables. A read-only `pg_indexes` check found none of the 18 named indexes already present in either environment, so the migration would create all 18 indexes.
+
+At the time queried, production table statistics reported zero estimated live rows for all 13 affected tables; staging reported five estimated rows in `patient_leads`, three in `vendor_bills`, and zero in the other affected tables. Relation sizes were small (24–112 kB). This suggests a small initial data volume, but the migration uses ordinary `CREATE INDEX`, not `CREATE INDEX CONCURRENTLY`; DDL locks and write blocking must still be considered before applying it.
+
+### Pending migration 2 — billing Data API grants
+
+`20261125203000_revoke_billing_data_api_grants` revokes all table privileges from `anon`, `authenticated`, and `service_role` on `billing_plan_versions`, `clinic_subscriptions`, and `billing_payments`. Section 8 records that these roles currently retain SELECT/INSERT/UPDATE/DELETE/TRUNCATE privileges on all three tables in both environments.
+
+The source tree uses the Supabase service-role client for Auth Admin operations; Prisma uses `DATABASE_URL` / `DIRECT_URL`, and the example environment documents a `postgres` pooler login. This describes the intended configuration only. The deployed Vercel secret values were not read, and no identifiable app connection appeared in the instantaneous `pg_stat_activity` snapshots. The deployed Prisma role therefore remains unverified.
+
+### Historical rolled-back attempts
+
+The migration ledger contains historical rolled-back attempts, but each checked migration name also has a successful completed attempt:
+
+- Production: `20261102020000_treatment_estimates` — one rolled-back attempt and one successful attempt.
+- Staging: `20261114090000_patient_archive` and `20261118170000_patient_lead_conversion` — each has one rolled-back attempt and one successful attempt.
+
+These are recovered historical failures, not currently pending migrations. The current pending set is exactly the two migrations listed above.
+
+**Safety:** all queries in this section were read-only. No migrations were applied, resolved, marked applied, or otherwise modified. Both pending migrations remain disabled until the user explicitly approves an environment-specific migration window after role verification and preflight review.
