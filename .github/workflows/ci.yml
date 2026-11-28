@@ -84,3 +84,40 @@ jobs:
         with:
           name: prettier-formatted-integration-test
           path: /tmp/dentalflow-prettier/
+
+  format-integration-test:
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'test/insurance-storage-authorization-rpc' && needs.validate.result == 'failure' }}
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Format integration test
+        run: npx prettier --write tests/integration/database-workflows.test.ts
+
+      - name: Commit formatting repair
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/integration/database-workflows.test.ts
+          if git diff --cached --quiet; then
+            echo "No formatting changes to commit."
+            exit 0
+          fi
+          git commit -m "style: format integration test"
+          git push origin HEAD:${{ github.event.pull_request.head.ref }}
