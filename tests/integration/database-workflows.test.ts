@@ -179,6 +179,7 @@ let clinicAId: string;
 let clinicBId: string;
 let supabaseA: SupabaseClient;
 let supabaseB: SupabaseClient;
+let supabaseAnonymous: SupabaseClient;
 
 function env(name: string): string {
   const value = process.env[name]?.trim();
@@ -340,6 +341,15 @@ async function uploadAndVerifyInsuranceDocument(
   assert.equal(malformedPath.error, null);
   assert.equal(malformedPath.data, false);
 
+  const anonymousRead = await supabaseAnonymous.rpc(
+    "can_access_insurance_storage_object",
+    { object_name: storagePath, access_mode: "read" },
+  );
+  assert.ok(
+    anonymousRead.error,
+    "Anonymous clients must not execute the insurance Storage authorization RPC.",
+  );
+
   return storagePath;
 }
 
@@ -371,6 +381,11 @@ before(async () => {
   };
   supabaseA = createSupabaseTestClient(supabaseUrl, anonKey, clientOptions);
   supabaseB = createSupabaseTestClient(supabaseUrl, anonKey, clientOptions);
+  supabaseAnonymous = createSupabaseTestClient(
+    supabaseUrl,
+    anonKey,
+    clientOptions,
+  );
   [userAId, userBId] = await Promise.all([
     signInTestUser(
       supabaseA,
