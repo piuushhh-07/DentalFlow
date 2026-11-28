@@ -43,11 +43,7 @@ test("rejects a changed body or incorrect webhook secret", () => {
   const signature = signatureFor(rawBody);
 
   assert.equal(
-    verifyRazorpayWebhookSignature(
-      `${rawBody} `,
-      signature,
-      webhookSecret,
-    ),
+    verifyRazorpayWebhookSignature(`${rawBody} `, signature, webhookSecret),
     false,
   );
   assert.equal(
