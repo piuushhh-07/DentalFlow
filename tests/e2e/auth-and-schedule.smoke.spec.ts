@@ -24,6 +24,9 @@ test("owner can see the clinic setup checklist and open the schedule (read-only)
     timeout: 30_000,
   });
 
+  const ownerClinicId = page.url().match(/\/clinic\/([0-9a-f-]{36})/i)?.[1];
+  expect(ownerClinicId).toBe(expectedClinicId);
+
   await expect(
     page.getByRole("heading", { name: "Your clinic setup", exact: true }),
   ).toBeVisible({ timeout: 20_000 });
