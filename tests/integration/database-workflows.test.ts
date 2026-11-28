@@ -344,6 +344,16 @@ async function uploadAndVerifyInsuranceDocument(
   assert.equal(malformedPath.error, null);
   assert.equal(malformedPath.data, false);
 
+  const unknownObject = await supabaseA.rpc(
+    "can_access_insurance_storage_object",
+    {
+      object_name: `${clinicAId}/${claimId}/${randomUUID()}/unknown.pdf`,
+      access_mode: "read",
+    },
+  );
+  assert.equal(unknownObject.error, null);
+  assert.equal(unknownObject.data, false);
+
   const anonymousRead = await supabaseAnonymous.rpc(
     "can_access_insurance_storage_object",
     { object_name: storagePath, access_mode: "read" },
