@@ -229,123 +229,114 @@ function findServerActionModules(directory: string): string[] {
 
   return matches;
 }
-test(
-  "every Server Action module is present in the inventory",
-  () => {
-    const actualModules = findServerActionModules(
-      join(process.cwd(), "src"),
-    ).sort();
-    assert.deepEqual(actualModules, Object.keys(actionInventory).sort());
-  },
-);
+test("every Server Action module is present in the inventory", () => {
+  const actualModules = findServerActionModules(
+    join(process.cwd(), "src"),
+  ).sort();
+  assert.deepEqual(actualModules, Object.keys(actionInventory).sort());
+});;
 
-test(
-  "all exported Server Actions match the reviewed inventory",
-  () => {
-    assert.equal(Object.keys(actionInventory).length, 30);
+test("all exported Server Actions match the reviewed inventory", () => {
+  assert.equal(Object.keys(actionInventory).length, 30);
 
-    let actionCount = 0;
-    for (const [relativePath, expectedNames] of Object.entries(
-      actionInventory,
-    )) {
-      const source = readFileSync(join(process.cwd(), relativePath), "utf8");
-      const actualNames = getExportedActions(source)
-        .map((entry) => entry.name)
-        .sort();
+  let actionCount = 0;
+  for (const [relativePath, expectedNames] of Object.entries(
+    actionInventory,
+  )) {
+    const source = readFileSync(join(process.cwd(), relativePath), "utf8");
+    const actualNames = getExportedActions(source)
+      .map((entry) => entry.name)
+      .sort();
 
-      assert.deepEqual(
-        actualNames,
-        [...expectedNames].sort(),
-        "Export list changed; update the tenant-access catalog.",
-      );
-      actionCount += actualNames.length;
-    }
+    assert.deepEqual(
+      actualNames,
+      [...expectedNames].sort(),
+      "Export list changed; update the tenant-access catalog.",
+    );
+    actionCount += actualNames.length;
+  }
 
-    assert.equal(actionCount, 105);
-  },
-);
+  assert.equal(actionCount, 105);
+});;
 
-test(
-  "each Server Action has a guard or explicit access exception",
-  () => {
-    const actualActionKeys = new Set<string>();
-    for (const relativePath of Object.keys(actionInventory)) {
-      const source = readFileSync(join(process.cwd(), relativePath), "utf8");
-      const entries = getExportedActions(source);
+test("each Server Action has a guard or explicit access exception", () => {
+  const actualActionKeys = new Set<string>();
+  for (const relativePath of Object.keys(actionInventory)) {
+    const source = readFileSync(join(process.cwd(), relativePath), "utf8");
+    const entries = getExportedActions(source);
 
-      for (const entry of entries) {
-        const key = actionKey(relativePath, entry.name);
-        actualActionKeys.add(key);
-        const classification =
-          nonClinicAccess[
-            actionKey(relativePath, entry.name) as keyof typeof nonClinicAccess
-          ];
+    for (const entry of entries) {
+      const key = actionKey(relativePath, entry.name);
+      actualActionKeys.add(key);
+      const classification =
+        nonClinicAccess[
+          actionKey(relativePath, entry.name) as keyof typeof nonClinicAccess
+        ];
 
-        if (classification === "public-booking") {
-          assert.ok(entry.body.includes("getPublicBookingClinic"));
-          assert.ok(entry.body.includes("createPublicAppointmentRequest"));
-          continue;
-        }
-
-        if (classification === "authentication") {
-          assert.ok(
-            entry.body.includes("signInWithPassword") ||
-              entry.body.includes("auth.signOut"),
-            actionKey(relativePath, entry.name),
-          );
-          continue;
-        }
-
-        if (classification === "authenticated-bootstrap") {
-          assert.ok(
-            entry.body.includes("getAuthenticatedUser"),
-            actionKey(relativePath, entry.name),
-          );
-          continue;
-        }
-
-        if (classification === "patient-portal") {
-          assert.ok(
-            entry.body.includes("signInWithOtp") ||
-              entry.body.includes("auth.signOut"),
-            actionKey(relativePath, entry.name),
-          );
-          continue;
-        }
-
-        if (
-          relativePath ===
-            "src/features/appointments/patient-cancellation-actions.ts" &&
-          entry.name === "requestPatientAppointmentCancellation"
-        ) {
-          assert.ok(entry.body.includes("supabase.auth.getUser"));
-          assert.ok(entry.body.includes("email_confirmed_at"));
-          assert.ok(entry.body.includes("normalizedEmail: email"));
-          assert.ok(entry.body.includes("portalAccessEnabled: true"));
-          assert.ok(entry.body.includes("appointments: {"));
-          continue;
-        }
-
-        if (classification === "delegated-owner") {
-          assert.ok(entry.body.includes("mutateMembership"));
-          assert.ok(source.includes("requireClinicRole"));
-          continue;
-        }
-
-        assert.ok(
-          entry.body.includes("requireClinicRole") ||
-            entry.body.includes("requireClinicMembership"),
-          key,
-        );
+      if (classification === "public-booking") {
+        assert.ok(entry.body.includes("getPublicBookingClinic"));
+        assert.ok(entry.body.includes("createPublicAppointmentRequest"));
+        continue;
       }
-    }
 
-    assert.equal(Object.keys(nonClinicAccess).length, 8);
-    for (const exceptionKey of Object.keys(nonClinicAccess)) {
+      if (classification === "authentication") {
+        assert.ok(
+          entry.body.includes("signInWithPassword") ||
+            entry.body.includes("auth.signOut"),
+          actionKey(relativePath, entry.name),
+        );
+        continue;
+      }
+
+      if (classification === "authenticated-bootstrap") {
+        assert.ok(
+          entry.body.includes("getAuthenticatedUser"),
+          actionKey(relativePath, entry.name),
+        );
+        continue;
+      }
+
+      if (classification === "patient-portal") {
+        assert.ok(
+          entry.body.includes("signInWithOtp") ||
+            entry.body.includes("auth.signOut"),
+          actionKey(relativePath, entry.name),
+        );
+        continue;
+      }
+
+      if (
+        relativePath ===
+          "src/features/appointments/patient-cancellation-actions.ts" &&
+        entry.name === "requestPatientAppointmentCancellation"
+      ) {
+        assert.ok(entry.body.includes("supabase.auth.getUser"));
+        assert.ok(entry.body.includes("email_confirmed_at"));
+        assert.ok(entry.body.includes("normalizedEmail: email"));
+        assert.ok(entry.body.includes("portalAccessEnabled: true"));
+        assert.ok(entry.body.includes("appointments: {"));
+        continue;
+      }
+
+      if (classification === "delegated-owner") {
+        assert.ok(entry.body.includes("mutateMembership"));
+        assert.ok(source.includes("requireClinicRole"));
+        continue;
+      }
+
       assert.ok(
-        actualActionKeys.has(exceptionKey),
-        `Stale access exception: ${exceptionKey}`,
+        entry.body.includes("requireClinicRole") ||
+          entry.body.includes("requireClinicMembership"),
+        key,
       );
     }
-  },
-);
+  }
+
+  assert.equal(Object.keys(nonClinicAccess).length, 8);
+  for (const exceptionKey of Object.keys(nonClinicAccess)) {
+    assert.ok(
+      actualActionKeys.has(exceptionKey),
+      `Stale access exception: ${exceptionKey}`,
+    );
+  }
+});;
