@@ -178,14 +178,14 @@ test(
   "all exported Server Actions match the reviewed inventory",
   () => {
     assert.equal(Object.keys(actionInventory).length, 23);
-  
+
     let actionCount = 0;
     for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
       const source = readFileSync(join(process.cwd(), relativePath), "utf8");
       const actualNames = getExportedActions(source)
         .map((entry) => entry.name)
         .sort();
-  
+
       assert.deepEqual(
         actualNames,
         [...expectedNames].sort(),
@@ -193,7 +193,7 @@ test(
       );
       actionCount += actualNames.length;
     }
-  
+
     assert.equal(actionCount, 91);
   },
 );
@@ -205,7 +205,7 @@ test(
     for (const relativePath of Object.keys(actionInventory)) {
       const source = readFileSync(join(process.cwd(), relativePath), "utf8");
       const entries = getExportedActions(source);
-  
+
       for (const entry of entries) {
         const key = actionKey(relativePath, entry.name);
         actualActionKeys.add(key);
@@ -213,13 +213,13 @@ test(
           nonClinicAccess[
             actionKey(relativePath, entry.name) as keyof typeof nonClinicAccess
           ];
-  
+
         if (classification === "public-booking") {
           assert.ok(entry.body.includes("getPublicBookingClinic"));
           assert.ok(entry.body.includes("createPublicAppointmentRequest"));
           continue;
         }
-  
+
         if (classification === "authentication") {
           assert.ok(
             entry.body.includes("signInWithPassword") ||
@@ -228,7 +228,7 @@ test(
           );
           continue;
         }
-  
+
         if (classification === "authenticated-bootstrap") {
           assert.ok(
             entry.body.includes("getAuthenticatedUser"),
@@ -236,7 +236,7 @@ test(
           );
           continue;
         }
-  
+
         if (classification === "patient-portal") {
           assert.ok(
             entry.body.includes("signInWithOtp") ||
@@ -245,13 +245,13 @@ test(
           );
           continue;
         }
-  
+
         if (classification === "delegated-owner") {
           assert.ok(entry.body.includes("mutateMembership"));
           assert.ok(source.includes("requireClinicRole"));
           continue;
         }
-  
+
         assert.ok(
           entry.body.includes("requireClinicRole") ||
             entry.body.includes("requireClinicMembership"),
@@ -259,7 +259,7 @@ test(
         );
       }
     }
-  
+
     assert.equal(Object.keys(nonClinicAccess).length, 8);
     for (const exceptionKey of Object.keys(nonClinicAccess)) {
       assert.ok(
