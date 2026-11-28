@@ -1,0 +1,249 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+
+const actionInventory = {
+  "src/features/appointments/actions.ts": [
+    "createScheduleResourceAction",
+    "renameScheduleResourceAction",
+    "setScheduleResourceActiveAction",
+    "createPublicBookingRequestAction",
+    "updatePublicBookingEnabledAction",
+    "approveAppointmentRequestAction",
+    "rejectAppointmentRequestAction",
+    "createAppointmentAction",
+    "updateAppointmentAction",
+    "updateAppointmentStatusAction",
+    "loadAppointmentOptionsAction",
+  ],
+  "src/features/auth/actions.ts": [
+    "signIn",
+    "signOut",
+    "inviteClinicStaffAction",
+    "removeClinicStaffAction",
+    "revokeClinicInvitationAction",
+  ],
+  "src/features/billing/actions.ts": [
+    "startBillingCheckoutAction",
+    "cancelBillingSubscriptionAction",
+    "scheduleBillingPlanChangeAction",
+  ],
+  "src/features/clinic-groups/actions.ts": [
+    "createClinicGroup",
+    "addClinicGroupBranch",
+    "removeClinicGroupBranch",
+    "dissolveClinicGroup",
+  ],
+  "src/features/clinic-settings/actions.ts": ["updateClinicProfile"],
+  "src/features/clinical-records/actions.ts": [
+    "saveDentalClinicalRecordAction",
+  ],
+  "src/features/dental-lab/actions.ts": [
+    "createDentalLabPartner",
+    "createDentalLabOrder",
+    "updateDentalLabOrderStatus",
+  ],
+  "src/features/equipment/actions.ts": [
+    "createClinicEquipment",
+    "recordEquipmentMaintenance",
+    "updateClinicEquipmentStatus",
+  ],
+  "src/features/estimates/actions.ts": [
+    "createTreatmentEstimateAction",
+    "transitionTreatmentEstimateAction",
+  ],
+  "src/features/expenses/actions.ts": ["createClinicExpense"],
+  "src/features/finance/actions.ts": ["closeCashRegister"],
+  "src/features/insurance/actions.ts": [
+    "createInsuranceProviderAction",
+    "updateInsuranceProviderAction",
+    "archiveInsuranceProviderAction",
+    "createInsurancePolicyAction",
+    "createInsuranceClaimAction",
+    "updateInsuranceClaimDetailsAction",
+    "updateInsuranceClaimStatusAction",
+    "scheduleInsuranceFollowUpAction",
+    "createInsurancePaymentAction",
+    "createInsurancePreAuthorizationAction",
+    "updateInsurancePreAuthorizationStatusAction",
+    "createInsuranceDocumentRequirementAction",
+    "registerInsuranceDocumentUploadAction",
+    "authorizeInsuranceDocumentUploadAction",
+    "completeInsuranceDocumentStorageCleanupAction",
+    "updateInsuranceDocumentStatusAction",
+    "getInsuranceDocumentPathAction",
+  ],
+  "src/features/inventory/actions.ts": [
+    "createInventoryItem",
+    "recordInventoryMovement",
+  ],
+  "src/features/leads/actions.ts": [
+    "createPatientLead",
+    "updatePatientLead",
+    "convertPatientLeadToPatient",
+    "addPatientLeadActivity",
+  ],
+  "src/features/messages/actions.ts": [
+    "saveWhatsAppReminderTemplate",
+    "updateAutomatedWhatsAppAction",
+    "recordManuallySentWhatsAppReminder",
+  ],
+  "src/features/odontogram/actions.ts": ["recordOdontogramEntry"],
+  "src/features/onboarding/actions.ts": ["createClinic"],
+  "src/features/patients/actions.ts": [
+    "createPatient",
+    "updatePatient",
+    "deletePatient",
+    "archivePatient",
+    "restorePatient",
+    "requestPatientPortalMagicLink",
+    "signOutPatientPortal",
+  ],
+  "src/features/prescriptions/actions.ts": ["createDigitalPrescriptionAction"],
+  "src/features/recalls/actions.ts": [
+    "createRecall",
+    "updateRecall",
+    "rescheduleRecall",
+    "updateRecallStatus",
+  ],
+  "src/features/sterilisation/actions.ts": [
+    "createSterilisationCycle",
+    "recordSterilisationCycleResult",
+    "createInstrumentPouch",
+    "updateInstrumentPouchStatus",
+    "createInfectionControlLog",
+  ],
+  "src/features/team/actions.ts": [
+    "changeClinicMemberRole",
+    "removeClinicMember",
+  ],
+  "src/features/treatments/actions.ts": [
+    "createTreatmentPlan",
+    "updateTreatmentPlan",
+    "updateTreatmentVisitStatus",
+    "rescheduleTreatmentVisit",
+    "cancelTreatmentPlan",
+    "recordFinancialEntry",
+    "saveTreatmentCatalogueItem",
+    "setTreatmentCatalogueStatus",
+    "updateTreatmentPlanFinancialDetails",
+  ],
+} as const;
+
+const nonClinicAccess = {
+  "src/features/appointments/actions.ts:createPublicBookingRequestAction":
+    "public-booking",
+  "src/features/auth/actions.ts:signIn": "authentication",
+  "src/features/auth/actions.ts:signOut": "authentication",
+  "src/features/onboarding/actions.ts:createClinic": "authenticated-bootstrap",
+  "src/features/patients/actions.ts:requestPatientPortalMagicLink":
+    "patient-portal",
+  "src/features/patients/actions.ts:signOutPatientPortal": "patient-portal",
+  "src/features/team/actions.ts:changeClinicMemberRole": "delegated-owner",
+  "src/features/team/actions.ts:removeClinicMember": "delegated-owner",
+} as const;
+
+type ActionEntry = {
+  name: string;
+  body: string;
+};
+
+function getExportedActions(source: string): ActionEntry[] {
+  const matches = [
+    ...source.matchAll(
+      /export\s+(?:async\s+)?function\s+([A-Za-z0-9_]+)|export\s+const\s+([A-Za-z0-9_]+)\s*=/g,
+    ),
+  ];
+
+  return matches.map((match, index) => ({
+    name: match[1] ?? match[2],
+    body: source.slice(
+      match.index,
+      matches[index + 1]?.index ?? source.length,
+    ),
+  }));
+}
+
+function actionKey(path: string, name: string): string {
+  return `${path}:${name}`;
+}
+
+test("all exported Server Actions are represented in the reviewed inventory", () => {
+  assert.equal(Object.keys(actionInventory).length, 23);
+
+  let actionCount = 0;
+  for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
+    const source = readFileSync(join(process.cwd(), relativePath), "utf8");
+    const actualNames = getExportedActions(source)
+      .map((entry) => entry.name)
+      .sort();
+
+    assert.deepEqual(
+      actualNames,
+      [...expectedNames].sort(),
+      `${relativePath} exports changed; review and update the tenant-access catalog.`,
+    );
+    actionCount += actualNames.length;
+  }
+
+  assert.equal(actionCount, 91);
+});
+
+test("every Server Action has a direct clinic guard or an explicit access exception", () => {
+  for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
+    const source = readFileSync(join(process.cwd(), relativePath), "utf8");
+    const entries = getExportedActions(source);
+
+    for (const entry of entries) {
+      const classification =
+        nonClinicAccess[actionKey(relativePath, entry.name) as keyof typeof nonClinicAccess];
+
+      if (classification === "public-booking") {
+        assert.ok(entry.body.includes("getPublicBookingClinic"));
+        assert.ok(entry.body.includes("createPublicAppointmentRequest"));
+        continue;
+      }
+
+      if (classification === "authentication") {
+        assert.ok(
+          entry.body.includes("signInWithPassword") ||
+            entry.body.includes("auth.signOut"),
+          actionKey(relativePath, entry.name),
+        );
+        continue;
+      }
+
+      if (classification === "authenticated-bootstrap") {
+        assert.ok(
+          entry.body.includes("getAuthenticatedUser"),
+          actionKey(relativePath, entry.name),
+        );
+        continue;
+      }
+
+      if (classification === "patient-portal") {
+        assert.ok(
+          entry.body.includes("signInWithOtp") ||
+            entry.body.includes("auth.signOut"),
+          actionKey(relativePath, entry.name),
+        );
+        continue;
+      }
+
+      if (classification === "delegated-owner") {
+        assert.ok(entry.body.includes("mutateMembership"));
+        assert.ok(source.includes("requireClinicRole"));
+        continue;
+      }
+
+      assert.ok(
+        entry.body.includes("requireClinicRole") ||
+          entry.body.includes("requireClinicMembership"),
+        actionKey(relativePath, entry.name),
+      );
+    }
+  }
+
+  assert.equal(Object.keys(nonClinicAccess).length, 8);
+});
