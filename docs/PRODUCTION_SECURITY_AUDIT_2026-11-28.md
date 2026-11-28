@@ -129,6 +129,7 @@ Both environments also reported one **WARN** finding for `public.can_access_insu
 Staging additionally reported **WARN** `auth_leaked_password_protection`: leaked-password protection is disabled. Production did not return that finding in this snapshot. Enabling the setting is a Supabase Auth configuration change and has not been performed; include it in the staging/production security configuration checklist and verify behavior before paid rollout.
 
 Advisor remediation references:
+
 - [RLS enabled without policy](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy)
 - [Authenticated SECURITY DEFINER function executable](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)
 - [Leaked password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
