@@ -107,3 +107,30 @@ A read-only `pg_stat_activity` snapshot in both environments showed system/servi
 **Conclusion:** the runtime role/connection path remains **UNVERIFIED**. Do not infer it from this `postgres` inspection session, environment-variable names, or the existence of a server-side service-role key. Keep the billing grant migration unapplied until the runtime connection role, pooling mode, and server-only access requirements are independently established and the user explicitly approves the migration window.
 
 No database state was modified by these checks.
+
+## 8. Supabase Security Advisor and full-public-table grant sweep — 2026-11-28 17:25 UTC
+
+### Full public-table Data API grant sweep
+
+A read-only sweep of every ordinary table in `public` in both production and staging checked effective SELECT, INSERT, UPDATE, DELETE, and TRUNCATE privileges for `anon`, `authenticated`, and `service_role`.
+
+- The only tables with any of those effective privileges in either environment were `billing_plan_versions`, `billing_payments`, and `clinic_subscriptions`.
+- For each of those three tables, all five checked privileges were effective for all three roles in both environments.
+- No other `public` table in the sweep returned an effective privilege for those three API roles.
+
+This confirms the current grant drift is concentrated in those three billing tables, rather than the 66 tables reported by the informational RLS-without-policy lint. It does not validate Prisma runtime access or replace the 28-table PR #213 regression test.
+
+### Security Advisor findings
+
+Both production and staging reported **66 INFO** findings named `rls_enabled_no_policy`. The listed tables have RLS enabled but no policies; the full grant sweep above found no effective table privileges for `anon`, `authenticated`, or `service_role` on those 66 tables. Treat these as intentional server-only/no-Data-API access only after the deployed Prisma role is verified; the finding alone is not a tenant-isolation failure.
+
+Both environments also reported one **WARN** finding for `public.can_access_insurance_storage_object(text,text)`, a `SECURITY DEFINER` function executable by `authenticated` through the Supabase RPC endpoint. A separate read-only function-privilege query confirmed `EXECUTE` is granted to `authenticated`, but not to `anon` or `service_role`. The checked-in function definition sets an empty search path, validates the exact four-segment object path and UUID/file extension format, and requires an active, non-revoked membership plus matching clinic, claim, document, and access-mode conditions. PR #224 adds direct RPC authorization assertions, but hosted disposable-Supabase execution is still unverified. Keep this warning documented and re-review the function whenever its definition or Storage policies change; do not remove the intended authenticated RPC path without replacing the Storage authorization mechanism.
+
+Staging additionally reported **WARN** `auth_leaked_password_protection`: leaked-password protection is disabled. Production did not return that finding in this snapshot. Enabling the setting is a Supabase Auth configuration change and has not been performed; include it in the staging/production security configuration checklist and verify behavior before paid rollout.
+
+Advisor remediation references:
+- [RLS enabled without policy](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy)
+- [Authenticated SECURITY DEFINER function executable](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)
+- [Leaked password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
+
+All SQL checks in this section were SELECT-only. No database, Auth, policy, grant, or configuration state was modified.
