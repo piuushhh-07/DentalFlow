@@ -60,13 +60,29 @@ test("verifies Razorpay HMAC-SHA256 against the exact raw request body", () => {
 
   assert.equal(verifyRazorpayWebhookSignature(body, signature, secret), true);
   assert.equal(
+    verifyRazorpayWebhookSignature(Buffer.from(body, "utf8"), signature, secret),
+    true,
+  );
+  assert.equal(
     verifyRazorpayWebhookSignature(`${body} `, signature, secret),
     false,
   );
   assert.equal(
-    verifyRazorpayWebhookSignature(body, "not-a-signature", secret),
+    verifyRazorpayWebhookSignature(body, signature, "different-synthetic-secret"),
     false,
   );
+
+  for (const malformedSignature of [
+    "",
+    "not-a-signature",
+    "a".repeat(63),
+    "g".repeat(64),
+  ]) {
+    assert.equal(
+      verifyRazorpayWebhookSignature(body, malformedSignature, secret),
+      false,
+    );
+  }
 });
 
 test("accepts only HTTPS Razorpay-hosted checkout links", () => {
