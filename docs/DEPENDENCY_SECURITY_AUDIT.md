@@ -6,6 +6,18 @@ A GitHub Actions dependency installation on 2026-11-28 reported **16 npm vulnera
 
 No automatic dependency upgrades or `npm audit fix` operations have been performed.
 
+## First package-level audit — 2026-11-28
+
+Master workflow run [#46176207735](https://github.com/piuushhh-07/DentalFlow/actions/runs/46176207735) completed successfully and uploaded a 30-day artifact containing both JSON reports.
+
+- All dependencies: **16 findings** — 1 critical, 8 high, 7 moderate.
+- Production dependencies only: **6 findings** — 1 critical, 5 high.
+- Direct production dependencies: `next@14.2.35` (critical) and `prisma@6.19.2` (high).
+- Production transitive findings: `@prisma/config`, `deepmerge-ts`, `effect`, and `postcss`.
+- Development-only findings include ESLint/TypeScript ESLint packages, `glob`, `minimatch`, and `postcss-selector-parser`.
+
+The audit's suggested fix metadata points to `next@16.4.6` and `prisma@7.10.1`. Treat those as upgrade candidates, not blind install instructions. Next.js 14 is unsupported, and Prisma ORM 6 security support ended on 2026-11-19. Review the official support and migration guides before changing versions.
+
 ## Automated report
 
 The **Dependency Security Audit** workflow runs weekly, after changes to `package.json` or `package-lock.json` on `master`, and can also be triggered manually. It produces two reports:
