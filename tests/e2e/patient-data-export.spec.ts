@@ -68,7 +68,7 @@ test(
   });
 
   test(
-    "clinic STAFF cannot export patient data even with a direct endpoint request",
+    "clinic STAFF cannot export patient data through a direct request",
     async ({ page }) => {
     test.skip(
       !staffEmail || !staffPassword || !expectedClinicId,
