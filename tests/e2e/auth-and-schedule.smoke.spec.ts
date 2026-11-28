@@ -32,7 +32,9 @@ test(
     ).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText("Set up dentists and chairs")).toBeVisible();
     await expect(page.getByText("Add your first patient")).toBeVisible();
-    await expect(page.getByText("Schedule your first appointment")).toBeVisible();
+    await expect(
+      page.getByText("Schedule your first appointment"),
+    ).toBeVisible();
     await expect(page.getByRole("link", { name: /Manage team/ })).toBeVisible();
 
     const scheduleLink = page.locator('a[href$="/appointments"]').first();
@@ -79,12 +81,14 @@ test(
     await expect(
       page.getByRole("heading", { name: "Your clinic setup", exact: true }),
     ).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /Manage team/ })).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: /Manage team/ }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole("link", { name: "Billing", exact: true }),
     ).toHaveCount(0);
 
-    // A direct URL must be denied by the server-side OWNER guard, not just hidden.
+    // Direct URL access must be denied by the server-side OWNER guard.
     await page.goto(`/clinic/${clinicId}/settings/team`);
     await expect(
       page.getByRole("heading", { name: "Team & access", exact: true }),
