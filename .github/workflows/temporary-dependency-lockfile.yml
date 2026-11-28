@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   regenerate-lockfile:
-    if: ${{ !contains(github.event.head_commit.message, 'lockfile') }}
+    if: ${{ !contains(github.event.head_commit.message, 'regenerate dependency lockfile') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
