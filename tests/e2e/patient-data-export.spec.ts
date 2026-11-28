@@ -21,7 +21,7 @@ async function signIn(
     timeout: 30_000,
   });
   const clinicId = page.url().match(/\/clinic\/([0-9a-f-]{36})/i)?.[1];
-  expect(clinicId).toBeTruthy();
+  expect(clinicId).toBe(expectedClinicId);
   return clinicId!;
 }
 
