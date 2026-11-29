@@ -14,12 +14,13 @@ import { toDateInput } from "@/features/recalls/lib/recall-validation";
 export const dynamic = "force-dynamic";
 
 type EditRecallPageProps = Readonly<{
-  params: { clinicId: string; recallId: string };
+  params: Promise<{ clinicId: string; recallId: string }>;
 }>;
 
 export default async function EditRecallPage({ params }: EditRecallPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
-  const recallId = z.string().uuid().safeParse(params.recallId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
+  const recallId = z.string().uuid().safeParse(resolvedParams.recallId);
   if (!clinicId.success || !recallId.success) notFound();
 
   let membership;
