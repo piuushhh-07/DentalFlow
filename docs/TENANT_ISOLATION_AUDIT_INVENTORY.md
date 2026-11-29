@@ -9,7 +9,7 @@ Provide a repeatable review plan for proving that one clinic cannot read or muta
 - Shared server-side membership and role guards are documented in `docs/OWNER_STAFF_PERMISSION_MATRIX.md` and implemented through `requireClinicMembership` / `requireClinicRole`.
 - `tests/integration/database-workflows.test.ts` contains synthetic two-clinic checks using authenticated Supabase clients and Prisma verification. It covers multiple patient, clinical, prescription, insurance, financial, and reporting paths.
 - The integration test file explicitly refuses to run unless `DENTALFLOW_INTEGRATION_RUNNER=verified-disposable-supabase-target`; the supported entry point is `npm run test:integration`.
-- `docs/TENANT_ACCESS_SURFACE_CATALOG.md` catalogs 23 feature Server Action modules with 91 exported actions, plus 3 API route files / 5 HTTP handlers. This is an export inventory, not an action-by-action authorization proof.
+- `docs/TENANT_ACCESS_SURFACE_CATALOG.md` catalogs 30 Server Action modules with 105 exported actions, plus 3 API route files / 5 HTTP handlers. PR #232 adds an automatic source scan to keep the module inventory current. This is an export inventory, not an action-by-action authorization proof.
 - `docs/TENANT_RAW_SQL_INVENTORY.md` lists 15 production source files using Prisma `$queryRaw` and/or `$executeRaw`, including advisory locks, row locks, aggregates, and insurance Storage cleanup queue operations. The catalog is discovery evidence only; each statement still requires query-by-query review for clinic predicates, lock-key scope, joins, and mutation ownership.
 - Insurance document access also uses the private Supabase Storage bucket `dentalflow-insurance-private`; database row isolation alone does not prove object isolation.
 - Read-only staging and production snapshots in `docs/STAGING_SECURITY_AUDIT_2026-11-28.md` and `docs/PRODUCTION_SECURITY_AUDIT_2026-11-28.md` found 69/69 public tables with RLS enabled in each environment, but `billing_plan_versions`, `billing_payments`, and `clinic_subscriptions` still have effective Data API grants for `anon`, `authenticated`, and `service_role`. Migration `20261125203000_revoke_billing_data_api_grants` is pending in both environments. Do not apply it without explicit approval and a reviewed runtime-access plan.
@@ -24,13 +24,13 @@ Provide a repeatable review plan for proving that one clinic cannot read or muta
 
 - **Required inventory:** Every exported action under `src/features/**/actions.ts`; record its clinic source, guard, role, and repository calls.
 - **Required proof:** Cross-clinic read/write tests at the action boundary, including forged clinic and record IDs.
-- **Current state:** The 23-module / 91-export inventory exists in `docs/TENANT_ACCESS_SURFACE_CATALOG.md`; per-export authorization, trusted clinic source, role, and linked-record query review is not complete.
+- **Current state:** The 30-module / 105-export inventory exists in `docs/TENANT_ACCESS_SURFACE_CATALOG.md`; PR #232 enforces module discovery in CI. Per-export authorization, trusted clinic source, role, and linked-record query review is not complete.
 
 ### Server-rendered pages and loaders
 
 - **Required inventory:** Every clinic page and server component that reads tenant data.
 - **Required proof:** A user from clinic B cannot load clinic A records by changing route/query identifiers.
-- **Current state:** Not yet exhaustively inventoried.
+- **Current state:** PR #231 catalogs 29 clinic-scoped page/export handlers plus health and Auth callback routes. This is static discovery only; each loader's trusted clinic source, guard, role, and linked-record query still requires review.
 
 ### Route handlers and API endpoints
 
