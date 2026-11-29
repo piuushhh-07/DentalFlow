@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import {
   ArrowUpRight,
   CalendarClock,
@@ -163,12 +165,12 @@ function DemoWorkspaceInner() {
                 <RefreshCw aria-hidden="true" className="size-4" />
                 Reset demo
               </button>
-              <a
+              <Link
                 className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50"
                 href="/"
               >
                 Exit demo
-              </a>
+              </Link>
             </div>
           </div>
         </header>
