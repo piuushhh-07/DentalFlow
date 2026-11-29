@@ -17,9 +17,10 @@ export const dynamic = "force-dynamic";
 export default async function ClinicStaffSettingsPage({
   params,
 }: {
-  params: { clinicId: string };
+  params: Promise<{ clinicId: string }>;
 }) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
 
   let owner;
