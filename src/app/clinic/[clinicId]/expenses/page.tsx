@@ -140,7 +140,7 @@ export default async function ClinicExpensesPage({
 
   const canManage = membership.role === "OWNER";
   const status = resolvedSearchParams?.status
-    ? statusMessages[searchParams.status]
+    ? statusMessages[resolvedSearchParams.status]
     : undefined;
 
   return (
