@@ -172,8 +172,9 @@ export async function recordDentistPayoutPayment(
   const membership = await requireClinicRole(parsed.data.clinicId, [
     ClinicRole.OWNER,
   ]);
+  let paymentResult: "DUPLICATE" | "CREATED";
   try {
-    const paymentResult = await prisma.$transaction(async (tx) => {
+    paymentResult = await prisma.$transaction(async (tx) => {
       await assertFeatureEnabled(tx, membership.clinicId, "expenseManagement");
       const clinic = await tx.clinic.findUnique({
         where: { id: membership.clinicId },
