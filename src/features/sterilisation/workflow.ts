@@ -1,4 +1,4 @@
-import { InstrumentPouchStatus, SterilisationCycleResult } from "@prisma/client";
+import { InstrumentPouchStatus, SterilisationCycleResult } from "@prisma/client/browser";
 
 export function canMarkCycleSuccessful(input: {
   chemicalIndicatorPass: boolean;
