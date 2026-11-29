@@ -14,15 +14,16 @@ import { formatIndianPhoneNumber } from "@/features/patients/lib/patient-validat
 export const dynamic = "force-dynamic";
 
 type NewRecallPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams: { patientId?: string; q?: string; page?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{ patientId?: string; q?: string; page?: string }>;
 }>;
 
 export default async function NewRecallPage({
   params,
   searchParams,
 }: NewRecallPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
 
   let membership;
@@ -34,8 +35,8 @@ export default async function NewRecallPage({
   }
 
   const basePath = `/clinic/${membership.clinicId}/recalls/new`;
-  const patientId = z.string().uuid().safeParse(searchParams.patientId);
-  if (searchParams.patientId && !patientId.success) notFound();
+  const patientId = z.string().uuid().safeParse(resolvedSearchParams.patientId);
+  if (resolvedSearchParams.patientId && !patientId.success) notFound();
 
   if (patientId.success) {
     const patient = await getClinicPatient(membership.clinicId, patientId.data);
@@ -72,8 +73,8 @@ export default async function NewRecallPage({
     );
   }
 
-  const query = (searchParams.q ?? "").trim().slice(0, 100);
-  const page = z.coerce.number().int().min(1).safeParse(searchParams.page);
+  const query = (resolvedSearchParams.q ?? "").trim().slice(0, 100);
+  const page = z.coerce.number().int().min(1).safeParse(resolvedSearchParams.page);
   const { patients, pagination } = await listClinicRecallPatients(
     membership.clinicId,
     query,
