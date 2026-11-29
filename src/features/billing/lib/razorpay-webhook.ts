@@ -347,7 +347,9 @@ async function persistPayment(
   if (!paymentStatus) return;
 
   const expectedProviderStatus =
-    paymentStatus === BillingPaymentStatus.SUCCEEDED ? "captured" : "failed";
+    paymentStatus === BillingPaymentStatus.SUCCEEDED
+      ? "captured"
+      : "failed";
   if (payment.status !== expectedProviderStatus) {
     throw new InvalidRazorpayPaymentError(
       "The provider payment status does not match the subscription event.",
