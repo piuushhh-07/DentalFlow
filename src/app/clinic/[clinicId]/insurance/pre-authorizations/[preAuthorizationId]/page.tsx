@@ -28,7 +28,7 @@ const amountFormatter = new Intl.NumberFormat("en-IN", {
 
 type PreAuthorizationDetailProps = Readonly<{
   params: Promise<{ clinicId: string; preAuthorizationId: string }>;
-  searchParams: Promise<{ created?: string; error?: string; updated?: string };
+  searchParams: Promise<{ created?: string; error?: string; updated?: string }>;
 }>;
 
 export default async function PreAuthorizationDetailPage({
