@@ -9,13 +9,13 @@
 
 ### GitHub PR task count
 
-The actual PRs in the tracked range `#140–#281` total **142 PR-sized changes**:
+The actual PRs in the tracked range `#140–#282` total **143 PR-sized changes**:
 
-- **139 merged**
+- **140 merged**
 - **0 open**
 - **3 closed without merge** (#152 — superseded by merged PR #216; #227 — superseded by merged current-master replacement #232; #229 — superseded by merged current-master replacement #232)
 
-This count comes from both GitHub PR-list pages, not the numeric range length, not all product tasks, and not a percentage of production readiness. It includes PRs #269–#280, which were reopened from branch heads already merged by #254–#265; their merge commits are tree-identical to their first parents and introduced no additional source-tree changes. Counts checked against all 142 PR records on 2026-11-29.
+This count comes from both GitHub PR-list pages, not the numeric range length, not all product tasks, and not a percentage of production readiness. It includes PRs #269–#280, which were reopened from branch heads already merged by #254–#265; their merge commits are tree-identical to their first parents and introduced no additional source-tree changes. Counts checked against all 143 PR records on 2026-11-29.
 
 ### Latest verified changes
 
@@ -57,6 +57,7 @@ This count comes from both GitHub PR-list pages, not the numeric range length, n
 - **PRs #266–#268 — detail-page and patient-route migration:** merged. Added async props for recall and insurance detail pages, recall edit and export routes, patient detail/edit/treatment/estimate pages, and patient export.
 - **PRs #269–#280 — duplicate no-op merges:** these reused branch heads already merged by #254–#265. Their merge commits did not change the repository tree; they are counted as GitHub PR records but not as additional implementation work. Do not reuse those old branch heads.
 - **PR #281 — remaining async clinic and nested patient routes:** merged; GitHub Actions run `46280572875` passed on exact head `b6b59ea6f7e4fb62d07e979ca9cfcb6ca7bf8e64`; merge commit `5e963c1394b271648843b0000dcdca4cede33ab7`. It migrated the final identified clinic/finance/HR/inventory/insurance/branch-export and nested patient route props. Unit tests, typecheck, lint, Prisma validation, changed-file formatting, and build all passed.
+- **PR #282 — production roadmap refresh:** merged; GitHub Actions run `46280995843` passed on exact head `fd68ccd25ecf81eaa69e9bec8d04b5a03909a53f`. Reconciles PR counts through #282, records the completed async-request migration, documents the no-op duplicate merges #269–#280, and sets the next framework target to Next.js 16 / React 19.2.
 - **Next.js async request API preparation:** repository search after PR #281 found 52 files with route `params` declarations and 17 with `searchParams` declarations; the app-router pages/handlers now use Promise-based access. The shared Supabase server factories await `cookies()`; no `draftMode()`, metadata-image parameter, or sitemap-ID consumers were found. This completes compatibility preparation, not the framework upgrade itself.
 - **Dependency audit run #46176207735:** completed successfully on master commit `1ca3993cee30a90abd8f8e3fd926b331a9454fa7`. Full dependency tree: **16 findings** (1 critical, 8 high, 7 moderate). Production-only tree: **6 findings** (1 critical, 5 high). See [the run and 30-day JSON artifact](https://github.com/piuushhh-07/DentalFlow/actions/runs/46176207735). This changes the dependency security baseline to a **P0 launch blocker**; see P0.6 below.
 - **PR #152 — Razorpay streaming body limit:** closed without merge because its long-lived branch became stale and CI did not pass. The same fix was recreated from current master in PR #216, which is merged (head `6d0ff442a377fc131346ffd66652548306ffe137`, merge `5f66a1e13ac024d6441fd21ae52e3ce84849e7b3`). The replacement, not #152, is the completed work item.
