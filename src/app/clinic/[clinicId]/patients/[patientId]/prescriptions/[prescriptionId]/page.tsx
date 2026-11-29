@@ -45,7 +45,10 @@ export default async function PrescriptionPage({
   const resolvedParams = await params;
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   const patientId = z.string().uuid().safeParse(resolvedParams.patientId);
-  const prescriptionId = z.string().uuid().safeParse(resolvedParams.prescriptionId);
+  const prescriptionId = z
+    .string()
+    .uuid()
+    .safeParse(resolvedParams.prescriptionId);
   if (!clinicId.success || !patientId.success || !prescriptionId.success) {
     notFound();
   }

@@ -61,7 +61,10 @@ export default async function DentistPayoutsPage({
   params: Promise<{ clinicId: string }>;
   searchParams?: Promise<{ status?: string }>;
 }) {
-  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
 

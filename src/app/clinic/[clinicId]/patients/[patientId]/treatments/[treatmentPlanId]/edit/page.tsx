@@ -12,7 +12,11 @@ import { getClinicTreatmentPlan } from "@/features/treatments/lib/treatment-repo
 export const dynamic = "force-dynamic";
 
 type EditTreatmentPlanPageProps = Readonly<{
-  params: Promise<{ clinicId: string; patientId: string; treatmentPlanId: string }>;
+  params: Promise<{
+    clinicId: string;
+    patientId: string;
+    treatmentPlanId: string;
+  }>;
 }>;
 
 export default async function EditTreatmentPlanPage({
@@ -21,7 +25,10 @@ export default async function EditTreatmentPlanPage({
   const resolvedParams = await params;
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   const patientId = z.string().uuid().safeParse(resolvedParams.patientId);
-  const treatmentPlanId = z.string().uuid().safeParse(resolvedParams.treatmentPlanId);
+  const treatmentPlanId = z
+    .string()
+    .uuid()
+    .safeParse(resolvedParams.treatmentPlanId);
 
   if (!clinicId.success || !patientId.success || !treatmentPlanId.success) {
     notFound();
