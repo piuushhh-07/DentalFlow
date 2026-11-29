@@ -21,6 +21,7 @@ import { toMinorUnits } from "@/features/finance/lib/dentist-payouts";
 import {
   evaluateVendorBillPayment,
   getVendorBillStatus,
+  isSameVendorBillPaymentRequest,
 } from "@/features/finance/lib/vendor-bill-rules";
 import { prisma } from "@/lib/db/prisma";
 
@@ -132,8 +133,9 @@ export async function recordVendorBillPayment(
   const membership = await requireClinicRole(parsed.data.clinicId, [
     ClinicRole.OWNER,
   ]);
+  let paymentResult: "DUPLICATE" | "CREATED";
   try {
-    await prisma.$transaction(async (tx) => {
+    paymentResult = await prisma.$transaction(async (tx) => {
       await assertFeatureEnabled(tx, membership.clinicId, "expenseManagement");
       const clinic = await tx.clinic.findUnique({
         where: { id: membership.clinicId },
@@ -197,9 +199,6 @@ export async function recordVendorBillPayment(
         paidMinor: toMinorUnits(alreadyPaid.toString()),
         paymentMinor: toMinorUnits(paymentAmount.toString()),
       });
-      if (paymentDecision === "DUPLICATE") {
-        throw new Error("VENDOR_BILL_PAYMENT_DUPLICATE");
-      }
       if (paymentDecision === "VOID") throw new Error("VENDOR_BILL_VOID");
       if (paymentDecision === "OVERPAYMENT") {
         throw new Error("VENDOR_BILL_OVERPAYMENT");
@@ -245,9 +244,9 @@ export async function recordVendorBillPayment(
       redirect(financePath(membership.clinicId, "void-bill"));
     if (
       error instanceof Error &&
-      error.message === "VENDOR_BILL_PAYMENT_DUPLICATE"
+      error.message === "VENDOR_BILL_PAYMENT_IDEMPOTENCY_CONFLICT"
     )
-      redirect(financePath(membership.clinicId, "payment-duplicate"));
+      redirect(financePath(membership.clinicId, "payment-idempotency-conflict"));
     console.error("Vendor bill payment failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
