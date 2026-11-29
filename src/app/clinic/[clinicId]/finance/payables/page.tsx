@@ -59,7 +59,10 @@ export default async function PayablesPage({
   params: Promise<{ clinicId: string }>;
   searchParams?: Promise<{ status?: string }>;
 }) {
-  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
   let membership;
