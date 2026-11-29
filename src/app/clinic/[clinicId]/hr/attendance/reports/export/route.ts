@@ -15,8 +15,9 @@ function formatTime(value: Date | null, timeZone: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(value);
 }
 
-export async function GET(request: Request, { params }: { params: { clinicId: string } }) {
-  const parsedClinicId = z.string().uuid().safeParse(params.clinicId);
+export async function GET(request: Request, { params }: { params: Promise<{ clinicId: string }> }) {
+  const resolvedParams = await params;
+  const parsedClinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedClinicId.success) notFound();
   let owner;
   try {
