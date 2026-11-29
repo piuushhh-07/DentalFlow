@@ -16,7 +16,6 @@ export default async function PatientPortalPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  const resolvedSearchParams = await searchParams;
   const supabase = await createSupabaseServerClient();
   const result = await supabase.auth.getUser().catch((error: unknown) => {
     if (isExpectedUnauthenticatedAuthError(error)) {
@@ -33,10 +32,7 @@ export default async function PatientPortalPage({
     isVerified && email ? await listPatientPortalRecords(email) : [];
 
   return (
-    <main
-      id="patient-portal-document"
-      className="min-h-screen bg-slate-50 px-4 py-10 sm:px-6"
-    >
+    <main id="patient-portal-document" className="min-h-screen bg-slate-50 px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-3xl">
         <header className="mb-6">
           <p className="text-sm font-semibold text-teal-800">DentalFlow</p>
@@ -213,28 +209,26 @@ export default async function PatientPortalPage({
                         </p>
                       ) : (
                         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                          {patient.recentAppointments.map(
-                            (appointment, index) => (
-                              <li
-                                className="rounded-lg bg-slate-50 p-3 text-sm"
-                                key={`${appointment.scheduledAt.toISOString()}-${index}`}
-                              >
-                                <p className="font-medium text-slate-900">
-                                  {appointment.type}
-                                </p>
-                                <p className="mt-1 text-slate-600">
-                                  {new Intl.DateTimeFormat("en-IN", {
-                                    dateStyle: "medium",
-                                    timeStyle: "short",
-                                    timeZone: "Asia/Kolkata",
-                                  }).format(appointment.scheduledAt)}
-                                </p>
-                                <p className="mt-1 text-xs text-slate-500">
-                                  {appointment.status.replaceAll("_", " ").toLowerCase()}
-                                </p>
-                              </li>
-                            ),
-                          )}
+                          {patient.recentAppointments.map((appointment, index) => (
+                            <li
+                              className="rounded-lg bg-slate-50 p-3 text-sm"
+                              key={`${appointment.scheduledAt.toISOString()}-${index}`}
+                            >
+                              <p className="font-medium text-slate-900">
+                                {appointment.type}
+                              </p>
+                              <p className="mt-1 text-slate-600">
+                                {new Intl.DateTimeFormat("en-IN", {
+                                  dateStyle: "medium",
+                                  timeStyle: "short",
+                                  timeZone: "Asia/Kolkata",
+                                }).format(appointment.scheduledAt)}
+                              </p>
+                              <p className="mt-1 text-xs text-slate-500">
+                                {appointment.status.replaceAll("_", " ").toLowerCase()}
+                              </p>
+                            </li>
+                          ))}
                         </ul>
                       )}
                     </div>
@@ -314,57 +308,54 @@ export default async function PatientPortalPage({
                         </p>
                       ) : (
                         <ul className="mt-3 space-y-3">
-                          {patient.digitalPrescriptions.map(
-                            (prescription, index) => (
-                              <li
-                                className="rounded-lg border border-slate-100 p-4"
-                                key={`${prescription.prescriptionDate.toISOString()}-${index}`}
-                              >
-                                <div className="flex flex-wrap justify-between gap-2">
-                                  <p className="font-medium text-slate-900">
-                                    {new Intl.DateTimeFormat("en-IN", {
-                                      dateStyle: "medium",
-                                      timeZone: "Asia/Kolkata",
-                                    }).format(prescription.prescriptionDate)}
-                                  </p>
-                                  <p className="text-xs text-slate-500">
-                                    {prescription.authorNameSnapshot}
-                                    {prescription.authorRegistrationSnapshot
-                                      ? ` · Reg. ${prescription.authorRegistrationSnapshot}`
-                                      : ""}
-                                  </p>
-                                </div>
-                                {prescription.diagnosisNotes && (
-                                  <p className="mt-3 text-sm text-slate-700">
-                                    <span className="font-medium">Diagnosis: </span>
-                                    {prescription.diagnosisNotes}
-                                  </p>
-                                )}
-                                {prescription.medicines.length > 0 && (
-                                  <ul className="mt-3 space-y-2">
-                                    {prescription.medicines.map(
-                                      (medicine, medicineIndex) => (
-                                        <li
-                                          className="rounded-md bg-slate-50 p-3 text-sm"
-                                          key={`${medicine.medicineName}-${medicineIndex}`}
-                                        >
-                                          <p className="font-semibold text-slate-900">
-                                            {medicine.medicineName}
-                                          </p>
-                                          <p className="mt-1 text-slate-700">
-                                            {medicine.dosage} · {medicine.route} · {medicine.frequency}
-                                          </p>
-                                          <p className="mt-1 text-slate-600">
-                                            {medicine.duration} · Quantity: {medicine.quantity}
-                                          </p>
-                                          {medicine.instructions && (
-                                            <p className="mt-1 text-slate-600">
-                                              {medicine.instructions}
-                                            </p>
-                                          )}
-                                        </li>
-                                    ),
-                                  )}
+                          {patient.digitalPrescriptions.map((prescription, index) => (
+                            <li
+                              className="rounded-lg border border-slate-100 p-4"
+                              key={`${prescription.prescriptionDate.toISOString()}-${index}`}
+                            >
+                              <div className="flex flex-wrap justify-between gap-2">
+                                <p className="font-medium text-slate-900">
+                                  {new Intl.DateTimeFormat("en-IN", {
+                                    dateStyle: "medium",
+                                    timeZone: "Asia/Kolkata",
+                                  }).format(prescription.prescriptionDate)}
+                                </p>
+                                <p className="text-xs text-slate-500">
+                                  {prescription.authorNameSnapshot}
+                                  {prescription.authorRegistrationSnapshot
+                                    ? ` · Reg. ${prescription.authorRegistrationSnapshot}`
+                                    : ""}
+                                </p>
+                              </div>
+                              {prescription.diagnosisNotes && (
+                                <p className="mt-3 text-sm text-slate-700">
+                                  <span className="font-medium">Diagnosis: </span>
+                                  {prescription.diagnosisNotes}
+                                </p>
+                              )}
+                              {prescription.medicines.length > 0 && (
+                                <ul className="mt-3 space-y-2">
+                                  {prescription.medicines.map((medicine, medicineIndex) => (
+                                    <li
+                                      className="rounded-md bg-slate-50 p-3 text-sm"
+                                      key={`${medicine.medicineName}-${medicineIndex}`}
+                                    >
+                                      <p className="font-semibold text-slate-900">
+                                        {medicine.medicineName}
+                                      </p>
+                                      <p className="mt-1 text-slate-700">
+                                        {medicine.dosage} · {medicine.route} · {medicine.frequency}
+                                      </p>
+                                      <p className="mt-1 text-slate-600">
+                                        {medicine.duration} · Quantity: {medicine.quantity}
+                                      </p>
+                                      {medicine.instructions && (
+                                        <p className="mt-1 text-slate-600">
+                                          {medicine.instructions}
+                                        </p>
+                                      )}
+                                    </li>
+                                  ))}
                                 </ul>
                               )}
                               {prescription.additionalAdvice && (
@@ -389,8 +380,7 @@ export default async function PatientPortalPage({
                                   : ""}
                               </p>
                             </li>
-                            ),
-                          )}
+                          ))}
                         </ul>
                       )}
                     </div>
