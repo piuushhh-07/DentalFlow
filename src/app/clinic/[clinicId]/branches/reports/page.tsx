@@ -14,8 +14,8 @@ import { prisma } from "@/lib/db/prisma";
 export const dynamic = "force-dynamic";
 
 type BranchReportsPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams?: { range?: string; startDate?: string; endDate?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams?: Promise<{ range?: string; startDate?: string; endDate?: string }>;
 }>;
 
 const currency = new Intl.NumberFormat("en-IN", {
@@ -40,8 +40,9 @@ function getExportHref(clinicId: string, range: string, startDate: string, endDa
   return `/clinic/${clinicId}/branches/reports/export?${query.toString()}`;
 }
 
-export default async function BranchReportsPage({ params, searchParams = {} }: BranchReportsPageProps) {
-  const parsedId = z.string().uuid().safeParse(params.clinicId);
+export default async function BranchReportsPage({ params, searchParams }: BranchReportsPageProps) {
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
+  const parsedId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedId.success) notFound();
 
   let owner;
@@ -89,18 +90,18 @@ export default async function BranchReportsPage({ params, searchParams = {} }: B
   const selectedRange = resolveBranchReportRange(
     now,
     group.clinics.find((clinic) => clinic.id === current.id)!.timeZone,
-    searchParams.range,
-    searchParams.startDate,
-    searchParams.endDate,
+    resolvedSearchParams.range,
+    resolvedSearchParams.startDate,
+    resolvedSearchParams.endDate,
   );
 
   const branches = await Promise.all(group.clinics.map(async (clinic) => {
     const selection = resolveBranchReportRange(
       now,
       clinic.timeZone,
-      searchParams.range,
-      searchParams.startDate,
-      searchParams.endDate,
+      resolvedSearchParams.range,
+      resolvedSearchParams.startDate,
+      resolvedSearchParams.endDate,
     );
     const range = selection.range;
     const [patients, appointments, financialEntries] = await Promise.all([
