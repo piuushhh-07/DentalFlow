@@ -32,10 +32,11 @@ export default async function EquipmentPage({
   params,
   searchParams,
 }: {
-  params: { clinicId: string };
-  searchParams?: { status?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams?: Promise<{ status?: string }>;
 }) {
-  const parsed = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
   let membership;
   try {
@@ -72,7 +73,7 @@ export default async function EquipmentPage({
   const dueCalibration = equipment.filter((item) => item.status === ClinicEquipmentStatus.ACTIVE && isDue(item.nextCalibrationDue));
   const outOfService = equipment.filter((item) => item.status === ClinicEquipmentStatus.OUT_OF_SERVICE);
   const canManage = membership.role === "OWNER";
-  const message = searchParams?.status ? messages[searchParams.status] : undefined;
+  const message = resolvedSearchParams?.status ? messages[resolvedSearchParams.status] : undefined;
 
   return (
     <AppShell activeSection="equipment" clinicId={membership.clinicId}>
