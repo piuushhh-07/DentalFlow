@@ -2,7 +2,7 @@
 
 import { useFormState } from "react-dom";
 
-import { OdontogramDentition, OdontogramSurface } from "@prisma/client";
+import { OdontogramDentition, OdontogramSurface } from "@prisma/client/browser";
 
 import { saveDentalClinicalRecordAction } from "@/features/clinical-records/actions";
 import type { DentalClinicalRecord } from "@/features/clinical-records/lib/clinical-record-repository";
