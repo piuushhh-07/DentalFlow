@@ -28,13 +28,14 @@ const amountFormatter = new Intl.NumberFormat("en-IN", {
 });
 
 type InsuranceDashboardPageProps = Readonly<{
-  params: { clinicId: string };
+  params: Promise<{ clinicId: string }>;
 }>;
 
 export default async function InsuranceDashboardPage({
   params,
 }: InsuranceDashboardPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
 
   let membership;
