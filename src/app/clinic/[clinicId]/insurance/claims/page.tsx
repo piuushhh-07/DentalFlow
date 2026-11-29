@@ -27,8 +27,8 @@ const amountFormatter = new Intl.NumberFormat("en-IN", {
 });
 
 type InsuranceClaimsPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams: {
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{
     query?: string;
     patientId?: string;
     type?: string;
@@ -36,14 +36,18 @@ type InsuranceClaimsPageProps = Readonly<{
     from?: string;
     to?: string;
     page?: string;
-  };
+  }>;
 }>;
 
 export default async function InsuranceClaimsPage({
   params,
   searchParams,
 }: InsuranceClaimsPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
 
   let membership;
@@ -54,7 +58,7 @@ export default async function InsuranceClaimsPage({
     throw error;
   }
 
-  const filters = claimSearchSchema.safeParse(searchParams);
+  const filters = claimSearchSchema.safeParse(resolvedSearchParams);
   const parsed = filters.success ? filters.data : claimSearchSchema.parse({});
   const { claims, pagination } = await listInsuranceClaims(
     membership.clinicId,

@@ -37,15 +37,19 @@ export default async function ClinicAppointmentsPage({
   params,
   searchParams,
 }: {
-  params: { clinicId: string };
-  searchParams: {
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{
     date?: string;
     view?: string;
     patientId?: string;
     treatmentVisitId?: string;
-  };
+  }>;
 }) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
   let membership;
   try {
@@ -55,9 +59,9 @@ export default async function ClinicAppointmentsPage({
     throw error;
   }
   const today = getClinicToday();
-  const date = daySchema.safeParse(searchParams.date ?? today);
+  const date = daySchema.safeParse(resolvedSearchParams.date ?? today);
   const selectedDate = date.success ? date.data : today;
-  const parsedView = viewSchema.safeParse(searchParams.view ?? "week");
+  const parsedView = viewSchema.safeParse(resolvedSearchParams.view ?? "week");
   const selectedView: AppointmentCalendarView = parsedView.success
     ? parsedView.data
     : "week";
@@ -65,30 +69,35 @@ export default async function ClinicAppointmentsPage({
     selectedDate,
     selectedView,
   );
-  const [appointments, resourceData, requests, cancellationRequests, bookingSettings] =
-    await Promise.all([
-      measureServerOperation("appointments.calendar_range", () =>
-        listClinicAppointmentsInRange(
-          membership.clinicId,
-          appointmentRange.startDate,
-          appointmentRange.endDate,
-        ),
+  const [
+    appointments,
+    resourceData,
+    requests,
+    cancellationRequests,
+    bookingSettings,
+  ] = await Promise.all([
+    measureServerOperation("appointments.calendar_range", () =>
+      listClinicAppointmentsInRange(
+        membership.clinicId,
+        appointmentRange.startDate,
+        appointmentRange.endDate,
       ),
-      measureServerOperation("appointments.resources", () =>
-        membership.role === ClinicRole.OWNER
-          ? listScheduleResources(membership.clinicId)
-          : listAppointmentResources(membership.clinicId),
-      ),
-      measureServerOperation("appointments.pending_requests", () =>
-        listAppointmentRequests(membership.clinicId),
-      ),
-      measureServerOperation("appointments.patient_cancellation_requests", () =>
-        listPatientAppointmentCancellationRequests(membership.clinicId),
-      ),
-      measureServerOperation("appointments.booking_settings", () =>
-        getPublicBookingSettings(membership.clinicId),
-      ),
-    ]);
+    ),
+    measureServerOperation("appointments.resources", () =>
+      membership.role === ClinicRole.OWNER
+        ? listScheduleResources(membership.clinicId)
+        : listAppointmentResources(membership.clinicId),
+    ),
+    measureServerOperation("appointments.pending_requests", () =>
+      listAppointmentRequests(membership.clinicId),
+    ),
+    measureServerOperation("appointments.patient_cancellation_requests", () =>
+      listPatientAppointmentCancellationRequests(membership.clinicId),
+    ),
+    measureServerOperation("appointments.booking_settings", () =>
+      getPublicBookingSettings(membership.clinicId),
+    ),
+  ]);
   const resources = {
     dentists: resourceData.dentists.filter((dentist) => dentist.active),
     chairs: resourceData.chairs.filter((chair) => chair.active),
@@ -107,17 +116,17 @@ export default async function ClinicAppointmentsPage({
       }
     | undefined;
   const hasVisitPrefill =
-    searchParams.patientId !== undefined ||
-    searchParams.treatmentVisitId !== undefined;
+    resolvedSearchParams.patientId !== undefined ||
+    resolvedSearchParams.treatmentVisitId !== undefined;
   if (hasVisitPrefill) {
     const requestedPatientId = z
       .string()
       .uuid()
-      .safeParse(searchParams.patientId);
+      .safeParse(resolvedSearchParams.patientId);
     const requestedVisitId = z
       .string()
       .uuid()
-      .safeParse(searchParams.treatmentVisitId);
+      .safeParse(resolvedSearchParams.treatmentVisitId);
     if (!requestedPatientId.success || !requestedVisitId.success) notFound();
 
     const appointmentPrefill = await getAppointmentPrefill(
@@ -232,7 +241,8 @@ export default async function ClinicAppointmentsPage({
             Patient cancellation requests
           </h2>
           <p className="mb-4 text-sm text-slate-600">
-            Review patient requests here. Approving a request cancels the linked appointment; declining leaves it scheduled.
+            Review patient requests here. Approving a request cancels the linked
+            appointment; declining leaves it scheduled.
           </p>
           <PatientCancellationRequestQueue
             clinicId={membership.clinicId}

@@ -26,14 +26,14 @@ import {
 export const dynamic = "force-dynamic";
 
 type RecallListPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams: {
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{
     q?: string;
     filter?: string;
     page?: string;
     created?: string;
     updated?: string;
-  };
+  }>;
 }>;
 
 const filters = [
@@ -49,7 +49,11 @@ export default async function RecallListPage({
   params,
   searchParams,
 }: RecallListPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
 
   let membership;
@@ -60,7 +64,7 @@ export default async function RecallListPage({
     throw error;
   }
 
-  const parsed = recallListQuerySchema.safeParse(searchParams);
+  const parsed = recallListQuerySchema.safeParse(resolvedSearchParams);
   const query = parsed.success ? parsed.data.query : "";
   const filter = parsed.success ? parsed.data.filter : "all";
   const page = parsed.success ? parsed.data.page : 1;
