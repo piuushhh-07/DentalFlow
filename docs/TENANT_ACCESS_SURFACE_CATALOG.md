@@ -71,6 +71,32 @@ These seven files also declare `"use server"` and are part of the authorization 
 - `src/app/api/health/route.ts` — `GET`. Public read-only readiness probe using Prisma `SELECT 1`; it reports database readiness only and is not a full dependency-health check.
 - `src/app/api/webhooks/razorpay/route.ts` — `POST`. Verifies Razorpay webhook signature and processes an event ID. Review signature/body handling, replay/idempotency, event-to-subscription tenant association, and provider reconciliation. PR #216 hardened streaming body limits and is merged; PR #152 was closed without merge as superseded.
 
+## Action-level review notes
+
+### Patient Server Actions — initial static review (2026-11-29)
+
+Reviewed source files:
+- `src/features/patients/actions.ts`
+- `src/features/patients/lib/patient-repository.ts`
+- `src/features/patients/lib/patient-portal-repository.ts`
+- `src/features/auth/lib/server-auth.ts`
+- `src/app/portal/auth/callback/route.ts`
+- `src/app/portal/page.tsx`
+
+| Export | Identity / authorization | Data-scope observation | Review status |
+| --- | --- | --- | --- |
+| `createPatient` | Form clinic UUID is untrusted; `requireClinicMembership` verifies the signed-in Supabase user has an active membership. | Repository creates with the verified `membership.clinicId`; patient capacity check and insert run in a transaction. | Static trace reviewed; action-boundary forged-clinic test not evidenced. |
+| `updatePatient` | Same active-membership check. | Repository reads and updates by both `patientId` and verified `clinicId`; archived rows are excluded. | Static trace reviewed; action-boundary cross-clinic test not evidenced. |
+| `deletePatient` | Requires active OWNER membership. | `deleteMany` includes both patient ID and clinic ID, plus linked-history restrictions. | Static trace reviewed; action-boundary cross-clinic/role-denial test not evidenced. |
+| `archivePatient` | Requires active OWNER membership. | `updateMany` filters by patient ID, clinic ID, and non-archived state. | Static trace reviewed; action-boundary cross-clinic/role-denial test not evidenced. |
+| `restorePatient` | Requires active OWNER membership. | `updateMany` filters by patient ID, clinic ID, and archived state. | Static trace reviewed; action-boundary cross-clinic/role-denial test not evidenced. |
+| `requestPatientPortalMagicLink` | Intentionally unauthenticated patient entry point; email is validated and Supabase OTP is requested. | Response text is generic and does not disclose whether an enabled patient record exists. Portal record lookup occurs after verified email sign-in. | Static trust-model trace reviewed; OTP enumeration and abuse-rate controls need explicit tests/review. |
+| `signOutPatientPortal` | Uses the current server-side Supabase session; no clinic ID is accepted. | Signs out the current session and redirects to the portal. | Static trace reviewed; unauthenticated/sign-out behavior test not evidenced. |
+
+**Portal data boundary:** after callback code exchange, the portal page requires a verified email. `listPatientPortalRecords` selects only matching normalized email records with `portalAccessEnabled = true`, a non-null enablement timestamp, and `archivedAt = null`. Nested appointment, treatment, prescription, and estimate data is selected through each matching patient relation; recent appointments additionally filter by both clinic ID and patient ID. A verified email may intentionally match enabled records at more than one clinic; this multi-clinic patient experience should be confirmed as a product decision and covered by tests.
+
+**Important limitation:** this is a source-level trace, not an action-boundary security test or hosted two-clinic proof. The existing database integration suite exercises patient repository operations directly, so it does not prove that each Server Action rejects forged clinic IDs or unauthorized roles. Add action-level tests for active membership, revoked membership, wrong-clinic patient IDs, STAFF versus OWNER behavior, portal email enumeration/rate limiting, and multi-clinic email behavior. Do not mark the patient action group fully verified until those tests pass and the guarded hosted integration environment is available.
+
 ## Required audit work — not yet completed by this catalog
 
 For **each of the 105 Server Action exports across all 30 modules**:
