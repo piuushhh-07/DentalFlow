@@ -331,6 +331,7 @@ test("billing ownership is bound to the authenticated clinic membership", () => 
     userId: userA,
     clinicId: clinicA,
     role: ClinicRole.OWNER,
+    active: true,
   });
 
   assert.equal(
@@ -351,6 +352,7 @@ test("billing ownership is bound to the authenticated clinic membership", () => 
     userId: userA,
     clinicId: clinicA,
     role: ClinicRole.STAFF,
+    active: true,
   });
   assert.throws(
     () => authorizeClinicRole(staff, [ClinicRole.OWNER]),
