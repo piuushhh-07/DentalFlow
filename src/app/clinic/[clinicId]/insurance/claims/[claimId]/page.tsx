@@ -46,25 +46,21 @@ const fieldClass =
 const labelClass = "mb-1.5 block text-sm font-medium text-slate-700";
 
 type InsuranceClaimDetailProps = Readonly<{
-  params: Promise<{ clinicId: string; claimId: string }>;
-  searchParams: Promise<{
+  params: { clinicId: string; claimId: string };
+  searchParams: {
     created?: string;
     error?: string;
     payment?: string;
     updated?: string;
-  }>;
+  };
 }>;
 
 export default async function InsuranceClaimDetailPage({
   params,
   searchParams,
 }: InsuranceClaimDetailProps) {
-  const [resolvedParams, resolvedSearchParams] = await Promise.all([
-    params,
-    searchParams,
-  ]);
-  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
-  const claimId = z.string().uuid().safeParse(resolvedParams.claimId);
+  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const claimId = z.string().uuid().safeParse(params.claimId);
   if (!clinicId.success || !claimId.success) notFound();
   let membership;
   try {
@@ -140,7 +136,7 @@ export default async function InsuranceClaimDetailPage({
             current="Claims"
           />
         </div>
-        {resolvedSearchParams.error && (
+        {searchParams.error && (
           <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             The requested update could not be saved. Check the status rules,
             amounts and required documents, then try again.
