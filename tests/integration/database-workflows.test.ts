@@ -4422,7 +4422,13 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           where: {
             userId_clinicId: { userId: userBId, clinicId: clinicAId },
           },
-          select: { userId: true, clinicId: true, role: true, active: true, revokedAt: true },
+          select: {
+            userId: true,
+            clinicId: true,
+            role: true,
+            active: true,
+            revokedAt: true,
+          },
         });
       assert.ok(revokedMembership.revokedAt);
       assert.throws(
