@@ -28,7 +28,10 @@ export default async function NewInsuranceClaimPage({
   params,
   searchParams,
 }: NewInsuranceClaimPageProps) {
-  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
   let membership;
