@@ -26,17 +26,18 @@ const dateTime = new Intl.DateTimeFormat("en-IN", {
 export default async function TreatmentPaymentReceiptPage({
   params,
 }: {
-  params: {
+  params: Promise<{
     clinicId: string;
     patientId: string;
     treatmentPlanId: string;
     entryId: string;
-  };
+  }>;
 }) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
-  const patientId = z.string().uuid().safeParse(params.patientId);
-  const planId = z.string().uuid().safeParse(params.treatmentPlanId);
-  const entryId = z.string().uuid().safeParse(params.entryId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
+  const patientId = z.string().uuid().safeParse(resolvedParams.patientId);
+  const planId = z.string().uuid().safeParse(resolvedParams.treatmentPlanId);
+  const entryId = z.string().uuid().safeParse(resolvedParams.entryId);
   if (
     !clinicId.success ||
     !patientId.success ||
