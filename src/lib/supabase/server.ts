@@ -34,7 +34,7 @@ export async function createSupabaseServerClient() {
 }
 
 export async function createSupabaseServerActionClient() {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const environment = getSupabasePublicEnvironment();
 
   return createServerClient(
