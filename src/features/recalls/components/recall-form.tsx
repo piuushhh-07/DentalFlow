@@ -1,6 +1,6 @@
 "use client";
 
-import { PreventiveRecallType } from "@prisma/client";
+import { PreventiveRecallType } from "@prisma/client/browser";
 import Link from "next/link";
 import { useState } from "react";
 import { useFormState } from "react-dom";
