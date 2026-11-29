@@ -21,15 +21,14 @@ import {
 export const dynamic = "force-dynamic";
 
 type RecallDetailPageProps = Readonly<{
-  params: Promise<{ clinicId: string; recallId: string }>;
+  params: { clinicId: string; recallId: string };
 }>;
 
 export default async function RecallDetailPage({
   params,
 }: RecallDetailPageProps) {
-  const resolvedParams = await params;
-  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
-  const recallId = z.string().uuid().safeParse(resolvedParams.recallId);
+  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const recallId = z.string().uuid().safeParse(params.recallId);
   if (!clinicId.success || !recallId.success) notFound();
 
   let membership;
