@@ -17,9 +17,10 @@ export const dynamic = "force-dynamic";
 export default async function ClinicStaffSettingsPage({
   params,
 }: {
-  params: { clinicId: string };
+  params: Promise<{ clinicId: string }>;
 }) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
 
   let owner;
@@ -34,8 +35,7 @@ export default async function ClinicStaffSettingsPage({
   }
   const team = await listClinicTeam(owner.clinicId);
   const invitationConfigurationMissing =
-    !process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    !process.env.NEXT_PUBLIC_SITE_URL;
+    !process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SITE_URL;
 
   return (
     <AppShell activeSection="team" clinicId={owner.clinicId}>
@@ -80,9 +80,9 @@ export default async function ClinicStaffSettingsPage({
             </h2>
             <p className="mt-1 text-sm leading-6 text-amber-800">
               Add SUPABASE_SERVICE_ROLE_KEY and NEXT_PUBLIC_SITE_URL to this
-              deployment&apos;s server-side environment variables, then redeploy.
-              Keep the service-role key secret and never expose it to the
-              browser.
+              deployment&apos;s server-side environment variables, then
+              redeploy. Keep the service-role key secret and never expose it to
+              the browser.
             </p>
           </aside>
         )}

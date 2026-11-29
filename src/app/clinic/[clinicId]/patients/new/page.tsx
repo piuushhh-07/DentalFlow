@@ -9,11 +9,12 @@ import { requireClinicMembership } from "@/features/auth/lib/server-auth";
 import { PatientForm } from "@/features/patients/components/patient-form";
 
 type NewPatientPageProps = Readonly<{
-  params: { clinicId: string };
+  params: Promise<{ clinicId: string }>;
 }>;
 
 export default async function NewPatientPage({ params }: NewPatientPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
 
   if (!clinicId.success) {
     notFound();

@@ -1,12 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
-export default function ClinicTeamSettingsAlias({
+export default async function ClinicTeamSettingsAlias({
   params,
 }: {
-  params: { clinicId: string };
+  params: Promise<{ clinicId: string }>;
 }) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
 
   redirect(`/clinic/${clinicId.data}/settings/staff`);
