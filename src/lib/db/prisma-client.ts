@@ -5,6 +5,42 @@ import { Pool } from "pg";
 const DEFAULT_POOL_MAX = 5;
 const DEFAULT_CONNECTION_TIMEOUT_MS = 5_000;
 const DEFAULT_IDLE_TIMEOUT_MS = 10_000;
+const SSL_QUERY_PARAMETERS = [
+  "sslmode",
+  "sslrootcert",
+  "sslcert",
+  "sslkey",
+  "sslpassword",
+];
+
+export function createPostgresConnectionOptions(
+  connectionString: string,
+  caCertificate = process.env.SUPABASE_CA_CERT,
+) {
+  const url = new URL(connectionString);
+  for (const parameter of SSL_QUERY_PARAMETERS) {
+    url.searchParams.delete(parameter);
+  }
+
+  const ca = caCertificate?.replace(/\\n/g, "\n").trim();
+  if (
+    ca &&
+    (!ca.startsWith("-----BEGIN CERTIFICATE-----") ||
+      !ca.endsWith("-----END CERTIFICATE-----"))
+  ) {
+    throw new Error(
+      "SUPABASE_CA_CERT must contain a PEM-encoded certificate.",
+    );
+  }
+
+  return {
+    connectionString: url.toString(),
+    ssl: {
+      ...(ca ? { ca } : {}),
+      rejectUnauthorized: true,
+    },
+  };
+}
 
 function createPostgresPool(connectionString: string): Pool {
   const url = new URL(connectionString);
@@ -22,12 +58,11 @@ function createPostgresPool(connectionString: string): Pool {
   url.searchParams.delete("pool_timeout");
 
   return new Pool({
-    connectionString: url.toString(),
+    ...createPostgresConnectionOptions(url.toString()),
     max,
     connectionTimeoutMillis: DEFAULT_CONNECTION_TIMEOUT_MS,
     idleTimeoutMillis: DEFAULT_IDLE_TIMEOUT_MS,
     keepAlive: true,
-    ssl: { rejectUnauthorized: true },
   });
 }
 
