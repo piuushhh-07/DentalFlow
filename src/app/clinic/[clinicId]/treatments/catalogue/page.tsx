@@ -20,7 +20,10 @@ export default async function TreatmentCataloguePage({
   params: Promise<{ clinicId: string }>;
   searchParams: Promise<{ edit?: string }>;
 }) {
-  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const parsedClinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedClinicId.success) notFound();
   let membership;
