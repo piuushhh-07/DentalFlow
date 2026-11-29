@@ -138,7 +138,7 @@ export default async function PatientLeadsPage({
   const countFor = (status: PatientLeadStatus) =>
     counts.find((entry) => entry.status === status)?._count._all ?? 0;
   const statusMessage = resolvedSearchParams?.status
-    ? messages[searchParams.status]
+    ? messages[resolvedSearchParams.status]
     : undefined;
 
   return (
