@@ -9,9 +9,10 @@ export const dynamic = "force-dynamic";
 export default async function PublicBookingPage({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
-  const slug = z.string().trim().min(1).max(180).safeParse(params.slug);
+  const resolvedParams = await params;
+  const slug = z.string().trim().min(1).max(180).safeParse(resolvedParams.slug);
   if (!slug.success) notFound();
 
   const clinic = await getPublicBookingClinic(slug.data);
