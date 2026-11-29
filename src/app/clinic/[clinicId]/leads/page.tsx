@@ -56,12 +56,13 @@ function dateInputValue(value: Date | null): string {
 export default async function PatientLeadsPage({
   params,
   searchParams,
-}: { params: { clinicId: string }; searchParams?: { status?: string } }) {
-  const parsed = z.string().uuid().safeParse(params.clinicId);
+}: { params: Promise<{ clinicId: string }>; searchParams?: Promise<{ status?: string }> }) {
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
   const membership = await requireClinicRole(parsed.data, [ClinicRole.OWNER]);
-  const selectedStatus = Object.values(PatientLeadStatus).includes(searchParams?.status as PatientLeadStatus)
-    ? (searchParams?.status as PatientLeadStatus)
+  const selectedStatus = Object.values(PatientLeadStatus).includes(resolvedSearchParams?.status as PatientLeadStatus)
+    ? (resolvedSearchParams?.status as PatientLeadStatus)
     : undefined;
   const [clinic, leads, counts, dueCount] = await Promise.all([
     prisma.clinic.findUnique({ where: { id: membership.clinicId }, select: { name: true } }),
@@ -84,7 +85,7 @@ export default async function PatientLeadsPage({
   const now = new Date();
   const totalCount = counts.reduce((total, entry) => total + entry._count._all, 0);
   const countFor = (status: PatientLeadStatus) => counts.find((entry) => entry.status === status)?._count._all ?? 0;
-  const statusMessage = searchParams?.status ? messages[searchParams.status] : undefined;
+  const statusMessage = resolvedSearchParams?.status ? messages[searchParams.status] : undefined;
 
   return (
     <AppShell activeSection="leads" clinicId={membership.clinicId}>
