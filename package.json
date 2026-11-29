@@ -56,5 +56,8 @@
     "dotenv": "^16.6.1",
     "@types/pg": "8.23.1"
   },
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "effect": "3.22.2"
+  }
 }
