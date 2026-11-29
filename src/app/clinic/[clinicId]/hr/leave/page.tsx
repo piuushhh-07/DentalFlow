@@ -49,10 +49,11 @@ function dateOnlyLabel(value: Date): string {
 export default async function StaffLeavePage({
   params, searchParams,
 }: {
-  params: { clinicId: string };
-  searchParams?: { status?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams?: Promise<{ status?: string }>;
 }) {
-  const parsed = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
 
   let membership;
@@ -110,7 +111,7 @@ export default async function StaffLeavePage({
   const pendingCount = requests.filter((request) => request.status === StaffLeaveRequestStatus.PENDING).length;
   const approvedCount = requests.filter((request) => request.status === StaffLeaveRequestStatus.APPROVED).length;
   const rejectedCount = requests.filter((request) => request.status === StaffLeaveRequestStatus.REJECTED).length;
-  const message = searchParams?.status ? messages[searchParams.status] : undefined;
+  const message = resolvedSearchParams?.status ? messages[resolvedSearchParams.status] : undefined;
 
   return (
     <AppShell activeSection="leave" clinicId={membership.clinicId}>
