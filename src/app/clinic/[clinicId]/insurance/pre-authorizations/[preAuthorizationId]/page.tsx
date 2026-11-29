@@ -27,23 +27,16 @@ const amountFormatter = new Intl.NumberFormat("en-IN", {
 });
 
 type PreAuthorizationDetailProps = Readonly<{
-  params: Promise<{ clinicId: string; preAuthorizationId: string }>;
-  searchParams: Promise<{ created?: string; error?: string; updated?: string }>;
+  params: { clinicId: string; preAuthorizationId: string };
+  searchParams: { created?: string; error?: string; updated?: string };
 }>;
 
 export default async function PreAuthorizationDetailPage({
   params,
   searchParams,
 }: PreAuthorizationDetailProps) {
-  const [resolvedParams, resolvedSearchParams] = await Promise.all([
-    params,
-    searchParams,
-  ]);
-  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
-  const requestId = z
-    .string()
-    .uuid()
-    .safeParse(resolvedParams.preAuthorizationId);
+  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const requestId = z.string().uuid().safeParse(params.preAuthorizationId);
   if (!clinicId.success || !requestId.success) notFound();
   let membership;
   try {
@@ -90,7 +83,7 @@ export default async function PreAuthorizationDetailPage({
             current="Pre-authorizations"
           />
         </div>
-        {resolvedSearchParams.error && (
+        {searchParams.error && (
           <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             That status change was not saved. Check the insurer decision details
             and allowed workflow.
