@@ -4,12 +4,13 @@ import { HeartHandshake } from "lucide-react";
 import { SignInForm } from "@/features/auth/components/sign-in-form";
 
 type LoginPageProps = Readonly<{
-  searchParams: {
+  searchParams: Promise<{
     error?: string;
-  };
+  }>;
 }>;
 
-export default function LoginPage({ searchParams }: LoginPageProps) {
+export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const resolvedSearchParams = await searchParams;
   return (
     <main className="grid min-h-svh place-items-center bg-slate-50 px-4 py-10">
       <div className="w-full max-w-[420px]">
@@ -28,7 +29,7 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <SignInForm error={searchParams.error} />
+          <SignInForm error={resolvedSearchParams.error} />
         </div>
         <p className="mt-5 text-center text-xs leading-5 text-slate-500">
           Clinic access is granted only after your clinic membership is
