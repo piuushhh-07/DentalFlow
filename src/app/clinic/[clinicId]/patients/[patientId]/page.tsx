@@ -250,7 +250,8 @@ export default async function PatientDetailPage({
     );
   }
   const correctionSource = prescriptions.find(
-    (prescription) => prescription.id === resolvedSearchParams?.amendsPrescriptionId,
+    (prescription) =>
+      prescription.id === resolvedSearchParams?.amendsPrescriptionId,
   );
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
