@@ -35,8 +35,10 @@ const categories = [
 ] as const;
 const statusMessages: Record<string, string> = {
   created: "Clinic expense recorded.",
-  "upgrade-required": "This module is not included in your current plan. Upgrade your subscription to continue.",
-  "subscription-restricted": "Your clinic subscription is inactive. Restore or renew it to continue.",
+  "upgrade-required":
+    "This module is not included in your current plan. Upgrade your subscription to continue.",
+  "subscription-restricted":
+    "Your clinic subscription is inactive. Restore or renew it to continue.",
   error: "We couldn't save this expense. Please try again.",
 };
 
@@ -66,10 +68,14 @@ export default async function ClinicExpensesPage({
   params,
   searchParams,
 }: {
-  params: { clinicId: string };
-  searchParams?: { status?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams?: Promise<{ status?: string }>;
 }) {
-  const parsed = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
 
   let membership;
@@ -133,8 +139,8 @@ export default async function ClinicExpensesPage({
   ]);
 
   const canManage = membership.role === "OWNER";
-  const status = searchParams?.status
-    ? statusMessages[searchParams.status]
+  const status = resolvedSearchParams?.status
+    ? statusMessages[resolvedSearchParams.status]
     : undefined;
 
   return (
