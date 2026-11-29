@@ -46,8 +46,8 @@ import {
 export const dynamic = "force-dynamic";
 
 type ClinicDashboardPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams: { tab?: string; q?: string; page?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{ tab?: string; q?: string; page?: string }>;
 }>;
 
 const tabIcons = {
@@ -83,7 +83,11 @@ export default async function ClinicDashboardPage({
   params,
   searchParams,
 }: ClinicDashboardPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
 
   let membership;
@@ -100,7 +104,7 @@ export default async function ClinicDashboardPage({
   });
   if (!clinic) notFound();
 
-  const parsed = followUpSearchSchema.safeParse(searchParams);
+  const parsed = followUpSearchSchema.safeParse(resolvedSearchParams);
   const tab = parsed.success ? parsed.data.tab : "due-today";
   const query = parsed.success ? parsed.data.query : "";
   const page = parsed.success ? parsed.data.page : 1;
