@@ -66,6 +66,7 @@ export class InvalidRazorpayEventError extends Error {}
 export class RazorpayWebhookEventConflictError extends Error {}
 export class RazorpayWebhookProcessingBusyError extends Error {}
 export class UnknownRazorpaySubscriptionError extends Error {}
+export class InvalidRazorpayPaymentError extends Error {}
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -322,7 +323,11 @@ async function claimWebhookEvent(eventId: string): Promise<Date | null> {
 async function persistPayment(
   transaction: Prisma.TransactionClient,
   event: ParsedRazorpayEvent,
-  subscription: { id: string; clinicId: string },
+  subscription: {
+    id: string;
+    clinicId: string;
+    planVersion: { amountMinor: number; currency: string };
+  },
 ): Promise<void> {
   const payment = event.payment;
   if (!payment) return;
@@ -336,6 +341,22 @@ async function persistPayment(
         : null;
   if (!paymentStatus) return;
 
+  const expectedProviderStatus =
+    paymentStatus === BillingPaymentStatus.SUCCEEDED ? "captured" : "failed";
+  if (payment.status !== expectedProviderStatus) {
+    throw new InvalidRazorpayPaymentError(
+      "The provider payment status does not match the subscription event.",
+    );
+  }
+  if (
+    payment.amount !== subscription.planVersion.amountMinor ||
+    payment.currency !== subscription.planVersion.currency
+  ) {
+    throw new InvalidRazorpayPaymentError(
+      "The provider payment amount or currency does not match the subscription plan.",
+    );
+  }
+
   const existing = await transaction.billingPayment.findUnique({
     where: { providerPaymentId: payment.id },
     select: {
@@ -343,6 +364,8 @@ async function persistPayment(
       clinicId: true,
       subscriptionId: true,
       status: true,
+      amountMinor: true,
+      currency: true,
     },
   });
   if (existing) {
@@ -352,6 +375,14 @@ async function persistPayment(
     ) {
       throw new Error(
         "The provider payment is associated with another clinic.",
+      );
+    }
+    if (
+      existing.amountMinor !== payment.amount ||
+      existing.currency !== payment.currency
+    ) {
+      throw new InvalidRazorpayPaymentError(
+        "The provider payment details do not match the existing payment record.",
       );
     }
     if (
@@ -411,7 +442,7 @@ async function applySubscriptionEvent(
           graceUntil: true,
           cancelAtPeriodEnd: true,
           lastProviderEventCreatedAt: true,
-          planVersion: { select: { graceDays: true } },
+          planVersion: { select: { graceDays: true, amountMinor: true, currency: true } },
           pendingPlanVersionId: true,
           pendingPlanChangeAt: true,
           pendingPlanVersion: { select: { providerPlanId: true } },
