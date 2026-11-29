@@ -64,12 +64,14 @@ export const requireClinicMembership = cache(
           where: {
             userId: user.id,
             clinicId: parsedClinicId.data,
+            active: true,
             revokedAt: null,
           },
           select: {
             userId: true,
             clinicId: true,
             role: true,
+            active: true,
             revokedAt: true,
           },
         }),

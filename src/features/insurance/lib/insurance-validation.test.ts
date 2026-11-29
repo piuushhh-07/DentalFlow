@@ -257,6 +257,7 @@ describe("insurance validation", () => {
           userId,
           clinicId: otherClinicId,
           role: ClinicRole.STAFF,
+          active: true,
         }),
       ClinicAccessDeniedError,
     );
@@ -298,5 +299,4 @@ describe("insurance validation", () => {
       null,
     );
   });
-
 });

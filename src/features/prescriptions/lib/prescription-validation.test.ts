@@ -122,6 +122,7 @@ describe("digital prescription validation", () => {
           userId,
           clinicId: otherClinicId,
           role: ClinicRole.OWNER,
+          active: true,
         }),
       ClinicAccessDeniedError,
     );
