@@ -7,15 +7,11 @@ import {
   ClinicRoleDeniedError,
 } from "@/features/auth/lib/authorization";
 import { requireClinicRole } from "@/features/auth/lib/server-auth";
-import {
-  exportClinicPatientData,
-} from "@/features/patients/lib/patient-export-repository";
+import { exportClinicPatientData } from "@/features/patients/lib/patient-export-repository";
 
 export async function GET(
   _request: NextRequest,
-  { params }: {
-    params: Promise<{ clinicId: string; patientId: string }>;
-  },
+  { params }: { params: Promise<{ clinicId: string; patientId: string }> },
 ) {
   const resolvedParams = await params;
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
@@ -47,15 +43,17 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition":
-          `attachment; filename="dentalflow-patient-${patientId.data}-export.json"`,
+        "Content-Disposition": `attachment; filename="dentalflow-patient-${patientId.data}-export.json"`,
         "Cache-Control": "private, no-store, max-age=0",
         "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (error) {
     if (error instanceof ClinicAccessDeniedError) {
-      return NextResponse.json({ error: "Patient record not found." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Patient record not found." },
+        { status: 404 },
+      );
     }
     if (error instanceof ClinicRoleDeniedError) {
       return NextResponse.json(
