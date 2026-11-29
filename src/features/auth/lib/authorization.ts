@@ -4,6 +4,7 @@ export type ClinicMembershipRecord = Readonly<{
   clinicId: string;
   userId: string;
   role: ClinicRole;
+  active: boolean;
   revokedAt?: Date | null;
 }>;
 
@@ -48,6 +49,7 @@ export function authorizeClinicMembership(
     !hasValidAuthIdentity ||
     !hasValidClinicSelection ||
     !membership ||
+    !membership.active ||
     membership.revokedAt != null ||
     typeof membership.userId !== "string" ||
     typeof membership.clinicId !== "string" ||
