@@ -1,4 +1,7 @@
-import { PreventiveRecallStatus, TreatmentVisitStatus } from "@prisma/client/browser";
+import {
+  PreventiveRecallStatus,
+  TreatmentVisitStatus,
+} from "@prisma/client/browser";
 import { z } from "zod";
 
 import { normalizeIndianPhoneNumber } from "@/features/onboarding/lib/validation";
