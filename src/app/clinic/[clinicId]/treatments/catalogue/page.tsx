@@ -17,10 +17,14 @@ export default async function TreatmentCataloguePage({
   params,
   searchParams,
 }: {
-  params: { clinicId: string };
-  searchParams: { edit?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{ edit?: string }>;
 }) {
-  const parsedClinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const parsedClinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedClinicId.success) notFound();
   let membership;
   try {
@@ -31,10 +35,10 @@ export default async function TreatmentCataloguePage({
   }
 
   const items = await listClinicTreatmentCatalogue(membership.clinicId);
-  const itemToEdit = searchParams.edit
-    ? items.find((item) => item.id === searchParams.edit)
+  const itemToEdit = resolvedSearchParams.edit
+    ? items.find((item) => item.id === resolvedSearchParams.edit)
     : undefined;
-  if (searchParams.edit && !itemToEdit) notFound();
+  if (resolvedSearchParams.edit && !itemToEdit) notFound();
 
   return (
     <AppShell activeSection="treatments" clinicId={membership.clinicId}>
