@@ -4833,16 +4833,44 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           amount: "400.00",
         },
       });
+      const payoutPaymentIdempotencyKey = randomUUID();
       await prisma.dentistPayoutPayment.create({
         data: {
           clinicId: clinicAId,
           payoutId: payoutA.id,
           recordedByUserId: userAId,
+          idempotencyKey: payoutPaymentIdempotencyKey,
           amount: "100.00",
           paymentMethod: PaymentMethod.CASH,
           paidAt: new Date("2026-10-15T12:00:00.000Z"),
         },
       });
+      await prisma.dentistPayoutPayment.create({
+        data: {
+          clinicId: clinicBId,
+          payoutId: payoutB.id,
+          recordedByUserId: userBId,
+          idempotencyKey: payoutPaymentIdempotencyKey,
+          amount: "100.00",
+          paymentMethod: PaymentMethod.CASH,
+          paidAt: new Date("2026-10-15T12:00:00.000Z"),
+        },
+      });
+      await assert.rejects(
+        prisma.dentistPayoutPayment.create({
+          data: {
+            clinicId: clinicAId,
+            payoutId: payoutA.id,
+            recordedByUserId: userAId,
+            idempotencyKey: payoutPaymentIdempotencyKey,
+            amount: "100.00",
+            paymentMethod: PaymentMethod.CASH,
+            paidAt: new Date("2026-10-15T12:00:00.000Z"),
+          },
+        }),
+        (error: unknown) =>
+          error instanceof Error && "code" in error && error.code === "P2002",
+      );
       await assert.rejects(
         prisma.dentistPayout.create({
           data: {
