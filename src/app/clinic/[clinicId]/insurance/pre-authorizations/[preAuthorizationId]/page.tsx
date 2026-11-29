@@ -35,9 +35,15 @@ export default async function PreAuthorizationDetailPage({
   params,
   searchParams,
 }: PreAuthorizationDetailProps) {
-  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
-  const requestId = z.string().uuid().safeParse(resolvedParams.preAuthorizationId);
+  const requestId = z
+    .string()
+    .uuid()
+    .safeParse(resolvedParams.preAuthorizationId);
   if (!clinicId.success || !requestId.success) notFound();
   let membership;
   try {

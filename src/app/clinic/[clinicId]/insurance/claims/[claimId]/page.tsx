@@ -59,7 +59,10 @@ export default async function InsuranceClaimDetailPage({
   params,
   searchParams,
 }: InsuranceClaimDetailProps) {
-  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   const claimId = z.string().uuid().safeParse(resolvedParams.claimId);
   if (!clinicId.success || !claimId.success) notFound();
