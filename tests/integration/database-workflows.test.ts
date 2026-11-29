@@ -1367,7 +1367,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           },
         ];
 
-        for (const [index, invalidCase] of invalidPaymentCases.entries()) {
+        for (let index = 0; index < invalidPaymentCases.length; index += 1) {
+          const invalidCase = invalidPaymentCases[index];
           const invalidEventId = `evt_${randomUUID().replaceAll("-", "")}`;
           const invalidPaymentBody = subscriptionWebhookBody(
             "subscription.charged",
