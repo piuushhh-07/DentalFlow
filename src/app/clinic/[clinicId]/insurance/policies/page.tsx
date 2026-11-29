@@ -24,20 +24,21 @@ const amountFormatter = new Intl.NumberFormat("en-IN", {
 });
 
 type InsurancePoliciesPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams: {
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{
     query?: string;
     created?: string;
     error?: string;
     page?: string;
-  };
+  }>;
 }>;
 
 export default async function InsurancePoliciesPage({
   params,
   searchParams,
 }: InsurancePoliciesPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
   let membership;
   try {
@@ -46,13 +47,13 @@ export default async function InsurancePoliciesPage({
     if (error instanceof ClinicAccessDeniedError) notFound();
     throw error;
   }
-  const query = (searchParams.query ?? "").trim().slice(0, 100);
+  const query = (resolvedSearchParams.query ?? "").trim().slice(0, 100);
   const requestedPage = z.coerce
     .number()
     .int()
     .min(1)
     .catch(1)
-    .parse(searchParams.page);
+    .parse(resolvedSearchParams.page);
   const { policies, pagination } = await listInsurancePoliciesPage(
     membership.clinicId,
     query,
@@ -96,7 +97,7 @@ export default async function InsurancePoliciesPage({
             current="Policies"
           />
         </div>
-        {searchParams.error && (
+        {resolvedSearchParams.error && (
           <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             The policy could not be saved. Verify the patient, provider and
             dates.
