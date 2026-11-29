@@ -12,8 +12,8 @@ import { prisma } from "@/lib/db/prisma";
 export const dynamic = "force-dynamic";
 
 type BranchesPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams: { status?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{ status?: string }>;
 }>;
 
 const statusMessages: Record<string, string> = {
@@ -32,7 +32,8 @@ const statusMessages: Record<string, string> = {
 };
 
 export default async function ClinicBranchesPage({ params, searchParams }: BranchesPageProps) {
-  const parsedId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const parsedId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedId.success) notFound();
 
   let owner;
@@ -69,7 +70,7 @@ export default async function ClinicBranchesPage({ params, searchParams }: Branc
       })
     : [];
 
-  const status = typeof searchParams.status === "string" ? statusMessages[searchParams.status] : undefined;
+  const status = typeof resolvedSearchParams.status === "string" ? statusMessages[resolvedSearchParams.status] : undefined;
 
   return (
     <AppShell clinicId={owner.clinicId} activeSection="branches">
