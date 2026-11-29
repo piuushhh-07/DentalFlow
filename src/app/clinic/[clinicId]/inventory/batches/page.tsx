@@ -120,22 +120,37 @@ export default async function InventoryBatchesPage({
           </div>
         </header>
 
-        <section aria-label="Batch expiry summary" className="grid gap-4 sm:grid-cols-4">
+        <section
+          aria-label="Batch expiry summary"
+          className="grid gap-4 sm:grid-cols-4"
+        >
           <article className="rounded-xl border border-slate-200 bg-white p-5">
             <p className="text-sm font-medium text-slate-500">Active batches</p>
-            <p className="mt-2 text-3xl font-semibold text-slate-900">{batches.length}</p>
+            <p className="mt-2 text-3xl font-semibold text-slate-900">
+              {batches.length}
+            </p>
           </article>
           <article className="rounded-xl border border-rose-200 bg-white p-5">
             <p className="text-sm font-medium text-rose-700">Expired stock</p>
-            <p className="mt-2 text-3xl font-semibold text-rose-700">{expired.length}</p>
+            <p className="mt-2 text-3xl font-semibold text-rose-700">
+              {expired.length}
+            </p>
           </article>
           <article className="rounded-xl border border-amber-200 bg-white p-5">
-            <p className="text-sm font-medium text-amber-700">Expires in 30 days</p>
-            <p className="mt-2 text-3xl font-semibold text-amber-700">{expiringSoon.length}</p>
+            <p className="text-sm font-medium text-amber-700">
+              Expires in 30 days
+            </p>
+            <p className="mt-2 text-3xl font-semibold text-amber-700">
+              {expiringSoon.length}
+            </p>
           </article>
           <article className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-sm font-medium text-slate-500">No expiry recorded</p>
-            <p className="mt-2 text-3xl font-semibold text-slate-900">{noExpiry.length}</p>
+            <p className="text-sm font-medium text-slate-500">
+              No expiry recorded
+            </p>
+            <p className="mt-2 text-3xl font-semibold text-slate-900">
+              {noExpiry.length}
+            </p>
           </article>
         </section>
 
@@ -143,7 +158,8 @@ export default async function InventoryBatchesPage({
           <div className="border-b border-slate-100 px-5 py-4">
             <h2 className="font-semibold text-slate-900">Remaining batches</h2>
             <p className="mt-1 text-sm text-slate-500">
-              Expired batches remain visible for reconciliation but are excluded from stock usage.
+              Expired batches remain visible for reconciliation but are excluded
+              from stock usage.
             </p>
           </div>
           {batches.length ? (
@@ -168,11 +184,18 @@ export default async function InventoryBatchesPage({
                     : "bg-slate-100 text-slate-700";
 
                 return (
-                  <article key={batch.id} className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <article
+                    key={batch.id}
+                    className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                  >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-slate-900">{batch.item.name}</p>
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass}`}>
+                        <p className="font-semibold text-slate-900">
+                          {batch.item.name}
+                        </p>
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass}`}
+                        >
                           {status}
                         </span>
                       </div>
@@ -184,15 +207,25 @@ export default async function InventoryBatchesPage({
                       <p className="mt-1 text-xs text-slate-500">
                         Received {dateFormatter.format(batch.receivedAt)}
                         {" · "}
-                        Expiry {batch.expiryDate ? dateFormatter.format(batch.expiryDate) : "Not recorded"}
+                        Expiry{" "}
+                        {batch.expiryDate
+                          ? dateFormatter.format(batch.expiryDate)
+                          : "Not recorded"}
                       </p>
                     </div>
                     <div className="text-left sm:text-right">
                       <p className="text-lg font-semibold text-slate-900">
-                        {quantityFormatter.format(Number(batch.quantityRemaining))} {batch.item.unit}
+                        {quantityFormatter.format(
+                          Number(batch.quantityRemaining),
+                        )}{" "}
+                        {batch.item.unit}
                       </p>
                       <p className="text-xs text-slate-500">
-                        of {quantityFormatter.format(Number(batch.quantityReceived))} received
+                        of{" "}
+                        {quantityFormatter.format(
+                          Number(batch.quantityReceived),
+                        )}{" "}
+                        received
                       </p>
                     </div>
                   </article>
@@ -201,13 +234,16 @@ export default async function InventoryBatchesPage({
             </div>
           ) : (
             <p className="px-5 py-10 text-center text-sm text-slate-500">
-              No remaining batches yet. Receive a purchase order with a batch number to start tracking expiry.
+              No remaining batches yet. Receive a purchase order with a batch
+              number to start tracking expiry.
             </p>
           )}
         </section>
 
         <p className="text-xs leading-5 text-slate-500">
-          {safeBatches.length} batch(es) have more than 30 days remaining. Items without an expiry date are not classified as expired, but should be reviewed against the supplier packaging.
+          {safeBatches.length} batch(es) have more than 30 days remaining. Items
+          without an expiry date are not classified as expired, but should be
+          reviewed against the supplier packaging.
         </p>
       </div>
     </AppShell>
