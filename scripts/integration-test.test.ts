@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Prisma } from "@prisma/client";
+import { createPostgresConnectionOptions } from "../src/lib/db/prisma-client";
 import {
   assertDedicatedTestProjectRef,
   classifyErrorCause,
@@ -22,6 +23,57 @@ class PrismaClientInitializationError extends Error {
 
 class PrismaClientValidationError extends Error {}
 
+test("Postgres connection options trust the supplied CA and keep TLS verification enabled", () => {
+  const certificate = [
+    "-----BEGIN CERTIFICATE-----",
+    "synthetic-certificate-data",
+    "-----END CERTIFICATE-----",
+  ].join("\n");
+  const options = createPostgresConnectionOptions(
+    "postgresql://synthetic-user:synthetic-password@localhost:5432/postgres?sslmode=require&sslrootcert=old-ca.pem&connection_limit=4",
+    certificate,
+  );
+
+  assert.equal(options.ssl.ca, certificate);
+  assert.equal(options.ssl.rejectUnauthorized, true);
+  const url = new URL(options.connectionString);
+  assert.equal(url.searchParams.has("sslmode"), false);
+  assert.equal(url.searchParams.has("sslrootcert"), false);
+  assert.equal(url.searchParams.get("connection_limit"), "4");
+});
+
+test("Postgres connection options normalize escaped certificate newlines", () => {
+  const certificate =
+    "-----BEGIN CERTIFICATE-----\\nsynthetic-certificate-data\\n-----END CERTIFICATE-----";
+  const options = createPostgresConnectionOptions(
+    "postgresql://localhost:5432/postgres",
+    certificate,
+  );
+
+  assert.equal(options.ssl.ca, certificate.replace(/\\n/g, "\n"));
+  assert.equal(options.ssl.rejectUnauthorized, true);
+});
+
+test("Postgres connection options retain verified TLS when no custom CA is configured", () => {
+  const options = createPostgresConnectionOptions(
+    "postgresql://localhost:5432/postgres",
+    undefined,
+  );
+
+  assert.equal(options.ssl.rejectUnauthorized, true);
+  assert.equal("ca" in options.ssl, false);
+});
+
+test("Postgres connection options reject malformed custom CA values", () => {
+  assert.throws(
+    () =>
+      createPostgresConnectionOptions(
+        "postgresql://localhost:5432/postgres",
+        "not-a-certificate",
+      ),
+    /SUPABASE_CA_CERT must contain a PEM-encoded certificate/,
+  );
+});
 test("diagnostic command runs only the dedicated read-only diagnostic", async () => {
   const config = {
     projectRef: "synthetic-test-project",
