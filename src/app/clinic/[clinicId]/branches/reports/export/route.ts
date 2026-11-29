@@ -31,9 +31,10 @@ function csvResponse(message: string, status: number): Response {
 
 export async function GET(
   request: Request,
-  { params }: { params: { clinicId: string } },
+  { params }: { params: Promise<{ clinicId: string }> },
 ) {
-  const parsedId = z.string().uuid().safeParse(params.clinicId);
+  const resolvedParams = await params;
+  const parsedId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedId.success) notFound();
 
   let owner;
