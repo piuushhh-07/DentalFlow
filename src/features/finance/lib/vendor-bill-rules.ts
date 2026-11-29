@@ -30,3 +30,28 @@ export function evaluateVendorBillPayment({
   if (paidMinor + paymentMinor > totalMinor) return "OVERPAYMENT";
   return "ACCEPT";
 }
+
+export function isSameVendorBillPaymentRequest(
+  existing: {
+    billId: string;
+    amount: { toString(): string };
+    paymentMethod: string;
+    paidAt: Date;
+    reference: string | null;
+  },
+  requested: {
+    billId: string;
+    amountMinor: number;
+    paymentMethod: string;
+    paidAtTimestamp: number;
+    reference: string | null;
+  },
+): boolean {
+  return (
+    existing.billId === requested.billId &&
+    Math.round(Number(existing.amount.toString()) * 100) === requested.amountMinor &&
+    existing.paymentMethod === requested.paymentMethod &&
+    existing.paidAt.getTime() === requested.paidAtTimestamp &&
+    existing.reference === requested.reference
+  );
+}
