@@ -11,10 +11,11 @@ import { exportClinicPatientData } from "@/features/patients/lib/patient-export-
 
 export async function GET(
   _request: NextRequest,
-  { params }: { params: { clinicId: string; patientId: string } },
+  { params }: { params: Promise<{ clinicId: string; patientId: string }> },
 ) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
-  const patientId = z.string().uuid().safeParse(params.patientId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
+  const patientId = z.string().uuid().safeParse(resolvedParams.patientId);
   if (!clinicId.success || !patientId.success) {
     return NextResponse.json({ error: "Patient record not found." }, { status: 404 });
   }
