@@ -16,6 +16,7 @@ export default async function PatientPortalPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
+  const resolvedSearchParams = await searchParams;
   const supabase = await createSupabaseServerClient();
   const result = await supabase.auth.getUser().catch((error: unknown) => {
     if (isExpectedUnauthenticatedAuthError(error)) {
