@@ -1,4 +1,4 @@
-import { DentalLabOrderStatus } from "@prisma/client";
+import { DentalLabOrderStatus } from "@prisma/client/browser";
 
 const allowedTransitions: Record<DentalLabOrderStatus, readonly DentalLabOrderStatus[]> = {
   DRAFT: ["SENT_TO_LAB", "CANCELLED"],
