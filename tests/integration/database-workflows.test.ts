@@ -4793,7 +4793,6 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
     },
   );
 
-
   await t.test(
     "composite tenant foreign keys reject cross-clinic links",
     async () => {
