@@ -28,9 +28,7 @@ export function createPostgresConnectionOptions(
     (!ca.startsWith("-----BEGIN CERTIFICATE-----") ||
       !ca.endsWith("-----END CERTIFICATE-----"))
   ) {
-    throw new Error(
-      "SUPABASE_CA_CERT must contain a PEM-encoded certificate.",
-    );
+    throw new Error("SUPABASE_CA_CERT must contain a PEM-encoded certificate.");
   }
 
   return {
