@@ -10,14 +10,15 @@ import { PatientForm } from "@/features/patients/components/patient-form";
 import { getClinicPatient } from "@/features/patients/lib/patient-repository";
 
 type EditPatientPageProps = Readonly<{
-  params: { clinicId: string; patientId: string };
+  params: Promise<{ clinicId: string; patientId: string }>;
 }>;
 
 export default async function EditPatientPage({
   params,
 }: EditPatientPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
-  const patientId = z.string().uuid().safeParse(params.patientId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
+  const patientId = z.string().uuid().safeParse(resolvedParams.patientId);
 
   if (!clinicId.success || !patientId.success) {
     notFound();

@@ -11,14 +11,15 @@ import { listPatientTreatmentPlans } from "@/features/treatments/lib/treatment-r
 export const dynamic = "force-dynamic";
 
 type TreatmentPlansPageProps = Readonly<{
-  params: { clinicId: string; patientId: string };
+  params: Promise<{ clinicId: string; patientId: string }>;
 }>;
 
 export default async function TreatmentPlansPage({
   params,
 }: TreatmentPlansPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
-  const patientId = z.string().uuid().safeParse(params.patientId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
+  const patientId = z.string().uuid().safeParse(resolvedParams.patientId);
 
   if (!clinicId.success || !patientId.success) {
     notFound();

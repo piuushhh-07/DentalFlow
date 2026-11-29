@@ -14,7 +14,7 @@ import { getClinicTreatmentEstimate } from "@/features/estimates/lib/estimate-re
 export const dynamic = "force-dynamic";
 
 type EstimatePageProps = Readonly<{
-  params: { clinicId: string; patientId: string; estimateId: string };
+  params: Promise<{ clinicId: string; patientId: string; estimateId: string }>;
 }>;
 
 const statusLabels: Record<TreatmentEstimateStatus, string> = {
@@ -92,9 +92,10 @@ function getStatusOptions(
 export default async function TreatmentEstimatePage({
   params,
 }: EstimatePageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
-  const patientId = z.string().uuid().safeParse(params.patientId);
-  const estimateId = z.string().uuid().safeParse(params.estimateId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
+  const patientId = z.string().uuid().safeParse(resolvedParams.patientId);
+  const estimateId = z.string().uuid().safeParse(resolvedParams.estimateId);
   if (!clinicId.success || !patientId.success || !estimateId.success) {
     notFound();
   }

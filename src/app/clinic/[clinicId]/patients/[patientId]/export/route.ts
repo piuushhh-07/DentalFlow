@@ -11,12 +11,16 @@ import { exportClinicPatientData } from "@/features/patients/lib/patient-export-
 
 export async function GET(
   _request: NextRequest,
-  { params }: { params: { clinicId: string; patientId: string } },
+  { params }: { params: Promise<{ clinicId: string; patientId: string }> },
 ) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
-  const patientId = z.string().uuid().safeParse(params.patientId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
+  const patientId = z.string().uuid().safeParse(resolvedParams.patientId);
   if (!clinicId.success || !patientId.success) {
-    return NextResponse.json({ error: "Patient record not found." }, { status: 404 });
+    return NextResponse.json(
+      { error: "Patient record not found." },
+      { status: 404 },
+    );
   }
 
   try {
@@ -46,10 +50,16 @@ export async function GET(
     });
   } catch (error) {
     if (error instanceof ClinicAccessDeniedError) {
-      return NextResponse.json({ error: "Patient record not found." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Patient record not found." },
+        { status: 404 },
+      );
     }
     if (error instanceof ClinicRoleDeniedError) {
-      return NextResponse.json({ error: "Owner access is required." }, { status: 403 });
+      return NextResponse.json(
+        { error: "Owner access is required." },
+        { status: 403 },
+      );
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       console.error("Patient data export failed.", { code: error.code });
