@@ -76,6 +76,7 @@ These seven files also declare `"use server"` and are part of the authorization 
 ### Patient Server Actions — initial static review (2026-11-29)
 
 Reviewed source files:
+
 - `src/features/patients/actions.ts`
 - `src/features/patients/lib/patient-repository.ts`
 - `src/features/patients/lib/patient-portal-repository.ts`
