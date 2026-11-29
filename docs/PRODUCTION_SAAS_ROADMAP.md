@@ -9,13 +9,13 @@
 
 ### GitHub PR task count
 
-The actual PRs in the tracked range `#140–#242` total **103 PR-sized changes**:
+The actual PRs in the tracked range `#140–#243` total **104 PR-sized changes**:
 
-- **100 merged**
+- **101 merged**
 - **0 open** in this tracked range
 - **3 closed without merge** (#152 — superseded by merged PR #216; #227 — superseded by merged current-master replacement #232; #229 — superseded by merged current-master replacement #232)
 
-This is a count of actual PRs returned by GitHub across both pagination pages, not the numeric range length, not all product tasks, and not a percentage of production readiness. Counts checked against all 103 PR records on 2026-11-29.
+This is a count of actual PRs returned by GitHub across both pagination pages, not the numeric range length, not all product tasks, and not a percentage of production readiness. Counts checked against all 104 PR records on 2026-11-29.
 
 ### Latest verified changes
 
@@ -49,6 +49,7 @@ This is a count of actual PRs returned by GitHub across both pagination pages, n
 - **PR #240 — production dependency security blockers:** merged; GitHub Actions run `46176575951` passed on exact head `820e70338e6dc53cc37ea2f3ce34c22003baac56`; merge commit `9794faf4c807291a88cd0647321acfeadf2ab125`. Records the 16-finding dependency audit (including 1 critical overall and 1 critical production finding), identifies unsupported Next.js 14 / Prisma 6 release lines, and promotes the coordinated Next.js/React and Prisma 7 upgrades to P0. This PR changed documentation only; no package versions or lockfiles were modified.
 - **PR #241 — progress tracker refresh:** merged; GitHub Actions run `46231454956` passed on exact head `a1a05c3c4bbecc7fc82e3a932d7df069af727420`; merge commit `5b3950a1e0c34057d09f23bf074331bb8ae57e7a`. This revision corrected the earlier count after checking both GitHub PR-list pages.
 - **PR #242 — cross-clinic finance and inventory relational-integrity tests:** merged; GitHub Actions run `46232300144` passed on exact head `119de971afcb17a81acb973e66aece42cbd534a3`; merge commit `e550f226b429010548686ef957b8a38168eb9ef6`. Adds gated two-clinic disposable-database assertions that mismatched clinic IDs are rejected by composite foreign keys for dentist payouts/payments, vendor bill payments, inventory suppliers/orders/order lines, batches, and stock transactions. These are added test cases; the hosted disposable Supabase suite has not yet been run, so do not count them as executed tenant-isolation evidence.
+- **PR #243 — roadmap evidence refresh through PR #242:** merged; GitHub Actions run `46232563777` passed on exact head `ea3f9589e34489940f7e0a1a95bde14df72f94ed`; merge commit `ec04f23d8de3397ce8993c31c5c1fe994c85495f`. Documentation only. It reconciled the tracked PR counts, recorded PR #241/#242 evidence, clarified that PR #242 is gated test coverage rather than hosted tenant-isolation proof, and documented the staged Next.js 16 / Prisma 7 upgrade prerequisites.
 - **Dependency audit run #46176207735:** completed successfully on master commit `1ca3993cee30a90abd8f8e3fd926b331a9454fa7`. Full dependency tree: **16 findings** (1 critical, 8 high, 7 moderate). Production-only tree: **6 findings** (1 critical, 5 high). See [the run and 30-day JSON artifact](https://github.com/piuushhh-07/DentalFlow/actions/runs/46176207735). This changes the dependency security baseline to a **P0 launch blocker**; see P0.6 below.
 - **PR #152 — Razorpay streaming body limit:** closed without merge because its long-lived branch became stale and CI did not pass. The same fix was recreated from current master in PR #216, which is merged (head `6d0ff442a377fc131346ffd66652548306ffe137`, merge `5f66a1e13ac024d6441fd21ae52e3ce84849e7b3`). The replacement, not #152, is the completed work item.
 - **Vercel preview builds:** remain rate-limited by the current build quota. This is separate from GitHub Actions and is not treated as source-code failure.
@@ -59,6 +60,10 @@ The production snapshot in `docs/PRODUCTION_SECURITY_AUDIT_2026-11-28.md` record
 
 The matching migration exists in master and is also pending in staging. It revokes all privileges on those three tables from `anon`, `authenticated`, and `service_role`. Do not apply it to staging or production without explicit approval and a reviewed runtime-access plan. The app's deployed Prisma role/connection path has not yet been proven from the production SQL inspection session.
 
+
+### Current execution blocker — disposable integration target
+
+The connected Supabase project inventory was checked on 2026-11-29. The dedicated `dataflow-integration-test` project (`pblfnciayttdfpzkjutj`) is currently `INACTIVE`; staging and production are both active and are explicitly excluded as test targets. The guarded GitHub workflow in `.github/workflows/disposable-supabase-integration.yml` is manual-only, master-only, requires the `confirm_disposable_target=yes` input and ten `disposable-integration` environment secrets, and runs diagnose → prepare → two-clinic tests. The current GitHub integration does not expose a workflow-dispatch action, so no run was started. Do not restore the paused project (which may incur charges) or substitute staging/production without explicit authorization. Hosted two-clinic verification remains **BLOCKED**, not passed.
 ### What these counts do not mean
 
 PR completion, static review, RLS enabled, and a green unit-test CI run do not certify tenant isolation, backup recovery, Storage-object isolation, privacy compliance, or production readiness. The guarded disposable-Supabase suite, production-equivalent runtime-role checks, E2E, restore drills, and independent review remain separate evidence requirements.
