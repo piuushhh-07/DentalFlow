@@ -40,7 +40,10 @@ export default async function PreAuthorizationDetailPage({
     searchParams,
   ]);
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
-  const requestId = z.string().uuid().safeParse(resolvedParams.preAuthorizationId);
+  const requestId = z
+    .string()
+    .uuid()
+    .safeParse(resolvedParams.preAuthorizationId);
   if (!clinicId.success || !requestId.success) notFound();
   let membership;
   try {
