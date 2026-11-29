@@ -128,7 +128,7 @@ export default async function DentalLabPage({
   defaultDueDate.setUTCDate(defaultDueDate.getUTCDate() + 7);
   const canManage = membership.role === "OWNER";
   const message = resolvedSearchParams?.status
-    ? statusMessages[searchParams.status]
+    ? statusMessages[resolvedSearchParams.status]
     : undefined;
 
   return (
