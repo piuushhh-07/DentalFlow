@@ -1,0 +1,44 @@
+name: Temporary format helper
+on:
+  push:
+    branches:
+      - chore/next-async-remaining-pages-and-routes-batch-16
+permissions:
+  contents: write
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Format migrated files
+        run: |
+          npx prettier --write \
+            'src/app/clinic/[clinicId]/hr/attendance/reports/page.tsx' \
+            'src/app/clinic/[clinicId]/inventory/procurement/page.tsx' \
+            'src/app/clinic/[clinicId]/billing/patient-ledger/page.tsx' \
+            'src/app/clinic/[clinicId]/branches/trends/export/route.ts' \
+            'src/app/clinic/[clinicId]/branches/reports/export/route.ts' \
+            'src/app/clinic/[clinicId]/finance/dentist-payouts/page.tsx' \
+            'src/app/clinic/[clinicId]/hr/attendance/reports/export/route.ts' \
+            'src/app/clinic/[clinicId]/insurance/providers/[providerId]/edit/page.tsx' \
+            'src/app/clinic/[clinicId]/patients/[patientId]/prescriptions/[prescriptionId]/page.tsx' \
+            'src/app/clinic/[clinicId]/patients/[patientId]/treatments/[treatmentPlanId]/edit/page.tsx' \
+            'src/app/clinic/[clinicId]/patients/[patientId]/treatments/[treatmentPlanId]/estimates/new/page.tsx' \
+            'src/app/clinic/[clinicId]/patients/[patientId]/treatments/[treatmentPlanId]/receipts/[entryId]/page.tsx'
+      - name: Commit formatted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet; then
+            git add src/app/clinic
+            git commit -m "style(next): format async request API migration"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
