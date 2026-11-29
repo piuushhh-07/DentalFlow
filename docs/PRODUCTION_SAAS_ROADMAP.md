@@ -9,13 +9,13 @@
 
 ### GitHub PR task count
 
-The actual PRs in the tracked range `#140–#282` total **143 PR-sized changes**:
+The actual PRs in the tracked range ` #140–#283` total **144 PR-sized changes**:
 
-- **140 merged**
+- **141 merged**
 - **0 open**
 - **3 closed without merge** (#152 — superseded by merged PR #216; #227 — superseded by merged current-master replacement #232; #229 — superseded by merged current-master replacement #232)
 
-This count comes from both GitHub PR-list pages, not the numeric range length, not all product tasks, and not a percentage of production readiness. It includes PRs #269–#280, which were reopened from branch heads already merged by #254–#265; their merge commits are tree-identical to their first parents and introduced no additional source-tree changes. Counts checked against all 143 PR records on 2026-11-29.
+This count comes from both GitHub PR-list pages, not the numeric range length, not all product tasks, and not a percentage of production readiness. It includes PRs #269–#280, which were reopened from branch heads already merged by #254–#265; their merge commits are tree-identical to their first parents and introduced no additional source-tree changes. Counts checked against all 144 PR records on 2026-11-29.
 
 ### Latest verified changes
 
@@ -58,7 +58,8 @@ This count comes from both GitHub PR-list pages, not the numeric range length, n
 - **PRs #269–#280 — duplicate no-op merges:** these reused branch heads already merged by #254–#265. Their merge commits did not change the repository tree; they are counted as GitHub PR records but not as additional implementation work. Do not reuse those old branch heads.
 - **PR #281 — remaining async clinic and nested patient routes:** merged; GitHub Actions run `46280572875` passed on exact head `b6b59ea6f7e4fb62d07e979ca9cfcb6ca7bf8e64`; merge commit `5e963c1394b271648843b0000dcdca4cede33ab7`. It migrated the final identified clinic/finance/HR/inventory/insurance/branch-export and nested patient route props. Unit tests, typecheck, lint, Prisma validation, changed-file formatting, and build all passed.
 - **PR #282 — production roadmap refresh:** merged; GitHub Actions run `46280995843` passed on exact head `fd68ccd25ecf81eaa69e9bec8d04b5a03909a53f`. Reconciles PR counts through #282, records the completed async-request migration, documents the no-op duplicate merges #269–#280, and sets the next framework target to Next.js 16 / React 19.2.
-- **Next.js async request API preparation:** repository search after PR #281 found 52 files with route `params` declarations and 17 with `searchParams` declarations; the app-router pages/handlers now use Promise-based access. The shared Supabase server factories await `cookies()`; no `draftMode()`, metadata-image parameter, or sitemap-ID consumers were found. This completes compatibility preparation, not the framework upgrade itself.
+- **PR #283 — Next.js 16 / React 19 migration:** merged; GitHub Actions run `46281591071` passed on exact head `172793636127db28d292cb8d7694f8f091976acd` (unit tests, typecheck, ESLint, Prisma validation, formatting, production build). Upgraded Next.js to 16.4.6 and React/React DOM to 19.2.0; moved ESLint to v9 flat config and renamed `middleware.ts` to `proxy.ts`. Vercel preview remains quota-limited; no deployment was performed.
+- **Next.js 16 migration:** completed in PR #283 after the async App Router request API preparation in PRs #251–#281. The codebase now uses Next.js 16.4.6 / React 19.2.0, ESLint 9 flat config, and the `proxy.ts` convention. This is a source/CI verification result; staging E2E and production deployment are still outstanding.
 - **Dependency audit run #46176207735:** completed successfully on master commit `1ca3993cee30a90abd8f8e3fd926b331a9454fa7`. Full dependency tree: **16 findings** (1 critical, 8 high, 7 moderate). Production-only tree: **6 findings** (1 critical, 5 high). See [the run and 30-day JSON artifact](https://github.com/piuushhh-07/DentalFlow/actions/runs/46176207735). This changes the dependency security baseline to a **P0 launch blocker**; see P0.6 below.
 - **PR #152 — Razorpay streaming body limit:** closed without merge because its long-lived branch became stale and CI did not pass. The same fix was recreated from current master in PR #216, which is merged (head `6d0ff442a377fc131346ffd66652548306ffe137`, merge `5f66a1e13ac024d6441fd21ae52e3ce84849e7b3`). The replacement, not #152, is the completed work item.
 - **Vercel preview builds:** remain rate-limited by the current build quota. This is separate from GitHub Actions and is not treated as source-code failure.
@@ -171,7 +172,7 @@ The first package-level npm audit completed on 2026-11-28 (master run `461762077
 
 This is an npm advisory inventory, not proof that every listed vulnerability is exploitable in this deployment. However, both direct dependencies are on unsupported release lines: Next.js 14 is listed as unsupported, and Prisma ORM 6 security support ended on 19 November 2026. Next.js lists 15.5.29 (Maintenance LTS through 31 January 2027) and 16.4.5+ (Active LTS) as patched release lines. The npm audit fix metadata recommends `next@16.4.6` and `prisma@7.10.1`. See [Next.js support policy](https://nextjs.org/support-policy), [Next.js November 2026 security release](https://nextjs.org/blog/november-2026-security-release), and [Prisma ORM release status](https://www.prisma.io/docs/orm/release-status).
 
-The App Router async-request preparation is now complete through PR #281. The next framework task is a dedicated Next.js 16 / React 19.2 migration to the Active LTS line, including the `next lint` → ESLint CLI change, ESLint 9+/flat-config review, `middleware.ts` → `proxy.ts` migration (the current middleware does not declare Edge runtime), and Turbopack build validation. Do not deploy this dependency upgrade until lockfile, CI, and staging E2E checks pass. Next.js 15 is Maintenance LTS only through 31 January 2027, while 16.x is Active LTS and 14.x is unsupported; see the official [support policy](https://nextjs.org/support-policy) and [version 16 upgrade guide](https://nextjs.org/docs/app/guides/upgrading/version-16).
+The Next.js 16 / React 19.2 upgrade is complete in PR #283. The next dependency task is a dedicated Prisma ORM 7 migration. Keep Prisma 8 RC out of production scope. Prisma v7 requires ESM, a generated-client output path, `prisma.config.ts`, a PostgreSQL driver adapter, and explicit connection-pool settings. The app currently uses Supabase Postgres through the Supavisor pooler; adapter pooling and TLS behavior must be verified before implementation. See the [Prisma v7 upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7).
 
 **Required work:**
 
