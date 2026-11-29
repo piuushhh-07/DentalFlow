@@ -9,13 +9,13 @@
 
 ### GitHub PR task count
 
-The actual PRs in the tracked range `#140–#243` total **104 PR-sized changes**:
+The actual PRs in the tracked range `#140–#281` total **142 PR-sized changes**:
 
-- **101 merged**
-- **0 open** in this tracked range
+- **139 merged**
+- **0 open**
 - **3 closed without merge** (#152 — superseded by merged PR #216; #227 — superseded by merged current-master replacement #232; #229 — superseded by merged current-master replacement #232)
 
-This is a count of actual PRs returned by GitHub across both pagination pages, not the numeric range length, not all product tasks, and not a percentage of production readiness. Counts checked against all 104 PR records on 2026-11-29.
+This count comes from both GitHub PR-list pages, not the numeric range length, not all product tasks, and not a percentage of production readiness. It includes PRs #269–#280, which were reopened from branch heads already merged by #254–#265; their merge commits are tree-identical to their first parents and introduced no additional source-tree changes. Counts checked against all 142 PR records on 2026-11-29.
 
 ### Latest verified changes
 
@@ -50,6 +50,14 @@ This is a count of actual PRs returned by GitHub across both pagination pages, n
 - **PR #241 — progress tracker refresh:** merged; GitHub Actions run `46231454956` passed on exact head `a1a05c3c4bbecc7fc82e3a932d7df069af727420`; merge commit `5b3950a1e0c34057d09f23bf074331bb8ae57e7a`. This revision corrected the earlier count after checking both GitHub PR-list pages.
 - **PR #242 — cross-clinic finance and inventory relational-integrity tests:** merged; GitHub Actions run `46232300144` passed on exact head `119de971afcb17a81acb973e66aece42cbd534a3`; merge commit `e550f226b429010548686ef957b8a38168eb9ef6`. Adds gated two-clinic disposable-database assertions that mismatched clinic IDs are rejected by composite foreign keys for dentist payouts/payments, vendor bill payments, inventory suppliers/orders/order lines, batches, and stock transactions. These are added test cases; the hosted disposable Supabase suite has not yet been run, so do not count them as executed tenant-isolation evidence.
 - **PR #243 — roadmap evidence refresh:** merged; GitHub Actions run `46232563777` passed; merge commit `ec04f23d8de3397ce8993c31c5c1fe994c85495f`. Updated counts and recorded #241/#242 evidence, hosted-integration limitations, and staged dependency-upgrade prerequisites.
+- **PRs #244–#248 — tenant authorization review and hardening:** merged. #244 synchronized the tenant-isolation inventory; #245–#246 recorded patient/appointment action reviews; #247 denies inactive clinic memberships; #248 rechecks active membership in team mutations.
+- **PRs #249–#250 — finance idempotency:** merged. They prevent duplicate dentist-payout payments and make vendor-bill payment retries idempotent.
+- **PR #251 — async Supabase cookies:** merged; both shared Supabase server-client factories now await `cookies()` before accessing the cookie store.
+- **PRs #252–#265 — initial Next.js async request-prop migration:** merged. These batches migrated login/portal, clinic dashboard and directory, billing/insurance/reports, branches, recalls, appointments, inventory/operations, public booking, HR, team settings, finance, and related pages to Promise-based `params` / `searchParams`.
+- **PRs #266–#268 — detail-page and patient-route migration:** merged. Added async props for recall and insurance detail pages, recall edit and export routes, patient detail/edit/treatment/estimate pages, and patient export.
+- **PRs #269–#280 — duplicate no-op merges:** these reused branch heads already merged by #254–#265. Their merge commits did not change the repository tree; they are counted as GitHub PR records but not as additional implementation work. Do not reuse those old branch heads.
+- **PR #281 — remaining async clinic and nested patient routes:** merged; GitHub Actions run `46280572875` passed on exact head `b6b59ea6f7e4fb62d07e979ca9cfcb6ca7bf8e64`; merge commit `5e963c1394b271648843b0000dcdca4cede33ab7`. It migrated the final identified clinic/finance/HR/inventory/insurance/branch-export and nested patient route props. Unit tests, typecheck, lint, Prisma validation, changed-file formatting, and build all passed.
+- **Next.js async request API preparation:** repository search after PR #281 found 52 files with route `params` declarations and 17 with `searchParams` declarations; the app-router pages/handlers now use Promise-based access. The shared Supabase server factories await `cookies()`; no `draftMode()`, metadata-image parameter, or sitemap-ID consumers were found. This completes compatibility preparation, not the framework upgrade itself.
 - **Dependency audit run #46176207735:** completed successfully on master commit `1ca3993cee30a90abd8f8e3fd926b331a9454fa7`. Full dependency tree: **16 findings** (1 critical, 8 high, 7 moderate). Production-only tree: **6 findings** (1 critical, 5 high). See [the run and 30-day JSON artifact](https://github.com/piuushhh-07/DentalFlow/actions/runs/46176207735). This changes the dependency security baseline to a **P0 launch blocker**; see P0.6 below.
 - **PR #152 — Razorpay streaming body limit:** closed without merge because its long-lived branch became stale and CI did not pass. The same fix was recreated from current master in PR #216, which is merged (head `6d0ff442a377fc131346ffd66652548306ffe137`, merge `5f66a1e13ac024d6441fd21ae52e3ce84849e7b3`). The replacement, not #152, is the completed work item.
 - **Vercel preview builds:** remain rate-limited by the current build quota. This is separate from GitHub Actions and is not treated as source-code failure.
@@ -161,6 +169,8 @@ The first package-level npm audit completed on 2026-11-28 (master run `461762077
 - Development-only findings include ESLint/TypeScript ESLint packages, `glob`, `minimatch`, and `postcss-selector-parser`.
 
 This is an npm advisory inventory, not proof that every listed vulnerability is exploitable in this deployment. However, both direct dependencies are on unsupported release lines: Next.js 14 is listed as unsupported, and Prisma ORM 6 security support ended on 19 November 2026. Next.js lists 15.5.29 (Maintenance LTS through 31 January 2027) and 16.4.5+ (Active LTS) as patched release lines. The npm audit fix metadata recommends `next@16.4.6` and `prisma@7.10.1`. See [Next.js support policy](https://nextjs.org/support-policy), [Next.js November 2026 security release](https://nextjs.org/blog/november-2026-security-release), and [Prisma ORM release status](https://www.prisma.io/docs/orm/release-status).
+
+The App Router async-request preparation is now complete through PR #281. The next framework task is a dedicated Next.js 16 / React 19.2 migration to the Active LTS line, including the `next lint` → ESLint CLI change, ESLint 9+/flat-config review, `middleware.ts` → `proxy.ts` migration (the current middleware does not declare Edge runtime), and Turbopack build validation. Do not deploy this dependency upgrade until lockfile, CI, and staging E2E checks pass. Next.js 15 is Maintenance LTS only through 31 January 2027, while 16.x is Active LTS and 14.x is unsupported; see the official [support policy](https://nextjs.org/support-policy) and [version 16 upgrade guide](https://nextjs.org/docs/app/guides/upgrading/version-16).
 
 **Required work:**
 
