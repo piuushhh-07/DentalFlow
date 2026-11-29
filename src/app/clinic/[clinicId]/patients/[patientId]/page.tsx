@@ -45,11 +45,11 @@ import {
 } from "@/features/patients/lib/patient-360";
 
 type PatientDetailPageProps = Readonly<{
-  params: { clinicId: string; patientId: string };
-  searchParams?: {
+  params: Promise<{ clinicId: string; patientId: string }>;
+  searchParams?: Promise<{
     prescriptionVisitId?: string;
     amendsPrescriptionId?: string;
-  };
+  }>;
 }>;
 
 const dateFormatter = new Intl.DateTimeFormat("en-IN", {
@@ -62,8 +62,12 @@ export default async function PatientDetailPage({
   params,
   searchParams,
 }: PatientDetailPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
-  const patientId = z.string().uuid().safeParse(params.patientId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
+  const patientId = z.string().uuid().safeParse(resolvedParams.patientId);
 
   if (!clinicId.success || !patientId.success) {
     notFound();
@@ -246,7 +250,7 @@ export default async function PatientDetailPage({
     );
   }
   const correctionSource = prescriptions.find(
-    (prescription) => prescription.id === searchParams?.amendsPrescriptionId,
+    (prescription) => prescription.id === resolvedSearchParams?.amendsPrescriptionId,
   );
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
@@ -553,7 +557,7 @@ export default async function PatientDetailPage({
             catalogue={medicineCatalogue}
             clinicId={membership.clinicId}
             correctionSource={correctionSource}
-            initialVisitId={searchParams?.prescriptionVisitId}
+            initialVisitId={resolvedSearchParams?.prescriptionVisitId}
             patientId={patient.id}
             patientName={patient.fullName}
             prescriptions={prescriptions}
