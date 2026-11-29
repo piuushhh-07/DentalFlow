@@ -61,21 +61,36 @@ async function mutateMembership(
     status = await prisma.$transaction(
       async (transaction) => {
         const actorMembership = await transaction.clinicMembership.findFirst({
-          where: { userId: actor.userId, clinicId, active: true, revokedAt: null },
+          where: {
+            userId: actor.userId,
+            clinicId,
+            active: true,
+            revokedAt: null,
+          },
           select: { role: true },
         });
 
         if (actorMembership?.role !== ClinicRole.OWNER) return "unavailable";
 
         const target = await transaction.clinicMembership.findFirst({
-          where: { id: membershipId, clinicId, active: true, revokedAt: null },
+          where: {
+            id: membershipId,
+            clinicId,
+            active: true,
+            revokedAt: null,
+          },
           select: { id: true, role: true },
         });
 
         if (!target) return "not-found";
 
         const ownerCount = await transaction.clinicMembership.count({
-          where: { clinicId, role: ClinicRole.OWNER, active: true, revokedAt: null },
+          where: {
+            clinicId,
+            role: ClinicRole.OWNER,
+            active: true,
+            revokedAt: null,
+          },
         });
 
         const invariantError = validateMembershipMutation(
@@ -123,6 +138,7 @@ async function mutateMembership(
             id: target.id,
             clinicId,
             role: target.role,
+            active: true,
             revokedAt: null,
           },
           data: { role: requestedRole as ClinicRole },
