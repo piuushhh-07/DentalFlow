@@ -58,10 +58,11 @@ export default async function DentistPayoutsPage({
   params,
   searchParams,
 }: {
-  params: { clinicId: string };
-  searchParams?: { status?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams?: Promise<{ status?: string }>;
 }) {
-  const parsed = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
 
   let membership;
@@ -133,8 +134,8 @@ export default async function DentistPayoutsPage({
   );
   const totalPaid = rows.reduce((sum, row) => sum + row.paid, 0);
   const canManage = membership.role === "OWNER";
-  const message = searchParams?.status
-    ? statusMessages[searchParams.status]
+  const message = resolvedSearchParams?.status
+    ? statusMessages[resolvedSearchParams.status]
     : undefined;
 
   return (
