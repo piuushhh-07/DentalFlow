@@ -10,6 +10,14 @@ on:
         options:
           - "no"
           - "yes"
+      repair_interrupted_migrations:
+        description: "Only if a prior failed migration was inspected and confirmed incomplete, explicitly allow Prisma to mark the two historical migrations rolled back"
+        required: true
+        default: "no"
+        type: choice
+        options:
+          - "no"
+          - "yes"
 
 permissions:
   contents: read
@@ -45,9 +53,13 @@ jobs:
             process.exit(1);
           }
           const expectedRef = "zlloccntplmjtmqpntiy";
-          const isExpectedProject =
-            url.hostname.includes(expectedRef) ||
-            decodeURIComponent(url.username).includes(expectedRef);
+          const username = decodeURIComponent(url.username);
+          const isDirectConnection =
+            url.hostname === `db.${expectedRef}.supabase.co` && username === "postgres";
+          const isSessionPooler =
+            url.hostname.endsWith(".pooler.supabase.com") &&
+            username === `postgres.${expectedRef}`;
+          const isExpectedProject = isDirectConnection || isSessionPooler;
           if (!["postgres:", "postgresql:"].includes(url.protocol)) {
             console.error("Expected a PostgreSQL connection URL.");
             process.exit(1);
@@ -82,6 +94,7 @@ jobs:
         run: npx prisma migrate status
 
       - name: Clear the interrupted patient archive migration state
+        if: ${{ inputs.repair_interrupted_migrations == 'yes' }}
         # The prior attempt failed after creating the schema objects. The migration SQL is
         # now idempotent, so allow Prisma to retry it. If already resolved, deploy and the
         # final status check remain authoritative.
@@ -89,6 +102,7 @@ jobs:
         run: npx prisma migrate resolve --rolled-back 20261114090000_patient_archive
 
       - name: Clear the interrupted patient lead conversion migration state
+        if: ${{ inputs.repair_interrupted_migrations == 'yes' }}
         # The failed migration was split so the enum value commits before dependent DDL.
         continue-on-error: true
         run: npx prisma migrate resolve --rolled-back 20261118170000_patient_lead_conversion
