@@ -83,6 +83,7 @@ Reviewed source files:
 - `src/app/portal/auth/callback/route.ts`
 - `src/app/portal/page.tsx`
 
+<!-- prettier-ignore -->
 | Export | Identity / authorization | Data-scope observation | Review status |
 | --- | --- | --- | --- |
 | `createPatient` | Form clinic UUID is untrusted; `requireClinicMembership` verifies the signed-in Supabase user has an active membership. | Repository creates with the verified `membership.clinicId`; patient capacity check and insert run in a transaction. | Static trace reviewed; action-boundary forged-clinic test not evidenced. |
