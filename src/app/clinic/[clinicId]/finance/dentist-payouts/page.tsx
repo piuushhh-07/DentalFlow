@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PaymentMethod } from "@prisma/client";
@@ -29,6 +30,8 @@ function todayInZone(timeZone: string): string {
 const statusMessages: Record<string, string> = {
   created: "Dentist payout statement saved.",
   "payment-recorded": "Payout payment recorded.",
+  "payment-already-recorded": "This payment was already recorded; no duplicate was added.",
+  "payment-idempotency-conflict": "This payment request key was already used for different payment details. Refresh and try again.",
   "period-overlap": "A payout statement already covers part or all of that period for this dentist.",
   "future-period": "Payout periods cannot end in the future.",
   "future-payment": "A payout payment cannot be dated in the future.",
@@ -207,6 +210,7 @@ export default async function DentistPayoutsPage({
                     <form action={recordDentistPayoutPayment} className="grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-5">
                       <input type="hidden" name="clinicId" value={membership.clinicId} />
                       <input type="hidden" name="payoutId" value={payout.id} />
+                      <input type="hidden" name="idempotencyKey" value={randomUUID()} />
                       <label className="text-xs font-medium text-slate-600">Payment (₹)
                         <input required type="number" name="amount" min="0.01" max={payout.balance.toFixed(2)} step="0.01" className="mt-1 block h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" />
                       </label>
