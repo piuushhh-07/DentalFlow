@@ -22,7 +22,10 @@ export default async function NewRecallPage({
   params,
   searchParams,
 }: NewRecallPageProps) {
-  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
 
@@ -74,7 +77,11 @@ export default async function NewRecallPage({
   }
 
   const query = (resolvedSearchParams.q ?? "").trim().slice(0, 100);
-  const page = z.coerce.number().int().min(1).safeParse(resolvedSearchParams.page);
+  const page = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .safeParse(resolvedSearchParams.page);
   const { patients, pagination } = await listClinicRecallPatients(
     membership.clinicId,
     query,
