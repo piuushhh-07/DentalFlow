@@ -2,8 +2,15 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "paths": {
-      "@/*": ["./src/*"],
-      "server-only": ["./tests/integration/server-only.ts"]
+      "@/*": [
+        "./src/*"
+      ],
+      "server-only": [
+        "./tests/integration/server-only.ts"
+      ],
+      "@prisma/client": [
+        "./src/generated/prisma/client"
+      ]
     }
   },
   "include": [
