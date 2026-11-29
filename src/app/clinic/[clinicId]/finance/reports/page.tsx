@@ -29,9 +29,10 @@ const bucketOrder: ReceivableAgeBucket[] = [
 export default async function FinancialReportsPage({
   params,
 }: {
-  params: { clinicId: string };
+  params: Promise<{ clinicId: string }>;
 }) {
-  const parsed = z.string().uuid().safeParse(params.clinicId);
+  const resolvedParams = await params;
+  const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
 
   let membership;
