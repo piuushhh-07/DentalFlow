@@ -54,10 +54,11 @@ export default async function DentalLabPage({
   params,
   searchParams,
 }: {
-  params: { clinicId: string };
-  searchParams?: { status?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams?: Promise<{ status?: string }>;
 }) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
   let membership;
   try {
@@ -118,7 +119,7 @@ export default async function DentalLabPage({
   const defaultDueDate = new Date(todayDate);
   defaultDueDate.setUTCDate(defaultDueDate.getUTCDate() + 7);
   const canManage = membership.role === "OWNER";
-  const message = searchParams?.status ? statusMessages[searchParams.status] : undefined;
+  const message = resolvedSearchParams?.status ? statusMessages[searchParams.status] : undefined;
 
   return (
     <AppShell activeSection="lab" clinicId={membership.clinicId}>
