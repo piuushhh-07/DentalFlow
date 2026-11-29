@@ -122,11 +122,12 @@ describe("digital prescription validation", () => {
           userId,
           clinicId: otherClinicId,
           role: ClinicRole.OWNER,
+          active: true,
         }),
       ClinicAccessDeniedError,
     );
     assert.equal(
-      authorizeClinicRole({ userId, clinicId, role: ClinicRole.OWNER }, [
+      authorizeClinicRole({ userId, clinicId, role: ClinicRole.OWNER, active: true }, [
         ClinicRole.OWNER,
         ClinicRole.STAFF,
       ]).clinicId,
