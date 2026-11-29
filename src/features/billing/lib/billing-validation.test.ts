@@ -344,6 +344,7 @@ test("billing ownership is bound to the authenticated clinic membership", () => 
         userId: userB,
         clinicId: clinicB,
         role: ClinicRole.OWNER,
+        active: true,
       }),
     ClinicAccessDeniedError,
   );
