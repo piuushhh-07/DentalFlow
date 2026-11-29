@@ -28,13 +28,14 @@ import { prisma } from "@/lib/db/prisma";
 export const dynamic = "force-dynamic";
 
 type ClinicReportsPageProps = Readonly<{
-  params: { clinicId: string };
+  params: Promise<{ clinicId: string }>;
 }>;
 
 export default async function ClinicReportsPage({
   params,
 }: ClinicReportsPageProps) {
-  const parsedClinicId = z.string().uuid().safeParse(params.clinicId);
+  const resolvedParams = await params;
+  const parsedClinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedClinicId.success) notFound();
 
   let membership;
