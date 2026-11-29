@@ -187,6 +187,11 @@ export function parseRazorpaySubscriptionEvent(
   }
 
   const payment = parsePayment(envelope.data.payload.payment);
+  if (eventType === "subscription.charged" && !payment) {
+    throw new InvalidRazorpayEventError(
+      "A charged subscription event must include its provider payment entity.",
+    );
+  }
   const sanitizedSubscription = {
     id: subscriptionId,
     status: providerStatus,
