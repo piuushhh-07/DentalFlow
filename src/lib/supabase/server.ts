@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { getSupabasePublicEnvironment } from "@/lib/supabase/config";
 
 export async function createSupabaseServerClient() {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const environment = getSupabasePublicEnvironment();
 
   return createServerClient(
@@ -34,7 +34,7 @@ export async function createSupabaseServerClient() {
 }
 
 export async function createSupabaseServerActionClient() {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const environment = getSupabasePublicEnvironment();
 
   return createServerClient(
