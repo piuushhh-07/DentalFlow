@@ -123,7 +123,6 @@ Then extend the catalog to feature repositories, browser Supabase table/RPC acce
 
 This document is a file/export inventory from a static repository snapshot. It does not prove that all runtime entry points are included, that every listed export has the correct guard, that every database query is tenant-scoped, or that hosted Supabase RLS/Storage policies behave as expected. It does not certify tenant isolation. The guarded disposable Supabase suite and production-equivalent role/policy inspection are still required.
 
-
 ### Appointment and public-booking Server Actions — initial static review (2026-11-29)
 
 Reviewed source files:
