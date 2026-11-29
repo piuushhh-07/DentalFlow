@@ -33,10 +33,11 @@ function timeLabel(value: Date | null, timeZone: string): string {
 export default async function StaffAttendanceReportPage({
   params, searchParams,
 }: {
-  params: { clinicId: string };
-  searchParams?: { month?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams?: Promise<{ month?: string }>;
 }) {
-  const parsed = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
 
   let owner;
@@ -55,7 +56,7 @@ export default async function StaffAttendanceReportPage({
   if (!clinic) notFound();
 
   const currentMonth = clinicMonth(clinic.timeZone);
-  const requestedMonth = searchParams?.month;
+  const requestedMonth = resolvedSearchParams?.month;
   let month = currentMonth;
   if (typeof requestedMonth === "string") {
     try {
