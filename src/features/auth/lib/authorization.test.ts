@@ -19,7 +19,6 @@ test("authorizes only the matching user and clinic membership", () => {
     userId,
     clinicId,
     role: ClinicRole.OWNER,
-
     active: true,
   });
 
@@ -50,7 +49,6 @@ test("denies a revoked clinic membership", () => {
         userId,
         clinicId,
         role: ClinicRole.OWNER,
-
         active: true,
         revokedAt: new Date("2026-11-09T00:00:00.000Z"),
       }),
@@ -72,7 +70,6 @@ test("denies a membership for a different clinic", () => {
         userId,
         clinicId: otherClinicId,
         role: ClinicRole.OWNER,
-
         active: true,
       }),
     ClinicAccessDeniedError,
@@ -86,7 +83,6 @@ test("denies a membership belonging to a different authenticated user", () => {
         userId: "10000000-0000-4000-8000-000000000002",
         clinicId,
         role: ClinicRole.OWNER,
-
         active: true,
       }),
     ClinicAccessDeniedError,
@@ -98,7 +94,6 @@ test("uses the database membership role for role authorization", () => {
     userId,
     clinicId,
     role: ClinicRole.STAFF,
-
     active: true,
   };
   const verifiedMembership = authorizeClinicMembership(
@@ -147,7 +142,6 @@ test("allows template editing only for an owner membership", () => {
     userId,
     clinicId,
     role: ClinicRole.OWNER,
-
     active: true,
   });
   assert.equal(
@@ -159,7 +153,6 @@ test("allows template editing only for an owner membership", () => {
     userId,
     clinicId,
     role: ClinicRole.STAFF,
-
     active: true,
   });
   assert.throws(
@@ -173,7 +166,6 @@ test("allows template editing only for an owner membership", () => {
         userId,
         clinicId,
         role: ClinicRole.OWNER,
-
         active: true,
       }),
     ClinicAccessDeniedError,
@@ -185,7 +177,6 @@ test("restricts destructive patient operations to clinic owners", () => {
     userId,
     clinicId,
     role: ClinicRole.OWNER,
-
     active: true,
   });
   assert.equal(
@@ -197,7 +188,6 @@ test("restricts destructive patient operations to clinic owners", () => {
     userId,
     clinicId,
     role: ClinicRole.STAFF,
-
     active: true,
   });
   assert.throws(
