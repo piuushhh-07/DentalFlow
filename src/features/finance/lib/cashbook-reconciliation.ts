@@ -1,4 +1,4 @@
-import { FinancialEntryType, PaymentMethod } from "@prisma/client";
+import { FinancialEntryType, PaymentMethod } from "@prisma/client/browser";
 
 export type CashbookEntry = Readonly<{
   paymentMethod: PaymentMethod;

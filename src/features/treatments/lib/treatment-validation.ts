@@ -2,7 +2,7 @@ import {
   TreatmentPlanStatus,
   TreatmentType,
   TreatmentVisitStatus,
-} from "@prisma/client";
+} from "@prisma/client/browser";
 import { z } from "zod";
 
 export const MAX_TREATMENT_VISITS = 30;

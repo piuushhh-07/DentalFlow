@@ -1,12 +1,10 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { Prisma, PrismaClient } from "@prisma/client";
 
-type PrismaClientWithQueryLogging = PrismaClient<
-  Prisma.PrismaClientOptions,
-  "query" | "warn" | "error"
->;
+import { createPrismaClient } from "@/lib/db/prisma-client";
+
+type PrismaClientWithQueryLogging = ReturnType<typeof createPrismaClient>;
 
 const globalForPrisma = globalThis as typeof globalThis & {
   prisma?: PrismaClientWithQueryLogging;
@@ -17,18 +15,8 @@ const slowQueryThresholdMs = Number(
 );
 
 export const prisma: PrismaClientWithQueryLogging =
-  globalForPrisma.prisma ??
-  new PrismaClient<Prisma.PrismaClientOptions, "query" | "warn" | "error">({
-    log: [
-      { emit: "event", level: "query" },
-      { emit: "stdout", level: "warn" },
-      { emit: "stdout", level: "error" },
-    ],
-  });
+  globalForPrisma.prisma ?? createPrismaClient();
 
-// Log slow database operations across every feature, without logging SQL,
-// query parameters, patient data, or clinic/user identifiers. The query hash
-// groups identical query shapes so bottlenecks can be traced safely.
 if (process.env.NODE_ENV === "production") {
   prisma.$on("query", (event) => {
     if (

@@ -1,6 +1,9 @@
-import { DentalLabOrderStatus } from "@prisma/client";
+import { DentalLabOrderStatus } from "@prisma/client/browser";
 
-const allowedTransitions: Record<DentalLabOrderStatus, readonly DentalLabOrderStatus[]> = {
+const allowedTransitions: Record<
+  DentalLabOrderStatus,
+  readonly DentalLabOrderStatus[]
+> = {
   DRAFT: ["SENT_TO_LAB", "CANCELLED"],
   SENT_TO_LAB: ["ACCEPTED", "IN_PROGRESS", "CANCELLED"],
   ACCEPTED: ["IN_PROGRESS", "CANCELLED"],

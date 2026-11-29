@@ -1,4 +1,4 @@
-import { MessageLogStatus } from "@prisma/client";
+import { MessageLogStatus } from "@prisma/client/browser";
 
 import { normalizeIndianPhoneNumber } from "@/features/onboarding/lib/validation";
 import {

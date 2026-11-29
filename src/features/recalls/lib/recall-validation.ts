@@ -1,4 +1,7 @@
-import { PreventiveRecallStatus, PreventiveRecallType } from "@prisma/client";
+import {
+  PreventiveRecallStatus,
+  PreventiveRecallType,
+} from "@prisma/client/browser";
 import { z } from "zod";
 
 export const RECALL_PAGE_SIZE = 10;

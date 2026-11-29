@@ -24,9 +24,10 @@ import {
   TreatmentType,
   TreatmentVisitStatus,
   VendorBillStatus,
-  PrismaClient,
 } from "@prisma/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { createPrismaClient } from "@/lib/db/prisma-client";
 
 import {
   AppointmentConflictError,
@@ -168,8 +169,8 @@ if (
   );
 }
 
-const prisma = new PrismaClient();
-const freshReader = new PrismaClient();
+const prisma = createPrismaClient();
+const freshReader = createPrismaClient();
 const marker = `DentalFlow integration ${randomUUID()}`;
 const uploadedStoragePaths: string[] = [];
 const uploadedStoragePathsB: string[] = [];

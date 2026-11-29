@@ -1,4 +1,4 @@
-import { TreatmentEstimateStatus } from "@prisma/client";
+import { TreatmentEstimateStatus } from "@prisma/client/browser";
 import { z } from "zod";
 
 import { calculateTreatmentEstimateTotals } from "@/features/estimates/lib/estimate-calculations";

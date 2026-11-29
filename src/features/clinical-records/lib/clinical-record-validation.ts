@@ -1,4 +1,4 @@
-import { OdontogramDentition, OdontogramSurface } from "@prisma/client";
+import { OdontogramDentition, OdontogramSurface } from "@prisma/client/browser";
 import { z } from "zod";
 
 import { isValidFdiTooth } from "@/features/odontogram/lib/odontogram-validation";

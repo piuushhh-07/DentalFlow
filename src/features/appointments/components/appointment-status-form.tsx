@@ -1,6 +1,6 @@
 "use client";
 
-import { AppointmentStatus } from "@prisma/client";
+import { AppointmentStatus } from "@prisma/client/browser";
 import { useFormState } from "react-dom";
 
 import {

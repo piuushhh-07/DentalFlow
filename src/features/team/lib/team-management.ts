@@ -1,4 +1,4 @@
-import { ClinicRole } from "@prisma/client";
+import { ClinicRole } from "@prisma/client/browser";
 
 export type MembershipMutation =
   | Readonly<{

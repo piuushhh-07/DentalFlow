@@ -1,6 +1,6 @@
 "use client";
 
-import { PreventiveRecallStatus } from "@prisma/client";
+import { PreventiveRecallStatus } from "@prisma/client/browser";
 import { useFormState } from "react-dom";
 
 import {

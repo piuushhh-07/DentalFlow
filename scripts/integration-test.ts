@@ -5,7 +5,7 @@ import { createConnection } from "node:net";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "@/lib/db/prisma-client";
 
 const rootDirectory = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -649,7 +649,7 @@ async function verifyDatabaseTarget(
 ): Promise<DatabaseIdentity> {
   setPrismaEnvironment(config);
   process.env.DATABASE_URL = connectionUrl;
-  const prisma = new PrismaClient({ datasourceUrl: connectionUrl });
+  const prisma = createPrismaClient(connectionUrl);
   try {
     const identity = await prisma.$queryRaw<
       Array<{ probe: number; databaseName: string; serverVersion: string }>
@@ -1011,7 +1011,7 @@ function runReadOnlyMigrationEngineDiagnostic(
 }
 
 async function verifyAllMigrationsApplied(): Promise<void> {
-  const prisma = new PrismaClient();
+  const prisma = createPrismaClient();
   try {
     const migrations = await prisma.$queryRaw<
       Array<{

@@ -6,7 +6,7 @@ import {
   OdontogramFinding,
   OdontogramSurface,
   OdontogramTreatmentStatus,
-} from "@prisma/client";
+} from "@prisma/client/browser";
 import { useFormState } from "react-dom";
 import { useState } from "react";
 
