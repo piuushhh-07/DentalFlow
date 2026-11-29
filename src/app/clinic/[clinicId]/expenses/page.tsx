@@ -35,8 +35,10 @@ const categories = [
 ] as const;
 const statusMessages: Record<string, string> = {
   created: "Clinic expense recorded.",
-  "upgrade-required": "This module is not included in your current plan. Upgrade your subscription to continue.",
-  "subscription-restricted": "Your clinic subscription is inactive. Restore or renew it to continue.",
+  "upgrade-required":
+    "This module is not included in your current plan. Upgrade your subscription to continue.",
+  "subscription-restricted":
+    "Your clinic subscription is inactive. Restore or renew it to continue.",
   error: "We couldn't save this expense. Please try again.",
 };
 
@@ -69,7 +71,10 @@ export default async function ClinicExpensesPage({
   params: Promise<{ clinicId: string }>;
   searchParams?: Promise<{ status?: string }>;
 }) {
-  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
 
