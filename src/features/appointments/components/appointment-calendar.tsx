@@ -1,6 +1,6 @@
 "use client";
 
-import type { AppointmentStatus } from "@prisma/client";
+import type { AppointmentStatus } from "@prisma/client/browser";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
