@@ -31,3 +31,5 @@ jobs:
             git commit -m "style: apply Prettier to detail pages"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
+
+# Retry formatter after correcting the page prop type.
