@@ -47,6 +47,7 @@ export const dynamic = "force-dynamic";
 
 type ClinicDashboardPageProps = Readonly<{
   params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{ tab?: string; query?: string; page?: string }>;
 }>;
 
 const tabIcons = {
@@ -80,8 +81,12 @@ const dateFormatter = new Intl.DateTimeFormat("en-IN", {
 
 export default async function ClinicDashboardPage({
   params,
+  searchParams,
 }: ClinicDashboardPageProps) {
-  const resolvedParams = await params;
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
 
@@ -99,7 +104,7 @@ export default async function ClinicDashboardPage({
   });
   if (!clinic) notFound();
 
-  const parsed = followUpSearchSchema.safeParse(searchParams);
+  const parsed = followUpSearchSchema.safeParse(resolvedSearchParams);
   const tab = parsed.success ? parsed.data.tab : "due-today";
   const query = parsed.success ? parsed.data.query : "";
   const page = parsed.success ? parsed.data.page : 1;
