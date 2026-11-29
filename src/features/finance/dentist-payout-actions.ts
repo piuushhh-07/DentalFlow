@@ -19,6 +19,7 @@ import {
 import {
   getPayoutState,
   isPayoutOverpayment,
+  isSamePayoutPaymentRequest,
   toMinorUnits,
 } from "@/features/finance/lib/dentist-payouts";
 import { prisma } from "@/lib/db/prisma";
@@ -41,6 +42,7 @@ const payoutSchema = z
 const paymentSchema = z.object({
   clinicId: z.string().uuid(),
   payoutId: z.string().uuid(),
+  idempotencyKey: z.string().uuid(),
   amount: z.coerce.number().finite().positive().max(1_000_000_000),
   paymentMethod: z.nativeEnum(PaymentMethod),
   paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -158,6 +160,7 @@ export async function recordDentistPayoutPayment(
   const parsed = paymentSchema.safeParse({
     clinicId: formData.get("clinicId"),
     payoutId: formData.get("payoutId"),
+    idempotencyKey: formData.get("idempotencyKey"),
     amount: formData.get("amount"),
     paymentMethod: formData.get("paymentMethod"),
     paidAt: formData.get("paidAt"),
@@ -169,8 +172,9 @@ export async function recordDentistPayoutPayment(
   const membership = await requireClinicRole(parsed.data.clinicId, [
     ClinicRole.OWNER,
   ]);
+  let paymentResult: "DUPLICATE" | "CREATED";
   try {
-    await prisma.$transaction(async (tx) => {
+    paymentResult = await prisma.$transaction(async (tx) => {
       await assertFeatureEnabled(tx, membership.clinicId, "expenseManagement");
       const clinic = await tx.clinic.findUnique({
         where: { id: membership.clinicId },
@@ -179,6 +183,41 @@ export async function recordDentistPayoutPayment(
       if (!clinic) throw new Error("CLINIC_NOT_FOUND");
       if (parsed.data.paidAt > localDateInZone(clinic.timeZone)) {
         throw new Error("PAYOUT_FUTURE_PAYMENT");
+      }
+
+      const requestLockKey = `dentist-payout-payment-request:${membership.clinicId}:${parsed.data.idempotencyKey}`;
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended(${requestLockKey}, 0)) IS NULL
+      `;
+      const existingPayment = await tx.dentistPayoutPayment.findUnique({
+        where: {
+          clinicId_idempotencyKey: {
+            clinicId: membership.clinicId,
+            idempotencyKey: parsed.data.idempotencyKey,
+          },
+        },
+        select: {
+          payoutId: true,
+          amount: true,
+          paymentMethod: true,
+          paidAt: true,
+          reference: true,
+        },
+      });
+      const paymentAmount = new Prisma.Decimal(parsed.data.amount);
+      if (existingPayment) {
+        if (
+          !isSamePayoutPaymentRequest(existingPayment, {
+            payoutId: parsed.data.payoutId,
+            amount: paymentAmount.toString(),
+            paymentMethod: parsed.data.paymentMethod,
+            paidAt: parsed.data.paidAt,
+            reference: parsed.data.reference || null,
+          })
+        ) {
+          throw new Error("PAYOUT_PAYMENT_IDEMPOTENCY_CONFLICT");
+        }
+        return "DUPLICATE" as const;
       }
 
       const lockKey = `dentist-payout-payment:${membership.clinicId}:${parsed.data.payoutId}`;
@@ -200,7 +239,6 @@ export async function recordDentistPayoutPayment(
         _sum: { amount: true },
       });
       const alreadyPaid = paid._sum.amount ?? new Prisma.Decimal(0);
-      const paymentAmount = new Prisma.Decimal(parsed.data.amount);
       const totalMinor = toMinorUnits(payout.amount.toString());
       const alreadyPaidMinor = toMinorUnits(alreadyPaid.toString());
       const paymentMinor = toMinorUnits(paymentAmount.toString());
@@ -213,6 +251,7 @@ export async function recordDentistPayoutPayment(
           clinicId: membership.clinicId,
           payoutId: payout.id,
           recordedByUserId: membership.userId,
+          idempotencyKey: parsed.data.idempotencyKey,
           amount: paymentAmount,
           paymentMethod: parsed.data.paymentMethod,
           paidAt: new Date(`${parsed.data.paidAt}T12:00:00.000Z`),
@@ -226,6 +265,7 @@ export async function recordDentistPayoutPayment(
         where: { id: payout.id },
         data: { status: getPayoutState(totalMinor, newPaidMinor) },
       });
+      return "CREATED" as const;
     });
   } catch (error) {
     if (error instanceof BillingFeatureUnavailableError)
@@ -236,6 +276,13 @@ export async function recordDentistPayoutPayment(
       redirect(payoutsPath(membership.clinicId, "overpayment"));
     if (error instanceof Error && error.message === "PAYOUT_FUTURE_PAYMENT")
       redirect(payoutsPath(membership.clinicId, "future-payment"));
+    if (
+      error instanceof Error &&
+      error.message === "PAYOUT_PAYMENT_IDEMPOTENCY_CONFLICT"
+    )
+      redirect(
+        payoutsPath(membership.clinicId, "payment-idempotency-conflict"),
+      );
     console.error("Dentist payout payment failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
@@ -245,5 +292,12 @@ export async function recordDentistPayoutPayment(
   revalidatePath(`/clinic/${membership.clinicId}/finance/dentist-payouts`);
   revalidatePath(`/clinic/${membership.clinicId}/finance/cashbook`);
   revalidatePath(`/clinic/${membership.clinicId}/expenses`);
-  redirect(payoutsPath(membership.clinicId, "payment-recorded"));
+  redirect(
+    payoutsPath(
+      membership.clinicId,
+      paymentResult === "DUPLICATE"
+        ? "payment-already-recorded"
+        : "payment-recorded",
+    ),
+  );
 }

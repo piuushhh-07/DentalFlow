@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   getPayoutState,
   isPayoutOverpayment,
+  isSamePayoutPaymentRequest,
   toMinorUnits,
 } from "./dentist-payouts";
 
@@ -27,4 +28,44 @@ test("derives payout state from the immutable payment total", () => {
   assert.equal(getPayoutState(10000, 0), "OPEN");
   assert.equal(getPayoutState(10000, 2500), "PARTIALLY_PAID");
   assert.equal(getPayoutState(10000, 10000), "PAID");
+});
+
+test("recognizes an exact retry of a payout payment", () => {
+  const existing = {
+    payoutId: "payout-1",
+    amount: "125.50",
+    paymentMethod: "BANK_TRANSFER",
+    paidAt: new Date("2026-11-28T12:00:00.000Z"),
+    reference: "UTR-123",
+  };
+  assert.equal(
+    isSamePayoutPaymentRequest(existing, {
+      payoutId: "payout-1",
+      amount: "125.50",
+      paymentMethod: "BANK_TRANSFER",
+      paidAt: "2026-11-28",
+      reference: "UTR-123",
+    }),
+    true,
+  );
+});
+
+test("rejects reusing a payout idempotency key with different payment data", () => {
+  const existing = {
+    payoutId: "payout-1",
+    amount: "125.50",
+    paymentMethod: "BANK_TRANSFER",
+    paidAt: new Date("2026-11-28T12:00:00.000Z"),
+    reference: "UTR-123",
+  };
+  assert.equal(
+    isSamePayoutPaymentRequest(existing, {
+      payoutId: "payout-1",
+      amount: "126.50",
+      paymentMethod: "BANK_TRANSFER",
+      paidAt: "2026-11-28",
+      reference: "UTR-123",
+    }),
+    false,
+  );
 });
