@@ -64,6 +64,7 @@ The matching migration exists in master and is also pending in staging. It revok
 ### Current execution blocker — disposable integration target
 
 The connected Supabase project inventory was checked on 2026-11-29. The dedicated `dataflow-integration-test` project (`pblfnciayttdfpzkjutj`) is currently `INACTIVE`; staging and production are both active and are explicitly excluded as test targets. The guarded GitHub workflow in `.github/workflows/disposable-supabase-integration.yml` is manual-only, master-only, requires the `confirm_disposable_target=yes` input and ten `disposable-integration` environment secrets, and runs diagnose → prepare → two-clinic tests. The current GitHub integration does not expose a workflow-dispatch action, so no run was started. Do not restore the paused project (which may incur charges) or substitute staging/production without explicit authorization. Hosted two-clinic verification remains **BLOCKED**, not passed.
+
 ### What these counts do not mean
 
 PR completion, static review, RLS enabled, and a green unit-test CI run do not certify tenant isolation, backup recovery, Storage-object isolation, privacy compliance, or production readiness. The guarded disposable-Supabase suite, production-equivalent runtime-role checks, E2E, restore drills, and independent review remain separate evidence requirements.
