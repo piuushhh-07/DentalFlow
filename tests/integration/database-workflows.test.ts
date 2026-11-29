@@ -1417,6 +1417,27 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           BillingSubscriptionStatus.TRIALING,
         );
 
+        const missingPaymentEventId = `evt_${randomUUID().replaceAll("-", "")}`;
+        await assert.rejects(
+          processRazorpayWebhook(
+            missingPaymentEventId,
+            subscriptionWebhookBody(
+              "subscription.charged",
+              providerSubscriptionA,
+              "active",
+              new Date(trialStartedAt.getTime() + 250),
+            ),
+          ),
+          /must include its provider payment entity/,
+        );
+        assert.equal(
+          await freshReader.billingWebhookEvent.count({
+            where: { providerEventId: missingPaymentEventId },
+          }),
+          0,
+          "A charge event without a payment entity must not be accepted.",
+        );
+
         const firstPayment = `pay_${randomUUID().replaceAll("-", "")}`;
         const chargeEventId = `evt_${randomUUID().replaceAll("-", "")}`;
         const chargeBody = subscriptionWebhookBody(
