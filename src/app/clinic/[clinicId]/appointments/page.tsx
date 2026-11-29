@@ -45,7 +45,10 @@ export default async function ClinicAppointmentsPage({
     treatmentVisitId?: string;
   }>;
 }) {
-  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
   let membership;
@@ -66,30 +69,35 @@ export default async function ClinicAppointmentsPage({
     selectedDate,
     selectedView,
   );
-  const [appointments, resourceData, requests, cancellationRequests, bookingSettings] =
-    await Promise.all([
-      measureServerOperation("appointments.calendar_range", () =>
-        listClinicAppointmentsInRange(
-          membership.clinicId,
-          appointmentRange.startDate,
-          appointmentRange.endDate,
-        ),
+  const [
+    appointments,
+    resourceData,
+    requests,
+    cancellationRequests,
+    bookingSettings,
+  ] = await Promise.all([
+    measureServerOperation("appointments.calendar_range", () =>
+      listClinicAppointmentsInRange(
+        membership.clinicId,
+        appointmentRange.startDate,
+        appointmentRange.endDate,
       ),
-      measureServerOperation("appointments.resources", () =>
-        membership.role === ClinicRole.OWNER
-          ? listScheduleResources(membership.clinicId)
-          : listAppointmentResources(membership.clinicId),
-      ),
-      measureServerOperation("appointments.pending_requests", () =>
-        listAppointmentRequests(membership.clinicId),
-      ),
-      measureServerOperation("appointments.patient_cancellation_requests", () =>
-        listPatientAppointmentCancellationRequests(membership.clinicId),
-      ),
-      measureServerOperation("appointments.booking_settings", () =>
-        getPublicBookingSettings(membership.clinicId),
-      ),
-    ]);
+    ),
+    measureServerOperation("appointments.resources", () =>
+      membership.role === ClinicRole.OWNER
+        ? listScheduleResources(membership.clinicId)
+        : listAppointmentResources(membership.clinicId),
+    ),
+    measureServerOperation("appointments.pending_requests", () =>
+      listAppointmentRequests(membership.clinicId),
+    ),
+    measureServerOperation("appointments.patient_cancellation_requests", () =>
+      listPatientAppointmentCancellationRequests(membership.clinicId),
+    ),
+    measureServerOperation("appointments.booking_settings", () =>
+      getPublicBookingSettings(membership.clinicId),
+    ),
+  ]);
   const resources = {
     dentists: resourceData.dentists.filter((dentist) => dentist.active),
     chairs: resourceData.chairs.filter((chair) => chair.active),
@@ -233,7 +241,8 @@ export default async function ClinicAppointmentsPage({
             Patient cancellation requests
           </h2>
           <p className="mb-4 text-sm text-slate-600">
-            Review patient requests here. Approving a request cancels the linked appointment; declining leaves it scheduled.
+            Review patient requests here. Approving a request cancels the linked
+            appointment; declining leaves it scheduled.
           </p>
           <PatientCancellationRequestQueue
             clinicId={membership.clinicId}
