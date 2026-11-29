@@ -447,7 +447,9 @@ async function applySubscriptionEvent(
           graceUntil: true,
           cancelAtPeriodEnd: true,
           lastProviderEventCreatedAt: true,
-          planVersion: { select: { graceDays: true, amountMinor: true, currency: true } },
+          planVersion: {
+            select: { graceDays: true, amountMinor: true, currency: true },
+          },
           pendingPlanVersionId: true,
           pendingPlanChangeAt: true,
           pendingPlanVersion: { select: { providerPlanId: true } },
@@ -486,10 +488,12 @@ async function applySubscriptionEvent(
       const planChangeEffective = Boolean(
         subscription.pendingPlanVersionId &&
         subscription.pendingPlanVersion &&
-        providerSubscription.planId === subscription.pendingPlanVersion.providerPlanId &&
+        providerSubscription.planId ===
+          subscription.pendingPlanVersion.providerPlanId &&
         subscription.currentPeriodEnd &&
         providerSubscription.currentStart &&
-        providerSubscription.currentStart.getTime() >= subscription.currentPeriodEnd.getTime()
+        providerSubscription.currentStart.getTime() >=
+          subscription.currentPeriodEnd.getTime()
       );
 
       await transaction.clinicSubscription.updateMany({
@@ -503,7 +507,13 @@ async function applySubscriptionEvent(
         },
         data: {
           status: next.status,
-          ...(planChangeEffective ? { planVersionId: subscription.pendingPlanVersionId!, pendingPlanVersionId: null, pendingPlanChangeAt: null } : {}),
+          ...(planChangeEffective
+            ? {
+                planVersionId: subscription.pendingPlanVersionId!,
+                pendingPlanVersionId: null,
+                pendingPlanChangeAt: null,
+              }
+            : {}),
           lastProviderEventCreatedAt: event.eventCreatedAt,
           currentPeriodStart: providerSubscription.currentStart ?? undefined,
           currentPeriodEnd: providerSubscription.currentEnd ?? undefined,
