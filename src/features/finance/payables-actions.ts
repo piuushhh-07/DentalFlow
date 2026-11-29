@@ -83,9 +83,8 @@ export async function createVendorBill(formData: FormData): Promise<never> {
   const membership = await requireClinicRole(parsed.data.clinicId, [
     ClinicRole.OWNER,
   ]);
-  let paymentResult: "DUPLICATE" | "CREATED";
   try {
-    paymentResult = await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
       await assertFeatureEnabled(tx, membership.clinicId, "expenseManagement");
       await tx.vendorBill.create({
         data: {
