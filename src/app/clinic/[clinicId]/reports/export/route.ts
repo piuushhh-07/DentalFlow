@@ -23,9 +23,10 @@ function csvCell(value: string | number): string {
 
 export async function GET(
   _request: Request,
-  { params }: { params: { clinicId: string } },
+  { params }: { params: Promise<{ clinicId: string }> },
 ) {
-  const parsedClinicId = z.string().uuid().safeParse(params.clinicId);
+  const resolvedParams = await params;
+  const parsedClinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedClinicId.success) notFound();
 
   const membership = await requireClinicMembership(parsedClinicId.data);
