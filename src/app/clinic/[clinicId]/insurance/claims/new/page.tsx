@@ -20,15 +20,16 @@ import {
 export const dynamic = "force-dynamic";
 
 type NewInsuranceClaimPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams: { patientId?: string; query?: string; error?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{ patientId?: string; query?: string; error?: string }>;
 }>;
 
 export default async function NewInsuranceClaimPage({
   params,
   searchParams,
 }: NewInsuranceClaimPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
   let membership;
   try {
@@ -38,8 +39,8 @@ export default async function NewInsuranceClaimPage({
     throw error;
   }
   const basePath = `/clinic/${membership.clinicId}/insurance/claims/new`;
-  const selectedPatient = searchParams.patientId
-    ? z.string().uuid().safeParse(searchParams.patientId)
+  const selectedPatient = resolvedSearchParams.patientId
+    ? z.string().uuid().safeParse(resolvedSearchParams.patientId)
     : undefined;
   if (selectedPatient && !selectedPatient.success) notFound();
 
@@ -85,7 +86,7 @@ export default async function NewInsuranceClaimPage({
             clinicId={membership.clinicId}
             current="Claims"
           />
-          {searchParams.error && (
+          {resolvedSearchParams.error && (
             <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
               The claim could not be saved. Check policy validity and linked
               records, then try again.
@@ -122,7 +123,7 @@ export default async function NewInsuranceClaimPage({
     );
   }
 
-  const query = (searchParams.query ?? "").trim().slice(0, 100);
+  const query = (resolvedSearchParams.query ?? "").trim().slice(0, 100);
   const patients = await listInsurancePatients(membership.clinicId, query);
   return (
     <AppShell activeSection="insurance" clinicId={membership.clinicId}>
