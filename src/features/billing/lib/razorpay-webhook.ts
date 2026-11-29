@@ -448,7 +448,11 @@ async function applySubscriptionEvent(
           cancelAtPeriodEnd: true,
           lastProviderEventCreatedAt: true,
           planVersion: {
-            select: { graceDays: true, amountMinor: true, currency: true },
+            select: {
+              graceDays: true,
+              amountMinor: true,
+              currency: true,
+            },
           },
           pendingPlanVersionId: true,
           pendingPlanChangeAt: true,
@@ -475,7 +479,8 @@ async function applySubscriptionEvent(
           trialEndsAt: subscription.trialEndsAt,
           graceUntil: subscription.graceUntil,
           cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
-          lastProviderEventCreatedAt: subscription.lastProviderEventCreatedAt,
+          lastProviderEventCreatedAt:
+            subscription.lastProviderEventCreatedAt,
         },
         {
           eventType: event.eventType,
