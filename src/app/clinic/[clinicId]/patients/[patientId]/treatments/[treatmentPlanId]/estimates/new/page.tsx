@@ -16,19 +16,20 @@ import { getClinicTreatmentPlan } from "@/features/treatments/lib/treatment-repo
 export const dynamic = "force-dynamic";
 
 type NewTreatmentEstimatePageProps = Readonly<{
-  params: { clinicId: string; patientId: string; treatmentPlanId: string };
-  searchParams?: { revisionOfEstimateId?: string };
+  params: Promise<{ clinicId: string; patientId: string; treatmentPlanId: string }>;
+  searchParams?: Promise<{ revisionOfEstimateId?: string }>;
 }>;
 
 export default async function NewTreatmentEstimatePage({
   params,
   searchParams,
 }: NewTreatmentEstimatePageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
-  const patientId = z.string().uuid().safeParse(params.patientId);
-  const treatmentPlanId = z.string().uuid().safeParse(params.treatmentPlanId);
-  const revisionId = searchParams?.revisionOfEstimateId
-    ? z.string().uuid().safeParse(searchParams.revisionOfEstimateId)
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
+  const patientId = z.string().uuid().safeParse(resolvedParams.patientId);
+  const treatmentPlanId = z.string().uuid().safeParse(resolvedParams.treatmentPlanId);
+  const revisionId = resolvedSearchParams?.revisionOfEstimateId
+    ? z.string().uuid().safeParse(resolvedSearchParams.revisionOfEstimateId)
     : undefined;
   if (
     !clinicId.success ||
