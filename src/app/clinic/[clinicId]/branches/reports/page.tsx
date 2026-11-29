@@ -71,7 +71,12 @@ export default async function BranchReportsPage({
 }: BranchReportsPageProps) {
   const [resolvedParams, resolvedSearchParams] = await Promise.all([
     params,
-    searchParams ?? Promise.resolve<NonNullable<Awaited<typeof searchParams>>>({}),
+    searchParams ??
+      Promise.resolve({
+        range: undefined as string | undefined,
+        startDate: undefined as string | undefined,
+        endDate: undefined as string | undefined,
+      }),
   ]);
   const parsedId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedId.success) notFound();
