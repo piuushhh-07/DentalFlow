@@ -4793,6 +4793,239 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
     },
   );
 
+
+  await t.test(
+    "composite tenant foreign keys reject cross-clinic finance and inventory links",
+    async () => {
+      const isForeignKeyViolation = (error: unknown): boolean =>
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "P2003";
+
+      const dentistA = await prisma.clinicDentist.create({
+        data: { clinicId: clinicAId, name: `${marker} Dentist A` },
+      });
+      const dentistB = await prisma.clinicDentist.create({
+        data: { clinicId: clinicBId, name: `${marker} Dentist B` },
+      });
+      const payoutA = await prisma.dentistPayout.create({
+        data: {
+          clinicId: clinicAId,
+          dentistId: dentistA.id,
+          recordedByUserId: userAId,
+          periodStart: new Date("2026-10-01T00:00:00.000Z"),
+          periodEnd: new Date("2026-10-31T00:00:00.000Z"),
+          description: "Synthetic Clinic A payout",
+          amount: "300.00",
+        },
+      });
+      const payoutB = await prisma.dentistPayout.create({
+        data: {
+          clinicId: clinicBId,
+          dentistId: dentistB.id,
+          recordedByUserId: userBId,
+          periodStart: new Date("2026-10-01T00:00:00.000Z"),
+          periodEnd: new Date("2026-10-31T00:00:00.000Z"),
+          description: "Synthetic Clinic B payout",
+          amount: "400.00",
+        },
+      });
+      await prisma.dentistPayoutPayment.create({
+        data: {
+          clinicId: clinicAId,
+          payoutId: payoutA.id,
+          recordedByUserId: userAId,
+          amount: "100.00",
+          paymentMethod: PaymentMethod.CASH,
+          paidAt: new Date("2026-10-15T12:00:00.000Z"),
+        },
+      });
+      await assert.rejects(
+        prisma.dentistPayout.create({
+          data: {
+            clinicId: clinicAId,
+            dentistId: dentistB.id,
+            recordedByUserId: userAId,
+            periodStart: new Date("2026-11-01T00:00:00.000Z"),
+            periodEnd: new Date("2026-11-30T00:00:00.000Z"),
+            description: "Cross-clinic dentist payout must fail",
+            amount: "50.00",
+          },
+        }),
+        isForeignKeyViolation,
+      );
+      await assert.rejects(
+        prisma.dentistPayoutPayment.create({
+          data: {
+            clinicId: clinicAId,
+            payoutId: payoutB.id,
+            recordedByUserId: userAId,
+            amount: "50.00",
+            paymentMethod: PaymentMethod.CASH,
+            paidAt: new Date("2026-10-16T12:00:00.000Z"),
+          },
+        }),
+        isForeignKeyViolation,
+      );
+
+      const billA = await prisma.vendorBill.create({
+        data: {
+          clinicId: clinicAId,
+          recordedByUserId: userAId,
+          vendorName: `${marker} Vendor A`,
+          invoiceNumber: randomUUID(),
+          description: "Synthetic Clinic A bill",
+          category: "Supplies",
+          billDate: new Date("2026-10-01T00:00:00.000Z"),
+          dueDate: new Date("2026-10-31T00:00:00.000Z"),
+          amount: "200.00",
+        },
+      });
+      const billB = await prisma.vendorBill.create({
+        data: {
+          clinicId: clinicBId,
+          recordedByUserId: userBId,
+          vendorName: `${marker} Vendor B`,
+          invoiceNumber: randomUUID(),
+          description: "Synthetic Clinic B bill",
+          category: "Supplies",
+          billDate: new Date("2026-10-01T00:00:00.000Z"),
+          dueDate: new Date("2026-10-31T00:00:00.000Z"),
+          amount: "250.00",
+        },
+      });
+      await prisma.vendorBillPayment.create({
+        data: {
+          clinicId: clinicAId,
+          billId: billA.id,
+          recordedByUserId: userAId,
+          amount: "25.00",
+          paymentMethod: PaymentMethod.CASH,
+        },
+      });
+      await assert.rejects(
+        prisma.vendorBillPayment.create({
+          data: {
+            clinicId: clinicAId,
+            billId: billB.id,
+            recordedByUserId: userAId,
+            amount: "25.00",
+            paymentMethod: PaymentMethod.CASH,
+          },
+        }),
+        isForeignKeyViolation,
+      );
+
+      const supplierA = await prisma.inventorySupplier.create({
+        data: { clinicId: clinicAId, name: `${marker} Supplier A` },
+      });
+      const supplierB = await prisma.inventorySupplier.create({
+        data: { clinicId: clinicBId, name: `${marker} Supplier B` },
+      });
+      const itemA = await prisma.inventoryItem.create({
+        data: { clinicId: clinicAId, name: `${marker} Item A` },
+      });
+      const itemB = await prisma.inventoryItem.create({
+        data: { clinicId: clinicBId, name: `${marker} Item B` },
+      });
+      const orderA = await prisma.inventoryPurchaseOrder.create({
+        data: {
+          clinicId: clinicAId,
+          supplierId: supplierA.id,
+          orderNumber: `A-${randomUUID()}`,
+        },
+      });
+      await assert.rejects(
+        prisma.inventoryPurchaseOrder.create({
+          data: {
+            clinicId: clinicAId,
+            supplierId: supplierB.id,
+            orderNumber: `A-${randomUUID()}`,
+          },
+        }),
+        isForeignKeyViolation,
+      );
+      await prisma.inventoryPurchaseOrderLine.create({
+        data: {
+          clinicId: clinicAId,
+          orderId: orderA.id,
+          itemId: itemA.id,
+          quantityOrdered: "10.000",
+          unitCost: "2.50",
+        },
+      });
+      await assert.rejects(
+        prisma.inventoryPurchaseOrderLine.create({
+          data: {
+            clinicId: clinicAId,
+            orderId: orderA.id,
+            itemId: itemB.id,
+            quantityOrdered: "1.000",
+            unitCost: "2.50",
+          },
+        }),
+        isForeignKeyViolation,
+      );
+      await prisma.inventoryBatch.create({
+        data: {
+          clinicId: clinicAId,
+          itemId: itemA.id,
+          supplierId: supplierA.id,
+          batchNumber: `${marker}-A-VALID`,
+          quantityReceived: "10.000",
+          quantityRemaining: "10.000",
+        },
+      });
+      await assert.rejects(
+        prisma.inventoryBatch.create({
+          data: {
+            clinicId: clinicAId,
+            itemId: itemA.id,
+            supplierId: supplierB.id,
+            batchNumber: `${marker}-A-CROSS-SUPPLIER`,
+            quantityReceived: "1.000",
+            quantityRemaining: "1.000",
+          },
+        }),
+        isForeignKeyViolation,
+      );
+      await assert.rejects(
+        prisma.inventoryBatch.create({
+          data: {
+            clinicId: clinicAId,
+            itemId: itemB.id,
+            supplierId: supplierA.id,
+            batchNumber: `${marker}-A-CROSS-ITEM`,
+            quantityReceived: "1.000",
+            quantityRemaining: "1.000",
+          },
+        }),
+        isForeignKeyViolation,
+      );
+      await prisma.inventoryTransaction.create({
+        data: {
+          clinicId: clinicAId,
+          itemId: itemA.id,
+          actorUserId: userAId,
+          type: "STOCK_IN",
+          quantity: "1.000",
+        },
+      });
+      await assert.rejects(
+        prisma.inventoryTransaction.create({
+          data: {
+            clinicId: clinicAId,
+            itemId: itemB.id,
+            actorUserId: userAId,
+            type: "STOCK_IN",
+            quantity: "1.000",
+          },
+        }),
+        isForeignKeyViolation,
+      );
+    },
+  );
+
   await t.test(
     "synthetic Supabase Auth session can be signed out",
     async () => {
