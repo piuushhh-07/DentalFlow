@@ -15,10 +15,11 @@ export default async function NewInsuranceProviderPage({
   params,
   searchParams,
 }: Readonly<{
-  params: { clinicId: string };
-  searchParams: { error?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{ error?: string }>;
 }>) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
   let membership;
   try {
@@ -50,7 +51,7 @@ export default async function NewInsuranceProviderPage({
             clinicId={membership.clinicId}
             current="Providers"
           />
-          {searchParams.error && (
+          {resolvedSearchParams.error && (
             <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
               The provider could not be saved. Check the details and try again.
             </p>
