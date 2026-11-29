@@ -2,20 +2,20 @@
 
 **Repository:** `piuushhh-07/DentalFlow`  
 **Tracking baseline:** `master` at the time this document is merged  
-**Last evidence review:** 2026-11-28  
+**Last evidence review:** 2026-11-29  
 **Purpose:** Living engineering, launch-readiness, and long-term product roadmap. This tracker records repository and GitHub evidence; it is not a production certification.
 
 ## 1. Current progress snapshot
 
 ### GitHub PR task count
 
-The actual PRs in the tracked range `#140–#239` total **98 PR-sized changes**:
+The actual PRs in the tracked range `#140–#240` total **100 PR-sized changes**:
 
-- **95 merged** (91 through PR #235, plus PRs #236–#239)
+- **97 merged**
 - **0 open** in this tracked range
-- **3 closed without merge** (#152 — superseded by merged PR #216; #227 — superseded by #229; #229 — superseded by merged current-master replacement #232)
+- **3 closed without merge** (#152 — superseded by merged PR #216; #227 — superseded by current-master replacement #232; #229 — superseded by merged current-master replacement #232)
 
-This is a count of actual PRs, not the numeric range length, not all product tasks, and not a percentage of production readiness. Counts checked against GitHub PR states on 2026-11-28.
+This is a count of actual PRs returned by GitHub for the tracked range, not the numeric range length, not all product tasks, and not a percentage of production readiness. Counts checked against all 100 PR records on 2026-11-29.
 
 ### Latest verified changes
 
@@ -46,6 +46,7 @@ This is a count of actual PRs, not the numeric range length, not all product tas
 - **PR #237 — Razorpay webhook signature edge cases:** merged; GitHub Actions run `46175346552` passed; merge commit `e8658fa82cc069735c188016ac1c4059828c55fa`. Adds raw-byte signature verification and rejection tests for wrong secrets and malformed encodings; no provider calls.
 - **PR #238 — dependency security audit:** merged; GitHub Actions run `46175635151` passed; merge commit `31f7f2b527bc54a19ca7943a6a65f9939d65eb3d`.
 - **PR #239 — dependency audit triggers:** merged; GitHub Actions run `46175920544` passed; merge commit `1ca3993cee30a90abd8f8e3fd926b331a9454fa7`. The audit now runs weekly, manually, and when dependency manifests/lockfiles change.
+- **PR #240 — production dependency security blockers:** merged; GitHub Actions run `46176575951` passed on exact head `820e70338e6dc53cc37ea2f3ce34c22003baac56`; merge commit `9794faf4c807291a88cd0647321acfeadf2ab125`. Records the 16-finding dependency audit (including 1 critical overall and 1 critical production finding), identifies unsupported Next.js 14 / Prisma 6 release lines, and promotes the coordinated Next.js/React and Prisma 7 upgrades to P0. This PR changed documentation only; no package versions or lockfiles were modified.
 - **Dependency audit run #46176207735:** completed successfully on master commit `1ca3993cee30a90abd8f8e3fd926b331a9454fa7`. Full dependency tree: **16 findings** (1 critical, 8 high, 7 moderate). Production-only tree: **6 findings** (1 critical, 5 high). See [the run and 30-day JSON artifact](https://github.com/piuushhh-07/DentalFlow/actions/runs/46176207735). This changes the dependency security baseline to a **P0 launch blocker**; see P0.6 below.
 - **PR #152 — Razorpay streaming body limit:** closed without merge because its long-lived branch became stale and CI did not pass. The same fix was recreated from current master in PR #216, which is merged (head `6d0ff442a377fc131346ffd66652548306ffe137`, merge `5f66a1e13ac024d6441fd21ae52e3ce84849e7b3`). The replacement, not #152, is the completed work item.
 - **Vercel preview builds:** remain rate-limited by the current build quota. This is separate from GitHub Actions and is not treated as source-code failure.
