@@ -19,13 +19,14 @@ import { ClinicRole } from "@prisma/client";
 import { measureServerOperation } from "@/lib/performance/server-timing";
 
 type BillingPageProps = Readonly<{
-  params: { clinicId: string };
+  params: Promise<{ clinicId: string }>;
 }>;
 
 export const dynamic = "force-dynamic";
 
 export default async function ClinicBillingPage({ params }: BillingPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
 
   let membership;
