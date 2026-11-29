@@ -19,15 +19,17 @@ const statusMessages: Record<string, string> = {
   created: "Inventory item added.",
   updated: "Stock movement recorded.",
   "duplicate-sku": "That SKU is already used in this clinic.",
-  "upgrade-required": "This module is not included in your current plan. Upgrade your subscription to continue.",
-  "subscription-restricted": "Your clinic subscription is inactive. Restore or renew it to continue.",
+  "upgrade-required":
+    "This module is not included in your current plan. Upgrade your subscription to continue.",
+  "subscription-restricted":
+    "Your clinic subscription is inactive. Restore or renew it to continue.",
   "insufficient-stock":
     "Stock cannot go below zero. Check the available quantity.",
   "insufficient-batch-stock":
     "There is not enough tracked batch stock to record this movement.",
   "use-procurement":
-    "This item uses batch tracking. Receive additional stock through Suppliers & procurement so its batch and expiry are recorded.",  "wastage-reason-required":
-    "Add a reason before recording inventory wastage.",
+    "This item uses batch tracking. Receive additional stock through Suppliers & procurement so its batch and expiry are recorded.",
+  "wastage-reason-required": "Add a reason before recording inventory wastage.",
   "item-not-found": "That inventory item is no longer available.",
   error: "We couldn't save the inventory change. Please try again.",
 };
@@ -39,7 +41,10 @@ export default async function ClinicInventoryPage({
   params: Promise<{ clinicId: string }>;
   searchParams?: Promise<{ status?: string }>;
 }) {
-  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
   let membership;
@@ -111,10 +116,16 @@ export default async function ClinicInventoryPage({
             received and used, and spot items that need reordering.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <a href={`/clinic/${membership.clinicId}/inventory/procurement`} className="inline-flex h-9 items-center rounded-md border border-teal-700 px-3 text-sm font-semibold text-teal-800 hover:bg-teal-50">
+            <a
+              href={`/clinic/${membership.clinicId}/inventory/procurement`}
+              className="inline-flex h-9 items-center rounded-md border border-teal-700 px-3 text-sm font-semibold text-teal-800 hover:bg-teal-50"
+            >
               Suppliers & procurement →
             </a>
-            <a href={`/clinic/${membership.clinicId}/inventory/batches`} className="inline-flex h-9 items-center rounded-md border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            <a
+              href={`/clinic/${membership.clinicId}/inventory/batches`}
+              className="inline-flex h-9 items-center rounded-md border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
               Batch & expiry tracking →
             </a>
           </div>
@@ -343,7 +354,9 @@ export default async function ClinicInventoryPage({
                           >
                             <option value="STOCK_IN">Stock in</option>
                             <option value="STOCK_OUT">Stock used</option>
-                            <option value="WASTAGE">Wastage / damaged / expired</option>
+                            <option value="WASTAGE">
+                              Wastage / damaged / expired
+                            </option>
                           </select>
                         </label>
                         <button
@@ -396,7 +409,8 @@ export default async function ClinicInventoryPage({
                         timeStyle: "short",
                         timeZone: "Asia/Kolkata",
                       }).format(entry.createdAt)}
-                    </p>                    {entry.notes ? (
+                    </p>{" "}
+                    {entry.notes ? (
                       <p className="mt-1 max-w-xl text-xs text-slate-500">
                         {entry.notes}
                       </p>
