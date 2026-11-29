@@ -359,11 +359,13 @@ test("only OWNER membership can authorize schedule resource mutations", () => {
     userId,
     clinicId,
     role: ClinicRole.OWNER,
+    active: true,
   };
   const staff = {
     userId,
     clinicId,
     role: ClinicRole.STAFF,
+    active: true,
   };
 
   assert.equal(
