@@ -14,8 +14,9 @@ export const dynamic = "force-dynamic";
 export default async function PatientPortalPage({
   searchParams,
 }: {
-  searchParams: { error?: string };
+  searchParams: Promise<{ error?: string }>;
 }) {
+  const resolvedSearchParams = await searchParams;
   const supabase = await createSupabaseServerClient();
   const result = await supabase.auth.getUser().catch((error: unknown) => {
     if (isExpectedUnauthenticatedAuthError(error)) {
@@ -47,7 +48,7 @@ export default async function PatientPortalPage({
 
         {!isVerified ? (
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-            {searchParams.error === "verification" && (
+            {resolvedSearchParams.error === "verification" && (
               <p className="mb-4 text-sm text-red-700" role="alert">
                 This sign-in link could not be verified. Request a new link and
                 try again.
