@@ -11,7 +11,9 @@ import { exportClinicPatientData } from "@/features/patients/lib/patient-export-
 
 export async function GET(
   _request: NextRequest,
-  { params }: { params: Promise<{ clinicId: string; patientId: string }> },
+  { params }: {
+    params: Promise<{ clinicId: string; patientId: string }>;
+  },
 ) {
   const resolvedParams = await params;
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
