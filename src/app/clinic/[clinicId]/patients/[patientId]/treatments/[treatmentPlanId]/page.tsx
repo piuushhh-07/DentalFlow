@@ -46,7 +46,11 @@ function appointmentClinicDate(date: Date): string {
 }
 
 type TreatmentPlanPageProps = Readonly<{
-  params: Promise<{ clinicId: string; patientId: string; treatmentPlanId: string }>;
+  params: Promise<{
+    clinicId: string;
+    patientId: string;
+    treatmentPlanId: string;
+  }>;
 }>;
 
 export default async function TreatmentPlanPage({
@@ -55,7 +59,10 @@ export default async function TreatmentPlanPage({
   const resolvedParams = await params;
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   const patientId = z.string().uuid().safeParse(resolvedParams.patientId);
-  const treatmentPlanId = z.string().uuid().safeParse(resolvedParams.treatmentPlanId);
+  const treatmentPlanId = z
+    .string()
+    .uuid()
+    .safeParse(resolvedParams.treatmentPlanId);
 
   if (!clinicId.success || !patientId.success || !treatmentPlanId.success) {
     notFound();
