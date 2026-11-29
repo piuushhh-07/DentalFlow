@@ -7,9 +7,9 @@ const eslintConfig = defineConfig([
   ...nextTs,
   {
     rules: {
-      // Existing state-sync effects are retained during this framework-only migration.
-      "react-hooks/set-state-in-effect": "off",
-      "react-hooks/purity": "off",
+      // Existing state-sync effects remain visible as warnings for a follow-up refactor.
+      "react-hooks/set-state-in-effect": "warn",
+      "react-hooks/purity": "warn",
     },
   },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
