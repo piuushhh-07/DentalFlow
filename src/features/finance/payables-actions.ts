@@ -245,7 +245,9 @@ export async function recordVendorBillPayment(
       error instanceof Error &&
       error.message === "VENDOR_BILL_PAYMENT_IDEMPOTENCY_CONFLICT"
     )
-      redirect(financePath(membership.clinicId, "payment-idempotency-conflict"));
+      redirect(
+        financePath(membership.clinicId, "payment-idempotency-conflict"),
+      );
     console.error("Vendor bill payment failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
@@ -257,7 +259,9 @@ export async function recordVendorBillPayment(
   redirect(
     financePath(
       membership.clinicId,
-      paymentResult === "DUPLICATE" ? "payment-already-recorded" : "payment-recorded",
+      paymentResult === "DUPLICATE"
+        ? "payment-already-recorded"
+        : "payment-recorded",
     ),
   );
 }

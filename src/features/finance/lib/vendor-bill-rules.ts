@@ -49,7 +49,8 @@ export function isSameVendorBillPaymentRequest(
 ): boolean {
   return (
     existing.billId === requested.billId &&
-    Math.round(Number(existing.amount.toString()) * 100) === requested.amountMinor &&
+    Math.round(Number(existing.amount.toString()) * 100) ===
+      requested.amountMinor &&
     existing.paymentMethod === requested.paymentMethod &&
     existing.paidAt.getTime() === requested.paidAtTimestamp &&
     existing.reference === requested.reference

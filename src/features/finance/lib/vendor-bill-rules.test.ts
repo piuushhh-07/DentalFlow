@@ -78,15 +78,24 @@ test("accepts an exact vendor bill payment retry and rejects changed details", (
 
   assert.equal(isSameVendorBillPaymentRequest(existing, requested), true);
   assert.equal(
-    isSameVendorBillPaymentRequest(existing, { ...requested, amountMinor: 12551 }),
+    isSameVendorBillPaymentRequest(existing, {
+      ...requested,
+      amountMinor: 12551,
+    }),
     false,
   );
   assert.equal(
-    isSameVendorBillPaymentRequest(existing, { ...requested, billId: "bill-b" }),
+    isSameVendorBillPaymentRequest(existing, {
+      ...requested,
+      billId: "bill-b",
+    }),
     false,
   );
   assert.equal(
-    isSameVendorBillPaymentRequest(existing, { ...requested, reference: "UTR-999" }),
+    isSameVendorBillPaymentRequest(existing, {
+      ...requested,
+      reference: "UTR-999",
+    }),
     false,
   );
 });
