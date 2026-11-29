@@ -24,7 +24,8 @@ function todayInZone(timeZone: string): string {
 const statusMessages: Record<string, string> = {
   created: "Vendor bill saved.",
   "payment-recorded": "Payment recorded and outstanding balance updated.",
-  "payment-duplicate": "This payment submission was already recorded.",
+  "payment-already-recorded": "This payment was already recorded; no duplicate payment was created.",
+  "payment-idempotency-conflict": "This payment request key was already used with different details. Refresh the page and try again.",
   overpayment: "That payment exceeds the remaining bill balance.",
   "void-bill": "Payments cannot be recorded against a void bill.",
   "upgrade-required": "Payables management is not included in your current plan.",
