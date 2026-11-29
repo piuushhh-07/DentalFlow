@@ -1,4 +1,4 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
@@ -38,10 +38,7 @@ export function createPrismaClient(
     throw new Error("DATABASE_URL is required to initialize Prisma.");
   }
 
-  return new PrismaClient<
-    Prisma.PrismaClientOptions,
-    "query" | "warn" | "error"
-  >({
+  return new PrismaClient({
     adapter: new PrismaPg(createPostgresPool(connectionString)),
     log: [
       { emit: "event", level: "query" },
