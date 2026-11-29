@@ -280,7 +280,9 @@ export async function recordDentistPayoutPayment(
       error instanceof Error &&
       error.message === "PAYOUT_PAYMENT_IDEMPOTENCY_CONFLICT"
     )
-      redirect(payoutsPath(membership.clinicId, "payment-idempotency-conflict"));
+      redirect(
+        payoutsPath(membership.clinicId, "payment-idempotency-conflict"),
+      );
     console.error("Dentist payout payment failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
@@ -293,7 +295,9 @@ export async function recordDentistPayoutPayment(
   redirect(
     payoutsPath(
       membership.clinicId,
-      paymentResult === "DUPLICATE" ? "payment-already-recorded" : "payment-recorded",
+      paymentResult === "DUPLICATE"
+        ? "payment-already-recorded"
+        : "payment-recorded",
     ),
   );
 }

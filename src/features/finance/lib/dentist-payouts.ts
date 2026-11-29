@@ -42,7 +42,8 @@ export function isSamePayoutPaymentRequest(
 ): boolean {
   return (
     existing.payoutId === requested.payoutId &&
-    toMinorUnits(existing.amount.toString()) === toMinorUnits(requested.amount) &&
+    toMinorUnits(existing.amount.toString()) ===
+      toMinorUnits(requested.amount) &&
     existing.paymentMethod === requested.paymentMethod &&
     existing.paidAt.toISOString().slice(0, 10) === requested.paidAt &&
     (existing.reference ?? null) === requested.reference
