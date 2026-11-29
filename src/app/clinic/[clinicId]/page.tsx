@@ -46,8 +46,7 @@ import {
 export const dynamic = "force-dynamic";
 
 type ClinicDashboardPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams: { tab?: string; q?: string; page?: string };
+  params: Promise<{ clinicId: string }>;
 }>;
 
 const tabIcons = {
@@ -81,9 +80,9 @@ const dateFormatter = new Intl.DateTimeFormat("en-IN", {
 
 export default async function ClinicDashboardPage({
   params,
-  searchParams,
 }: ClinicDashboardPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
 
   let membership;
