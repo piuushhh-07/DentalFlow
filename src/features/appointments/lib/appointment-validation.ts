@@ -1,4 +1,4 @@
-import { AppointmentStatus } from "@prisma/client";
+import { AppointmentStatus } from "@prisma/client/browser";
 import { z } from "zod";
 
 const clinicDateSchema = z
