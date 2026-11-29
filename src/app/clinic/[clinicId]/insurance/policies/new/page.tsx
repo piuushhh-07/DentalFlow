@@ -18,19 +18,20 @@ import {
 export const dynamic = "force-dynamic";
 
 type NewInsurancePolicyPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams: {
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{
     patientId?: string;
     query?: string;
     error?: string;
-  };
+  }>;
 }>;
 
 export default async function NewInsurancePolicyPage({
   params,
   searchParams,
 }: NewInsurancePolicyPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
   let membership;
   try {
@@ -40,8 +41,8 @@ export default async function NewInsurancePolicyPage({
     throw error;
   }
   const basePath = `/clinic/${membership.clinicId}/insurance/policies/new`;
-  const selectedPatient = searchParams.patientId
-    ? z.string().uuid().safeParse(searchParams.patientId)
+  const selectedPatient = resolvedSearchParams.patientId
+    ? z.string().uuid().safeParse(resolvedSearchParams.patientId)
     : undefined;
   if (selectedPatient && !selectedPatient.success) notFound();
 
@@ -84,7 +85,7 @@ export default async function NewInsurancePolicyPage({
             clinicId={membership.clinicId}
             current="Policies"
           />
-          {searchParams.error && (
+          {resolvedSearchParams.error && (
             <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
               The policy could not be saved. Verify the details and try again.
             </p>
@@ -102,7 +103,7 @@ export default async function NewInsurancePolicyPage({
     );
   }
 
-  const query = (searchParams.query ?? "").trim().slice(0, 100);
+  const query = (resolvedSearchParams.query ?? "").trim().slice(0, 100);
   const patients = await listInsurancePatients(membership.clinicId, query);
   return (
     <AppShell activeSection="insurance" clinicId={membership.clinicId}>
