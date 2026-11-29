@@ -10,11 +10,11 @@ import { PrintPrescriptionButton } from "@/features/prescriptions/components/pri
 import { getClinicPrescription } from "@/features/prescriptions/lib/prescription-repository";
 
 type PrescriptionPageProps = Readonly<{
-  params: {
+  params: Promise<{
     clinicId: string;
     patientId: string;
     prescriptionId: string;
-  };
+  }>;
 }>;
 
 const dateFormatter = new Intl.DateTimeFormat("en-IN", {
@@ -42,9 +42,13 @@ function clinicInitials(name: string) {
 export default async function PrescriptionPage({
   params,
 }: PrescriptionPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
-  const patientId = z.string().uuid().safeParse(params.patientId);
-  const prescriptionId = z.string().uuid().safeParse(params.prescriptionId);
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
+  const patientId = z.string().uuid().safeParse(resolvedParams.patientId);
+  const prescriptionId = z
+    .string()
+    .uuid()
+    .safeParse(resolvedParams.prescriptionId);
   if (!clinicId.success || !patientId.success || !prescriptionId.success) {
     notFound();
   }

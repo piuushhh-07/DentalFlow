@@ -14,9 +14,10 @@ export const dynamic = "force-dynamic";
 
 export default async function EditInsuranceProviderPage({
   params,
-}: Readonly<{ params: { clinicId: string; providerId: string } }>) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
-  const providerId = z.string().uuid().safeParse(params.providerId);
+}: Readonly<{ params: Promise<{ clinicId: string; providerId: string }> }>) {
+  const resolvedParams = await params;
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
+  const providerId = z.string().uuid().safeParse(resolvedParams.providerId);
   if (!clinicId.success || !providerId.success) notFound();
   let membership;
   try {

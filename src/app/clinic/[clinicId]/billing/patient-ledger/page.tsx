@@ -28,9 +28,10 @@ const dateTime = new Intl.DateTimeFormat("en-IN", {
 export default async function PatientBillingWorkspacePage({
   params,
 }: {
-  params: { clinicId: string };
+  params: Promise<{ clinicId: string }>;
 }) {
-  const parsedClinicId = z.string().uuid().safeParse(params.clinicId);
+  const resolvedParams = await params;
+  const parsedClinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedClinicId.success) notFound();
 
   let membership;
