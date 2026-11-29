@@ -5,7 +5,7 @@ import { isExpectedUnauthenticatedAuthError } from "@/features/auth/lib/auth-ses
 import { isLocalDemoEnabled } from "@/features/demo/lib/demo-mode";
 import { getSupabasePublicEnvironment } from "@/lib/supabase/config";
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isDemoRoute = pathname === "/demo" || pathname.startsWith("/demo/");
   const isPublicBookingRoute =
@@ -29,7 +29,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // These routes implement their own access checks (or are intentionally
-  // public), so avoid creating a Supabase client for them in middleware.
+  // public), so avoid creating a Supabase client for them in proxy.
   if (
     isPublicBookingRoute ||
     isPatientPortalRoute ||
