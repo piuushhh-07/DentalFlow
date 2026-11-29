@@ -9,13 +9,13 @@
 
 ### GitHub PR task count
 
-The actual PRs in the tracked range `#140–#240` total **100 PR-sized changes**:
+The actual PRs in the tracked range `#140–#242` total **103 PR-sized changes**:
 
-- **97 merged**
+- **100 merged**
 - **0 open** in this tracked range
-- **3 closed without merge** (#152 — superseded by merged PR #216; #227 — superseded by current-master replacement #232; #229 — superseded by merged current-master replacement #232)
+- **3 closed without merge** (#152 — superseded by merged PR #216; #227 — superseded by merged current-master replacement #232; #229 — superseded by merged current-master replacement #232)
 
-This is a count of actual PRs returned by GitHub for the tracked range, not the numeric range length, not all product tasks, and not a percentage of production readiness. Counts checked against all 100 PR records on 2026-11-29.
+This is a count of actual PRs returned by GitHub across both pagination pages, not the numeric range length, not all product tasks, and not a percentage of production readiness. Counts checked against all 103 PR records on 2026-11-29.
 
 ### Latest verified changes
 
@@ -47,6 +47,8 @@ This is a count of actual PRs returned by GitHub for the tracked range, not the 
 - **PR #238 — dependency security audit:** merged; GitHub Actions run `46175635151` passed; merge commit `31f7f2b527bc54a19ca7943a6a65f9939d65eb3d`.
 - **PR #239 — dependency audit triggers:** merged; GitHub Actions run `46175920544` passed; merge commit `1ca3993cee30a90abd8f8e3fd926b331a9454fa7`. The audit now runs weekly, manually, and when dependency manifests/lockfiles change.
 - **PR #240 — production dependency security blockers:** merged; GitHub Actions run `46176575951` passed on exact head `820e70338e6dc53cc37ea2f3ce34c22003baac56`; merge commit `9794faf4c807291a88cd0647321acfeadf2ab125`. Records the 16-finding dependency audit (including 1 critical overall and 1 critical production finding), identifies unsupported Next.js 14 / Prisma 6 release lines, and promotes the coordinated Next.js/React and Prisma 7 upgrades to P0. This PR changed documentation only; no package versions or lockfiles were modified.
+- **PR #241 — progress tracker refresh:** merged; GitHub Actions run `46231454956` passed on exact head `a1a05c3c4bbecc7fc82e3a932d7df069af727420`; merge commit `5b3950a1e0c34057d09f23bf074331bb8ae57e7a`. This revision corrected the earlier count after checking both GitHub PR-list pages.
+- **PR #242 — cross-clinic finance and inventory relational-integrity tests:** merged; GitHub Actions run `46232300144` passed on exact head `119de971afcb17a81acb973e66aece42cbd534a3`; merge commit `e550f226b429010548686ef957b8a38168eb9ef6`. Adds gated two-clinic disposable-database assertions that mismatched clinic IDs are rejected by composite foreign keys for dentist payouts/payments, vendor bill payments, inventory suppliers/orders/order lines, batches, and stock transactions. These are added test cases; the hosted disposable Supabase suite has not yet been run, so do not count them as executed tenant-isolation evidence.
 - **Dependency audit run #46176207735:** completed successfully on master commit `1ca3993cee30a90abd8f8e3fd926b331a9454fa7`. Full dependency tree: **16 findings** (1 critical, 8 high, 7 moderate). Production-only tree: **6 findings** (1 critical, 5 high). See [the run and 30-day JSON artifact](https://github.com/piuushhh-07/DentalFlow/actions/runs/46176207735). This changes the dependency security baseline to a **P0 launch blocker**; see P0.6 below.
 - **PR #152 — Razorpay streaming body limit:** closed without merge because its long-lived branch became stale and CI did not pass. The same fix was recreated from current master in PR #216, which is merged (head `6d0ff442a377fc131346ffd66652548306ffe137`, merge `5f66a1e13ac024d6441fd21ae52e3ce84849e7b3`). The replacement, not #152, is the completed work item.
 - **Vercel preview builds:** remain rate-limited by the current build quota. This is separate from GitHub Actions and is not treated as source-code failure.
@@ -84,7 +86,7 @@ This is a production configuration gap relative to current master. It is not pro
 
 ### P0.1 Tenant isolation proof — **PARTIAL / NOT CLOSED**
 
-Existing evidence includes server-side membership/role guards, clinic-scoped repositories, composite relationships, selected two-clinic integration assertions, raw SQL audit work, insurance Storage checks, and the #213 Data API grant test across 28 tables. PR #232 has merged a static regression inventory for 30 Server Action modules / 105 exports; PR #231 has merged the complementary static page/loader inventory for 29 clinic-scoped handlers. Neither inventory proves each action or loader's query scope or authorization correctness.
+Existing evidence includes server-side membership/role guards, clinic-scoped repositories, composite relationships, selected two-clinic integration assertions, raw SQL audit work, insurance Storage checks, and the #213 Data API grant test across 28 tables. PR #232 has merged a static regression inventory for 30 Server Action modules / 105 exports; PR #231 has merged the complementary static page/loader inventory for 29 clinic-scoped handlers. PR #242 adds gated composite-FK rejection tests for cross-clinic finance and inventory linked records. Neither inventory nor the new FK tests proves every action/loader query is scoped or that the hosted disposable suite has passed.
 
 Remaining work:
 
@@ -154,8 +156,8 @@ This is an npm advisory inventory, not proof that every listed vulnerability is 
 **Required work:**
 
 1. Create a dedicated dependency-upgrade branch; do not run blanket `npm audit fix --force`.
-2. Upgrade Next.js and React as a coordinated change, targeting the current Active LTS line after checking React, route handlers, middleware, image optimization, build output, and all Playwright flows.
-3. Upgrade Prisma from v6 to supported v7 (not Prisma 8 RC for production). Prisma v7 requires ESM support, an explicit generated-client output/import path, `prisma.config.ts`, a PostgreSQL driver adapter, and deliberate connection-pool/SSL configuration. See [Prisma v7 upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7).
+2. Upgrade Next.js and React as a coordinated change, using a staged Next.js 14 → 15 → 16 path. The current repository still has the `next lint` script, synchronous `cookies()` usage, synchronous `params` / `searchParams` page props, and a `middleware.ts` export; Next.js 16 removes `next lint`, requires async request APIs, and renames the middleware convention to `proxy`. Review all route handlers, middleware/proxy behavior, image configuration, build output, and Playwright flows. See the [Next.js 16 upgrade guide](https://nextjs.org/docs/app/guides/upgrading/version-16).
+3. Upgrade Prisma from v6 to supported v7 (not Prisma 8 RC for production). The current repository has no `prisma.config.ts`, uses the `prisma-client-js` generator without an explicit output, and instantiates `PrismaClient` without a PostgreSQL driver adapter. Prisma v7 requires ESM support, an explicit generated-client output/import path, `prisma.config.ts`, a PostgreSQL driver adapter, and deliberate connection-pool/SSL configuration. See the [Prisma v7 upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7).
 4. Re-run unit, typecheck, lint, Prisma validation, build, disposable Supabase integration, and dedicated staging E2E. Validate the actual runtime connection role and pool limits.
 5. Keep production deployment and production database migrations disabled until the upgraded app has passed review and the user explicitly approves release operations.
 
