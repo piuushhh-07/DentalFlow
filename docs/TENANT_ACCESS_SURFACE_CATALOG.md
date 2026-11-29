@@ -122,3 +122,45 @@ Then extend the catalog to feature repositories, browser Supabase table/RPC acce
 ## Limitations
 
 This document is a file/export inventory from a static repository snapshot. It does not prove that all runtime entry points are included, that every listed export has the correct guard, that every database query is tenant-scoped, or that hosted Supabase RLS/Storage policies behave as expected. It does not certify tenant isolation. The guarded disposable Supabase suite and production-equivalent role/policy inspection are still required.
+
+### Appointment and public-booking Server Actions — initial static review (2026-11-29)
+
+Reviewed source files:
+
+- `src/features/appointments/actions.ts`
+- `src/features/appointments/lib/appointment-repository.ts`
+- `src/features/appointments/patient-cancellation-actions.ts`
+- `src/features/auth/lib/server-auth.ts`
+
+The following entries summarize the identity guard, data scope, and remaining evidence for each export:
+
+- **`createScheduleResourceAction`** — OWNER membership; submitted clinic ID is checked by `requireClinicRole`. Repository creates dentist/chair with the verified membership clinic ID. Static trace reviewed; forged-clinic and STAFF-denial action tests are not evidenced.
+- **`renameScheduleResourceAction`** — OWNER membership. Update predicates include resource ID and verified clinic ID. Static trace reviewed; cross-clinic ID and role-denial tests are not evidenced.
+- **`setScheduleResourceActiveAction`** — OWNER membership. Update predicates include resource ID and verified clinic ID. Static trace reviewed; cross-clinic ID and role-denial tests are not evidenced.
+- **`createPublicBookingRequestAction`** — Intentionally unauthenticated public entry; validates schema, honeypot, enabled clinic slug, time window, and request limits. Clinic ID is resolved server-side from the public slug; dentist/chair are re-read as active resources for that clinic; request, idempotency, and rate-limit predicates include clinic ID and phone. Static trace reviewed; hosted abuse/rate-limit and two-clinic resource tests remain unexecuted.
+- **`updatePublicBookingEnabledAction`** — OWNER membership. Clinic update uses the verified membership clinic ID. Static trace reviewed; action-boundary role and forged-clinic tests are not evidenced.
+- **`approveAppointmentRequestAction`** — Active clinic membership; STAFF and OWNER are both admitted by the membership-only guard. Request lookup, dentist/chair validation, patient lookup/create, capacity checks, conflict scan, and appointment creation all use the verified clinic ID. Static trace reviewed; confirm intended STAFF approval permission and add action-boundary cross-clinic tests.
+- **`rejectAppointmentRequestAction`** — Active clinic membership. Conditional request update includes request ID, clinic ID, and PENDING status. Static trace reviewed; verify intended STAFF rejection permission and add action-boundary tests.
+- **`createAppointmentAction`** — Active clinic membership; clinic ID from the form is only a requested membership selector. Repository validates patient ID and clinic ID, optional treatment visit/plan and clinic ID, active dentist/chair and clinic ID, and clinic-scoped scheduling conflicts before insert. Static trace reviewed; forged-clinic, wrong-patient, wrong-visit, and wrong-resource action tests are not evidenced.
+- **`updateAppointmentAction`** — Active clinic membership. Existing appointment lookup and update include appointment ID and clinic ID; linked patient/visit/resources and conflict queries are clinic-scoped. Static trace reviewed; cross-clinic linked-ID action tests are not evidenced.
+- **`updateAppointmentStatusAction`** — Active clinic membership. Existing appointment lookup and conditional update include appointment ID and clinic ID; status transition is checked before update. Static trace reviewed; cross-clinic ID and transition action tests are not evidenced.
+- **`loadAppointmentOptionsAction`** — Validates requested clinic UUID and requires active membership. Patient and treatment-visit lists filter by verified clinic ID; visit query also excludes completed/cancelled visits and cancelled plans. Static trace reviewed; forged-clinic action test is not evidenced.
+- **`requestPatientAppointmentCancellation`** — Patient portal session; requires verified email and enabled, non-archived patient record. Patient is resolved by normalized email and related appointment; a second appointment lookup requires appointment ID, resolved patient ID, and clinic ID. Request stores those same clinic/patient/appointment IDs. Static trace reviewed; wrong-email, cross-clinic appointment, and duplicate-request action tests are not evidenced.
+- **`reviewPatientAppointmentCancellationRequest`** — Active clinic membership. Pending request lookup/update include request ID and verified clinic ID; approved cancellation additionally checks appointment ID, clinic ID, patient ID, and eligible status/time. Static trace reviewed; confirm intended STAFF review permission and add cross-clinic/concurrent-review tests.
+
+Repository trace observations:
+
+- Appointment create/update transactions use clinic-scoped advisory lock keys and serializable transactions; scheduling conflict scans filter by clinic ID.
+- Patient validation requires patient ID + clinic ID and excludes archived patients. When a treatment visit is supplied, its plan and visit are both constrained to the same clinic and valid statuses.
+- Dentist and chair validation requires each resource ID + clinic ID + active state.
+- Public booking resolves the tenant from the public slug, then independently validates submitted dentist/chair IDs against that tenant. Public request idempotency and phone rate-limit lookups are clinic-scoped.
+- Appointment request approval/rejection are clinic-scoped. Approval creates/reuses a patient only within that clinic and creates the appointment with the same clinic ID.
+- Cancellation portal requests derive patient identity from the authenticated verified email rather than a caller-supplied clinic ID; clinic staff review uses the verified membership clinic ID.
+- No source-level cross-clinic predicate omission was identified in the reviewed repository paths. This is a static trace only, not proof of database constraints, action-boundary enforcement, or hosted behavior.
+
+Follow-up evidence still required:
+
+1. Add Server Action boundary tests for all 13 exports, including forged clinic IDs, Clinic A record IDs supplied under Clinic B, STAFF/OWNER authorization, and unchanged persisted state after denied writes.
+2. Decide/document whether STAFF may approve/reject public booking requests and review patient cancellation requests; current code permits any active member for those three review operations.
+3. Run the existing guarded two-clinic disposable Supabase suite and dedicated staging E2E with synthetic users only. PR #222's public-booking resource-ID test is test coverage, not evidence of hosted execution.
+4. Keep this group marked as statically reviewed only until the above evidence exists.
