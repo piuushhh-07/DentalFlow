@@ -47,7 +47,7 @@ export const dynamic = "force-dynamic";
 
 type ClinicDashboardPageProps = Readonly<{
   params: Promise<{ clinicId: string }>;
-  searchParams: Promise<{ tab?: string; query?: string; page?: string }>;
+  searchParams: Promise<{ tab?: string; q?: string; page?: string }>;
 }>;
 
 const tabIcons = {
