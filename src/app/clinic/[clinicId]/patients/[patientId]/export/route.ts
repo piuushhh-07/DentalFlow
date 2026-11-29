@@ -7,7 +7,9 @@ import {
   ClinicRoleDeniedError,
 } from "@/features/auth/lib/authorization";
 import { requireClinicRole } from "@/features/auth/lib/server-auth";
-import { exportClinicPatientData } from "@/features/patients/lib/patient-export-repository";
+import {
+  exportClinicPatientData,
+} from "@/features/patients/lib/patient-export-repository";
 
 export async function GET(
   _request: NextRequest,
@@ -19,7 +21,10 @@ export async function GET(
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   const patientId = z.string().uuid().safeParse(resolvedParams.patientId);
   if (!clinicId.success || !patientId.success) {
-    return NextResponse.json({ error: "Patient record not found." }, { status: 404 });
+    return NextResponse.json(
+      { error: "Patient record not found." },
+      { status: 404 },
+    );
   }
 
   try {
@@ -42,7 +47,8 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="dentalflow-patient-${patientId.data}-export.json"`,
+        "Content-Disposition":
+          `attachment; filename="dentalflow-patient-${patientId.data}-export.json"`,
         "Cache-Control": "private, no-store, max-age=0",
         "X-Content-Type-Options": "nosniff",
       },
@@ -52,7 +58,10 @@ export async function GET(
       return NextResponse.json({ error: "Patient record not found." }, { status: 404 });
     }
     if (error instanceof ClinicRoleDeniedError) {
-      return NextResponse.json({ error: "Owner access is required." }, { status: 403 });
+      return NextResponse.json(
+        { error: "Owner access is required." },
+        { status: 403 },
+      );
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       console.error("Patient data export failed.", { code: error.code });
