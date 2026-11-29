@@ -15,15 +15,15 @@ import { listClinicPatients } from "@/features/patients/lib/patient-repository";
 import { measureServerOperation } from "@/lib/performance/server-timing";
 
 type PatientListPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams: {
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{
     q?: string;
     page?: string;
     created?: string;
     updated?: string;
     deleted?: string;
     view?: string;
-  };
+  }>;
 }>;
 
 const dateFormatter = new Intl.DateTimeFormat("en-IN", {
@@ -35,7 +35,11 @@ export default async function PatientListPage({
   params,
   searchParams,
 }: PatientListPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
 
   if (!clinicId.success) {
     notFound();
@@ -54,12 +58,12 @@ export default async function PatientListPage({
   }
 
   const parsedSearch = patientSearchSchema.safeParse({
-    query: searchParams.q,
-    page: searchParams.page,
+    query: resolvedSearchParams.q,
+    page: resolvedSearchParams.page,
   });
   const query = parsedSearch.success ? parsedSearch.data.query : "";
   const requestedPage = parsedSearch.success ? parsedSearch.data.page : 1;
-  const showingArchived = searchParams.view === "archived";
+  const showingArchived = resolvedSearchParams.view === "archived";
   const { patients, pagination } = await measureServerOperation(
     "patients.directory_query",
     () =>
