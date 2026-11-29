@@ -60,7 +60,6 @@ The production snapshot in `docs/PRODUCTION_SECURITY_AUDIT_2026-11-28.md` record
 
 The matching migration exists in master and is also pending in staging. It revokes all privileges on those three tables from `anon`, `authenticated`, and `service_role`. Do not apply it to staging or production without explicit approval and a reviewed runtime-access plan. The app's deployed Prisma role/connection path has not yet been proven from the production SQL inspection session.
 
-
 ### Current execution blocker — disposable integration target
 
 The connected Supabase project inventory was checked on 2026-11-29. The dedicated `dataflow-integration-test` project (`pblfnciayttdfpzkjutj`) is currently `INACTIVE`; staging and production are both active and are explicitly excluded as test targets. The guarded GitHub workflow in `.github/workflows/disposable-supabase-integration.yml` is manual-only, master-only, requires the `confirm_disposable_target=yes` input and ten `disposable-integration` environment secrets, and runs diagnose → prepare → two-clinic tests. The current GitHub integration does not expose a workflow-dispatch action, so no run was started. Do not restore the paused project (which may incur charges) or substitute staging/production without explicit authorization. Hosted two-clinic verification remains **BLOCKED**, not passed.
