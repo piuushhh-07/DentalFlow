@@ -1446,14 +1446,18 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           .select("id")
           .eq("id", subscriptionA.id);
         assert.ok(
-          clinicBSubscriptionReadError || !clinicBVisibleSubscription?.length,
+          clinicBSubscriptionReadError,
+          "Authenticated Data API clients must not read billing subscriptions.",
         );
         const { data: clinicBVisiblePayment, error: clinicBPaymentReadError } =
           await supabaseB
             .from("billing_payments")
             .select("id")
             .eq("clinicId", clinicAId);
-        assert.ok(clinicBPaymentReadError || !clinicBVisiblePayment?.length);
+        assert.ok(
+          clinicBPaymentReadError,
+          "Authenticated Data API clients must not read billing payments.",
+        );
         const {
           data: clinicBOwnSubscription,
           error: clinicBOwnSubscriptionError,
@@ -1461,30 +1465,28 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           .from("clinic_subscriptions")
           .select("id")
           .eq("id", subscriptionB.id);
-        assert.ifError(clinicBOwnSubscriptionError);
-        assert.equal(clinicBOwnSubscription?.length, 1);
+        assert.ok(
+          clinicBOwnSubscriptionError,
+          "Even clinic owners must use the server-side billing repository instead of the Data API.",
+        );
 
         const { data: clinicAVisiblePlan, error: clinicAPlanReadError } =
           await supabaseA
             .from("billing_plan_versions")
             .select("id, code, availableForSale")
             .eq("id", billingPlan.id);
-        assert.ifError(clinicAPlanReadError);
         assert.ok(
-          clinicAVisiblePlan?.some(
-            (plan) => plan.id === billingPlan.id && plan.availableForSale,
-          ),
-          "Authenticated clinics must be able to read an available billing plan.",
+          clinicAPlanReadError,
+          "Authenticated clients must not read the server-managed billing catalogue through the Data API.",
         );
         const { data: clinicBVisiblePlan, error: clinicBPlanReadError } =
           await supabaseB
             .from("billing_plan_versions")
             .select("id")
             .eq("id", billingPlan.id);
-        assert.ifError(clinicBPlanReadError);
         assert.ok(
-          clinicBVisiblePlan?.some((plan) => plan.id === billingPlan.id),
-          "The shared billing catalogue must be readable across clinics.",
+          clinicBPlanReadError,
+          "The shared billing catalogue must remain server-side and unavailable through the Data API.",
         );
 
         const { data: browserUpdatedPlan, error: browserPlanUpdateError } =
@@ -1584,10 +1586,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             .from("billing_payments")
             .select("id")
             .eq("clinicId", clinicBId);
-        assert.ifError(clinicBOwnPaymentError);
         assert.ok(
-          clinicBOwnPayment?.some((payment) => payment.id === paymentForB),
-          "Clinic B must be able to read its own billing payment.",
+          clinicBOwnPaymentError,
+          "Authenticated clients must not read billing payments through the Data API, including their own clinic's records.",
         );
 
         const {
