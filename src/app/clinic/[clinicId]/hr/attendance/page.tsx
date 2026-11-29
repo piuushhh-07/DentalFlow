@@ -41,10 +41,11 @@ function timeValue(value: Date | null, timeZone: string): string {
 export default async function StaffAttendancePage({
   params, searchParams,
 }: {
-  params: { clinicId: string };
-  searchParams?: { date?: string; status?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams?: Promise<{ date?: string; status?: string }>;
 }) {
-  const parsed = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
 
   let owner;
@@ -63,7 +64,7 @@ export default async function StaffAttendancePage({
   if (!clinic) notFound();
 
   const today = clinicToday(clinic.timeZone);
-  const requestedDate = searchParams?.date;
+  const requestedDate = resolvedSearchParams?.date;
   const parsedRequestedDate =
     typeof requestedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
       ? new Date(`${requestedDate}T00:00:00.000Z`)
@@ -108,7 +109,7 @@ export default async function StaffAttendancePage({
   }, {} as Record<StaffAttendanceStatus, number>);
   const recorded = records.length;
   const pending = Math.max(0, staff.length - recorded);
-  const message = searchParams?.status ? messages[searchParams.status] : undefined;
+  const message = resolvedSearchParams?.status ? messages[resolvedSearchParams.status] : undefined;
 
   return (
     <AppShell activeSection="team" clinicId={owner.clinicId}>
