@@ -33,8 +33,9 @@ const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR",
 
 export default async function InventoryProcurementPage({
   params, searchParams,
-}: { params: { clinicId: string }; searchParams?: { status?: string } }) {
-  const parsed = z.string().uuid().safeParse(params.clinicId);
+}: { params: Promise<{ clinicId: string }>; searchParams?: Promise<{ status?: string }> }) {
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
   let membership;
   try { membership = await requireClinicMembership(parsed.data); }
@@ -60,7 +61,7 @@ export default async function InventoryProcurementPage({
   ]);
   if (!clinic) notFound();
   const canManage = membership.role === "OWNER";
-  const statusMessage = searchParams?.status ? messages[searchParams.status] : undefined;
+  const statusMessage = resolvedSearchParams?.status ? messages[resolvedSearchParams.status] : undefined;
 
   return (
     <AppShell activeSection="inventory" clinicId={membership.clinicId}>
