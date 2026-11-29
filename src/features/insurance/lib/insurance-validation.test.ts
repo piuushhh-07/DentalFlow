@@ -298,5 +298,4 @@ describe("insurance validation", () => {
       null,
     );
   });
-
 });
