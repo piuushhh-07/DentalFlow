@@ -56,10 +56,11 @@ export default async function PayablesPage({
   params,
   searchParams,
 }: {
-  params: { clinicId: string };
-  searchParams?: { status?: string };
+  params: Promise<{ clinicId: string }>;
+  searchParams?: Promise<{ status?: string }>;
 }) {
-  const parsed = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const parsed = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsed.success) notFound();
   let membership;
   try {
@@ -134,8 +135,8 @@ export default async function PayablesPage({
   const overdue = openRows.filter((bill) => bill.daysOverdue > 0);
   const overdueTotal = overdue.reduce((sum, bill) => sum + bill.balance, 0);
   const canManage = membership.role === "OWNER";
-  const message = searchParams?.status
-    ? statusMessages[searchParams.status]
+  const message = resolvedSearchParams?.status
+    ? statusMessages[resolvedSearchParams.status]
     : undefined;
 
   return (
