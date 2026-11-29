@@ -29,6 +29,9 @@
       ],
       "@prisma/client": [
         "./src/generated/prisma/client"
+      ],
+      "@prisma/client/browser": [
+        "./src/generated/prisma/browser"
       ]
     }
   },
