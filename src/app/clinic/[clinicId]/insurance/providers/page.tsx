@@ -14,22 +14,26 @@ import { listInsuranceProvidersPage } from "@/features/insurance/lib/insurance-r
 export const dynamic = "force-dynamic";
 
 type InsuranceProvidersPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams: {
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{
     query?: string;
     created?: string;
     updated?: string;
     archived?: string;
     error?: string;
     page?: string;
-  };
+  }>;
 }>;
 
 export default async function InsuranceProvidersPage({
   params,
   searchParams,
 }: InsuranceProvidersPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
   let membership;
   try {
@@ -38,13 +42,13 @@ export default async function InsuranceProvidersPage({
     if (error instanceof ClinicAccessDeniedError) notFound();
     throw error;
   }
-  const query = (searchParams.query ?? "").trim().slice(0, 100);
+  const query = (resolvedSearchParams.query ?? "").trim().slice(0, 100);
   const requestedPage = z.coerce
     .number()
     .int()
     .min(1)
     .catch(1)
-    .parse(searchParams.page);
+    .parse(resolvedSearchParams.page);
   const { providers, pagination } = await listInsuranceProvidersPage(
     membership.clinicId,
     query,
@@ -87,7 +91,7 @@ export default async function InsuranceProvidersPage({
             current="Providers"
           />
         </div>
-        {searchParams.error && (
+        {resolvedSearchParams.error && (
           <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             The provider could not be saved. Check the details and try again.
           </p>

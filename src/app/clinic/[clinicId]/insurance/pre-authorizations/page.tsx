@@ -23,20 +23,24 @@ const dateFormatter = new Intl.DateTimeFormat("en-IN", {
 });
 
 type PreAuthorizationsPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams: {
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{
     query?: string;
     created?: string;
     updated?: string;
     page?: string;
-  };
+  }>;
 }>;
 
 export default async function PreAuthorizationsPage({
   params,
   searchParams,
 }: PreAuthorizationsPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
   let membership;
   try {
@@ -45,13 +49,13 @@ export default async function PreAuthorizationsPage({
     if (error instanceof ClinicAccessDeniedError) notFound();
     throw error;
   }
-  const query = (searchParams.query ?? "").trim().slice(0, 100);
+  const query = (resolvedSearchParams.query ?? "").trim().slice(0, 100);
   const requestedPage = z.coerce
     .number()
     .int()
     .min(1)
     .catch(1)
-    .parse(searchParams.page);
+    .parse(resolvedSearchParams.page);
   const { requests, pagination } = await listInsurancePreAuthorizationsPage(
     membership.clinicId,
     query,

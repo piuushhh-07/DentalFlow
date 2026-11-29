@@ -24,20 +24,24 @@ const amountFormatter = new Intl.NumberFormat("en-IN", {
 });
 
 type InsurancePoliciesPageProps = Readonly<{
-  params: { clinicId: string };
-  searchParams: {
+  params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{
     query?: string;
     created?: string;
     error?: string;
     page?: string;
-  };
+  }>;
 }>;
 
 export default async function InsurancePoliciesPage({
   params,
   searchParams,
 }: InsurancePoliciesPageProps) {
-  const clinicId = z.string().uuid().safeParse(params.clinicId);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
   let membership;
   try {
@@ -46,13 +50,13 @@ export default async function InsurancePoliciesPage({
     if (error instanceof ClinicAccessDeniedError) notFound();
     throw error;
   }
-  const query = (searchParams.query ?? "").trim().slice(0, 100);
+  const query = (resolvedSearchParams.query ?? "").trim().slice(0, 100);
   const requestedPage = z.coerce
     .number()
     .int()
     .min(1)
     .catch(1)
-    .parse(searchParams.page);
+    .parse(resolvedSearchParams.page);
   const { policies, pagination } = await listInsurancePoliciesPage(
     membership.clinicId,
     query,
@@ -79,7 +83,9 @@ export default async function InsurancePoliciesPage({
               Patient policies
             </h1>
             <p className="mt-2 text-sm text-slate-600">
-              Review policy dates, product identifiers, dental coverage verification and waiting-period details from the actual policy documents.
+              Review policy dates, product identifiers, dental coverage
+              verification and waiting-period details from the actual policy
+              documents.
             </p>
           </div>
           <Link
@@ -96,7 +102,7 @@ export default async function InsurancePoliciesPage({
             current="Policies"
           />
         </div>
-        {searchParams.error && (
+        {resolvedSearchParams.error && (
           <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             The policy could not be saved. Verify the patient, provider and
             dates.
@@ -178,21 +184,32 @@ export default async function InsurancePoliciesPage({
                           : ""}
                       </p>
                       <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                        <span className={`rounded-full px-2 py-1 font-medium ${
-                          policy.dentalCoverageStatus === "COVERED" || policy.dentalCoverageStatus === "OPD_ADDON"
-                            ? "bg-emerald-50 text-emerald-800"
-                            : policy.dentalCoverageStatus === "NOT_VERIFIED"
-                              ? "bg-amber-50 text-amber-800"
-                              : "bg-slate-100 text-slate-700"
-                        }`}>
-                          Dental: {policy.dentalCoverageStatus.replaceAll("_", " ").toLowerCase()}
+                        <span
+                          className={`rounded-full px-2 py-1 font-medium ${
+                            policy.dentalCoverageStatus === "COVERED" ||
+                            policy.dentalCoverageStatus === "OPD_ADDON"
+                              ? "bg-emerald-50 text-emerald-800"
+                              : policy.dentalCoverageStatus === "NOT_VERIFIED"
+                                ? "bg-amber-50 text-amber-800"
+                                : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          Dental:{" "}
+                          {policy.dentalCoverageStatus
+                            .replaceAll("_", " ")
+                            .toLowerCase()}
                         </span>
-                        <span className={`rounded-full px-2 py-1 font-medium ${
-                          policy.customerInformationSheetReceived
-                            ? "bg-emerald-50 text-emerald-800"
-                            : "bg-amber-50 text-amber-800"
-                        }`}>
-                          CIS {policy.customerInformationSheetReceived ? "recorded" : "not recorded"}
+                        <span
+                          className={`rounded-full px-2 py-1 font-medium ${
+                            policy.customerInformationSheetReceived
+                              ? "bg-emerald-50 text-emerald-800"
+                              : "bg-amber-50 text-amber-800"
+                          }`}
+                        >
+                          CIS{" "}
+                          {policy.customerInformationSheetReceived
+                            ? "recorded"
+                            : "not recorded"}
                         </span>
                         {policy.preExistingWaitingMonths !== null && (
                           <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-700">
