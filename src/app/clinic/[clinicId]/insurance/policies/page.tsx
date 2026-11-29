@@ -37,7 +37,10 @@ export default async function InsurancePoliciesPage({
   params,
   searchParams,
 }: InsurancePoliciesPageProps) {
-  const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
   let membership;
@@ -80,7 +83,9 @@ export default async function InsurancePoliciesPage({
               Patient policies
             </h1>
             <p className="mt-2 text-sm text-slate-600">
-              Review policy dates, product identifiers, dental coverage verification and waiting-period details from the actual policy documents.
+              Review policy dates, product identifiers, dental coverage
+              verification and waiting-period details from the actual policy
+              documents.
             </p>
           </div>
           <Link
@@ -179,21 +184,32 @@ export default async function InsurancePoliciesPage({
                           : ""}
                       </p>
                       <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                        <span className={`rounded-full px-2 py-1 font-medium ${
-                          policy.dentalCoverageStatus === "COVERED" || policy.dentalCoverageStatus === "OPD_ADDON"
-                            ? "bg-emerald-50 text-emerald-800"
-                            : policy.dentalCoverageStatus === "NOT_VERIFIED"
-                              ? "bg-amber-50 text-amber-800"
-                              : "bg-slate-100 text-slate-700"
-                        }`}>
-                          Dental: {policy.dentalCoverageStatus.replaceAll("_", " ").toLowerCase()}
+                        <span
+                          className={`rounded-full px-2 py-1 font-medium ${
+                            policy.dentalCoverageStatus === "COVERED" ||
+                            policy.dentalCoverageStatus === "OPD_ADDON"
+                              ? "bg-emerald-50 text-emerald-800"
+                              : policy.dentalCoverageStatus === "NOT_VERIFIED"
+                                ? "bg-amber-50 text-amber-800"
+                                : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          Dental:{" "}
+                          {policy.dentalCoverageStatus
+                            .replaceAll("_", " ")
+                            .toLowerCase()}
                         </span>
-                        <span className={`rounded-full px-2 py-1 font-medium ${
-                          policy.customerInformationSheetReceived
-                            ? "bg-emerald-50 text-emerald-800"
-                            : "bg-amber-50 text-amber-800"
-                        }`}>
-                          CIS {policy.customerInformationSheetReceived ? "recorded" : "not recorded"}
+                        <span
+                          className={`rounded-full px-2 py-1 font-medium ${
+                            policy.customerInformationSheetReceived
+                              ? "bg-emerald-50 text-emerald-800"
+                              : "bg-amber-50 text-amber-800"
+                          }`}
+                        >
+                          CIS{" "}
+                          {policy.customerInformationSheetReceived
+                            ? "recorded"
+                            : "not recorded"}
                         </span>
                         {policy.preExistingWaitingMonths !== null && (
                           <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-700">
