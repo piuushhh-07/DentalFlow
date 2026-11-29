@@ -33,7 +33,10 @@ export default async function PatientPortalPage({
     isVerified && email ? await listPatientPortalRecords(email) : [];
 
   return (
-    <main id="patient-portal-document" className="min-h-screen bg-slate-50 px-4 py-10 sm:px-6">
+    <main
+      id="patient-portal-document"
+      className="min-h-screen bg-slate-50 px-4 py-10 sm:px-6"
+    >
       <div className="mx-auto max-w-3xl">
         <header className="mb-6">
           <p className="text-sm font-semibold text-teal-800">DentalFlow</p>
@@ -210,7 +213,8 @@ export default async function PatientPortalPage({
                         </p>
                       ) : (
                         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                          {patient.recentAppointments.map((appointment, index) => (
+                          {patient.recentAppointments.map(
+                            (appointment, index) => (
                             <li
                               className="rounded-lg bg-slate-50 p-3 text-sm"
                               key={`${appointment.scheduledAt.toISOString()}-${index}`}
@@ -229,7 +233,8 @@ export default async function PatientPortalPage({
                                 {appointment.status.replaceAll("_", " ").toLowerCase()}
                               </p>
                             </li>
-                          ))}
+                            ),
+                          )}
                         </ul>
                       )}
                     </div>
@@ -309,7 +314,8 @@ export default async function PatientPortalPage({
                         </p>
                       ) : (
                         <ul className="mt-3 space-y-3">
-                          {patient.digitalPrescriptions.map((prescription, index) => (
+                          {patient.digitalPrescriptions.map(
+                            (prescription, index) => (
                             <li
                               className="rounded-lg border border-slate-100 p-4"
                               key={`${prescription.prescriptionDate.toISOString()}-${index}`}
@@ -336,7 +342,8 @@ export default async function PatientPortalPage({
                               )}
                               {prescription.medicines.length > 0 && (
                                 <ul className="mt-3 space-y-2">
-                                  {prescription.medicines.map((medicine, medicineIndex) => (
+                                  {prescription.medicines.map(
+                                    (medicine, medicineIndex) => (
                                     <li
                                       className="rounded-md bg-slate-50 p-3 text-sm"
                                       key={`${medicine.medicineName}-${medicineIndex}`}
@@ -356,7 +363,8 @@ export default async function PatientPortalPage({
                                         </p>
                                       )}
                                     </li>
-                                  ))}
+                                    ),
+                                  )}
                                 </ul>
                               )}
                               {prescription.additionalAdvice && (
@@ -381,7 +389,8 @@ export default async function PatientPortalPage({
                                   : ""}
                               </p>
                             </li>
-                          ))}
+                            ),
+                          )}
                         </ul>
                       )}
                     </div>
