@@ -13,7 +13,7 @@ import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
 
-type BranchTrendsPageProps = Readonly<{ params: { clinicId: string } }>;
+type BranchTrendsPageProps = Readonly<{ params: Promise<{ clinicId: string }> }>;
 
 const currency = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -39,7 +39,8 @@ function safeCount(value: number): number {
 }
 
 export default async function BranchTrendsPage({ params }: BranchTrendsPageProps) {
-  const parsedId = z.string().uuid().safeParse(params.clinicId);
+  const resolvedParams = await params;
+  const parsedId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedId.success) notFound();
 
   let owner;
