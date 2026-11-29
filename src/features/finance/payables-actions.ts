@@ -21,6 +21,7 @@ import { toMinorUnits } from "@/features/finance/lib/dentist-payouts";
 import {
   evaluateVendorBillPayment,
   getVendorBillStatus,
+  isSameVendorBillPaymentRequest,
 } from "@/features/finance/lib/vendor-bill-rules";
 import { prisma } from "@/lib/db/prisma";
 
@@ -131,8 +132,9 @@ export async function recordVendorBillPayment(
   const membership = await requireClinicRole(parsed.data.clinicId, [
     ClinicRole.OWNER,
   ]);
+  let paymentResult: "DUPLICATE" | "CREATED";
   try {
-    await prisma.$transaction(async (tx) => {
+    paymentResult = await prisma.$transaction(async (tx) => {
       await assertFeatureEnabled(tx, membership.clinicId, "expenseManagement");
       const clinic = await tx.clinic.findUnique({
         where: { id: membership.clinicId },
@@ -143,10 +145,6 @@ export async function recordVendorBillPayment(
       await tx.$queryRaw`
         SELECT pg_advisory_xact_lock(hashtextextended(${requestLockKey}, 0)) IS NULL
       `;
-      const lockKey = `vendor-bill-payment:${membership.clinicId}:${parsed.data.billId}`;
-      await tx.$queryRaw`
-        SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NULL
-      `;
       const existingPayment = await tx.vendorBillPayment.findUnique({
         where: {
           clinicId_idempotencyKey: {
@@ -154,29 +152,52 @@ export async function recordVendorBillPayment(
             idempotencyKey: parsed.data.idempotencyKey,
           },
         },
-        select: { id: true },
+        select: {
+          billId: true,
+          amount: true,
+          paymentMethod: true,
+          paidAt: true,
+          reference: true,
+        },
       });
+      const paymentAmount = new Prisma.Decimal(parsed.data.amount);
+      const paidAt = midpointOfLocalDate(parsed.data.paidAt, clinic.timeZone);
+      if (existingPayment) {
+        if (
+          !isSameVendorBillPaymentRequest(existingPayment, {
+            billId: parsed.data.billId,
+            amountMinor: toMinorUnits(paymentAmount.toString()),
+            paymentMethod: parsed.data.paymentMethod,
+            paidAtTimestamp: paidAt.getTime(),
+            reference: parsed.data.reference || null,
+          })
+        ) {
+          throw new Error("VENDOR_BILL_PAYMENT_IDEMPOTENCY_CONFLICT");
+        }
+        return "DUPLICATE" as const;
+      }
+
+      const lockKey = `vendor-bill-payment:${membership.clinicId}:${parsed.data.billId}`;
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NULL
+      `;
       const bill = await tx.vendorBill.findFirst({
         where: { id: parsed.data.billId, clinicId: membership.clinicId },
         select: { id: true, amount: true, status: true },
       });
       if (!bill) throw new Error("VENDOR_BILL_NOT_FOUND");
-      const paymentAmount = new Prisma.Decimal(parsed.data.amount);
       const paid = await tx.vendorBillPayment.aggregate({
         where: { billId: bill.id, clinicId: membership.clinicId },
         _sum: { amount: true },
       });
       const alreadyPaid = paid._sum.amount ?? new Prisma.Decimal(0);
       const paymentDecision = evaluateVendorBillPayment({
-        isDuplicate: existingPayment !== null,
+        isDuplicate: false,
         isVoid: bill.status === VendorBillStatus.VOID,
         totalMinor: toMinorUnits(bill.amount.toString()),
         paidMinor: toMinorUnits(alreadyPaid.toString()),
         paymentMinor: toMinorUnits(paymentAmount.toString()),
       });
-      if (paymentDecision === "DUPLICATE") {
-        throw new Error("VENDOR_BILL_PAYMENT_DUPLICATE");
-      }
       if (paymentDecision === "VOID") throw new Error("VENDOR_BILL_VOID");
       if (paymentDecision === "OVERPAYMENT") {
         throw new Error("VENDOR_BILL_OVERPAYMENT");
@@ -189,7 +210,7 @@ export async function recordVendorBillPayment(
           idempotencyKey: parsed.data.idempotencyKey,
           amount: paymentAmount,
           paymentMethod: parsed.data.paymentMethod,
-          paidAt: midpointOfLocalDate(parsed.data.paidAt, clinic.timeZone),
+          paidAt,
           reference: parsed.data.reference || null,
           notes: parsed.data.notes || null,
         },
@@ -209,6 +230,7 @@ export async function recordVendorBillPayment(
           ),
         },
       });
+      return "CREATED" as const;
     });
   } catch (error) {
     if (error instanceof BillingFeatureUnavailableError)
@@ -221,9 +243,11 @@ export async function recordVendorBillPayment(
       redirect(financePath(membership.clinicId, "void-bill"));
     if (
       error instanceof Error &&
-      error.message === "VENDOR_BILL_PAYMENT_DUPLICATE"
+      error.message === "VENDOR_BILL_PAYMENT_IDEMPOTENCY_CONFLICT"
     )
-      redirect(financePath(membership.clinicId, "payment-duplicate"));
+      redirect(
+        financePath(membership.clinicId, "payment-idempotency-conflict"),
+      );
     console.error("Vendor bill payment failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
@@ -232,5 +256,12 @@ export async function recordVendorBillPayment(
   revalidatePath(`/clinic/${membership.clinicId}/finance/payables`);
   revalidatePath(`/clinic/${membership.clinicId}/finance/cashbook`);
   revalidatePath(`/clinic/${membership.clinicId}/expenses`);
-  redirect(financePath(membership.clinicId, "payment-recorded"));
+  redirect(
+    financePath(
+      membership.clinicId,
+      paymentResult === "DUPLICATE"
+        ? "payment-already-recorded"
+        : "payment-recorded",
+    ),
+  );
 }

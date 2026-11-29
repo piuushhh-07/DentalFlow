@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   evaluateVendorBillPayment,
   getVendorBillStatus,
+  isSameVendorBillPaymentRequest,
 } from "./vendor-bill-rules";
 
 test("derives open, partial, and paid states from ledger totals", () => {
@@ -56,5 +57,45 @@ test("rejects duplicate submissions and payments against void bills", () => {
       paymentMinor: 1000,
     }),
     "VOID",
+  );
+});
+
+test("accepts an exact vendor bill payment retry and rejects changed details", () => {
+  const existing = {
+    billId: "bill-a",
+    amount: { toString: () => "125.50" },
+    paymentMethod: "BANK_TRANSFER",
+    paidAt: new Date("2026-11-29T06:30:00.000Z"),
+    reference: "UTR-123",
+  };
+  const requested = {
+    billId: "bill-a",
+    amountMinor: 12550,
+    paymentMethod: "BANK_TRANSFER",
+    paidAtTimestamp: new Date("2026-11-29T06:30:00.000Z").getTime(),
+    reference: "UTR-123",
+  };
+
+  assert.equal(isSameVendorBillPaymentRequest(existing, requested), true);
+  assert.equal(
+    isSameVendorBillPaymentRequest(existing, {
+      ...requested,
+      amountMinor: 12551,
+    }),
+    false,
+  );
+  assert.equal(
+    isSameVendorBillPaymentRequest(existing, {
+      ...requested,
+      billId: "bill-b",
+    }),
+    false,
+  );
+  assert.equal(
+    isSameVendorBillPaymentRequest(existing, {
+      ...requested,
+      reference: "UTR-999",
+    }),
+    false,
   );
 });
