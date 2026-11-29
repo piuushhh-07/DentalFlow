@@ -4798,9 +4798,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
     "composite tenant foreign keys reject cross-clinic links",
     async () => {
       const isForeignKeyViolation = (error: unknown): boolean =>
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "P2003";
+        error instanceof Error && "code" in error && error.code === "P2003";
 
       const dentistA = await prisma.clinicDentist.create({
         data: { clinicId: clinicAId, name: `${marker} Dentist A` },
