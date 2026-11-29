@@ -1,7 +1,7 @@
 import {
   BillingSubscriptionStatus,
   BillingWebhookStatus,
-} from "@prisma/client";
+} from "@prisma/client/browser";
 import { z } from "zod";
 
 export const billingFeaturesSchema = z
