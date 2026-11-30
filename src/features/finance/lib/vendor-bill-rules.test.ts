@@ -75,6 +75,7 @@ test("accepts an exact vendor bill payment retry and rejects changed details", (
     paymentMethod: "BANK_TRANSFER",
     paidAtTimestamp: new Date("2026-11-29T06:30:00.000Z").getTime(),
     reference: "UTR-123",
+    notes: "Invoice part-payment",
   };
 
   assert.equal(isSameVendorBillPaymentRequest(existing, requested), true);
