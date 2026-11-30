@@ -15,10 +15,7 @@ export async function GET(
 ) {
   const [
     { requireClinicMembership },
-    {
-      getClinicExpenseReportSummary,
-      getClinicReportMetrics,
-    },
+    { getClinicExpenseReportSummary, getClinicReportMetrics },
     { formatReportDateRange, getClinicReportDateRange },
     { getClinicTreatmentFinanceSummary },
     { prisma },
