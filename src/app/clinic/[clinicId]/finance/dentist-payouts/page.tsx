@@ -61,7 +61,7 @@ export default async function DentistPayoutsPage({
   searchParams,
 }: {
   params: Promise<{ clinicId: string }>;
-  searchParams?: Promise<{ status?: string }>;
+  searchParams?: Promise<{ status?: string; paymentTargetId?: string }>;
 }) {
   const [resolvedParams, resolvedSearchParams] = await Promise.all([
     params,
@@ -399,9 +399,10 @@ export default async function DentistPayoutsPage({
                       action={recordDentistPayoutPayment}
                       className="grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-5"
                       initialKey={randomUUID()}
-                      rotateKey={shouldRotatePaymentAttemptKey(
-                        resolvedSearchParams?.status,
-                      )}
+                      rotateKey={
+                        resolvedSearchParams?.paymentTargetId === payout.id &&
+                        shouldRotatePaymentAttemptKey(resolvedSearchParams?.status)
+                      }
                       storageKey={`dentalflow:finance-payment-attempt:${membership.clinicId}:dentist-payout:${payout.id}`}
                     >
                       <input
