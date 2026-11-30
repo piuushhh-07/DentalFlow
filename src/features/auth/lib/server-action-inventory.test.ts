@@ -18,11 +18,11 @@ const actionInventory = {
     "loadAppointmentOptionsAction",
   ],
   "src/features/auth/actions.ts": [
-    "signIn",
     "inviteClinicStaffAction",
     "removeClinicStaffAction",
     "revokeClinicInvitationAction",
   ],
+  "src/features/auth/sign-in-action.ts": ["signIn"],
   "src/features/auth/sign-out-action.ts": ["signOut"],
   "src/features/billing/actions.ts": [
     "startBillingCheckoutAction",
@@ -160,7 +160,7 @@ const actionInventory = {
 const nonClinicAccess = {
   "src/features/appointments/actions.ts:createPublicBookingRequestAction":
     "public-booking",
-  "src/features/auth/actions.ts:signIn": "authentication",
+  "src/features/auth/sign-in-action.ts:signIn": "authentication",
   "src/features/auth/sign-out-action.ts:signOut": "authentication",
   "src/features/onboarding/actions.ts:createClinic": "authenticated-bootstrap",
   "src/features/patients/actions.ts:requestPatientPortalMagicLink":
