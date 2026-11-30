@@ -401,7 +401,9 @@ export default async function DentistPayoutsPage({
                       initialKey={randomUUID()}
                       rotateKey={
                         resolvedSearchParams?.paymentTargetId === payout.id &&
-                        shouldRotatePaymentAttemptKey(resolvedSearchParams?.status)
+                        shouldRotatePaymentAttemptKey(
+                          resolvedSearchParams?.status,
+                        )
                       }
                       storageKey={`dentalflow:finance-payment-attempt:${membership.clinicId}:dentist-payout:${payout.id}`}
                     >
