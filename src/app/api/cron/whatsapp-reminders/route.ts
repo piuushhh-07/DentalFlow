@@ -46,9 +46,8 @@ async function handleWhatsAppReminderCron(
     // Load Prisma-backed reminder logic only after the request reaches runtime.
     // Next.js evaluates route modules during build-time page-data collection, when
     // Preview builds may intentionally have no database credentials.
-    const { sendDueWhatsAppAppointmentReminders } = await import(
-      "@/features/messages/lib/whatsapp-automation"
-    );
+    const { sendDueWhatsAppAppointmentReminders } =
+      await import("@/features/messages/lib/whatsapp-automation");
     const result = await sendDueWhatsAppAppointmentReminders();
     return NextResponse.json(result, {
       headers: { "Cache-Control": "no-store" },
