@@ -202,6 +202,7 @@ export async function recordDentistPayoutPayment(
           paymentMethod: true,
           paidAt: true,
           reference: true,
+          notes: true,
         },
       });
       const paymentAmount = new Prisma.Decimal(parsed.data.amount);
@@ -213,6 +214,7 @@ export async function recordDentistPayoutPayment(
             paymentMethod: parsed.data.paymentMethod,
             paidAt: parsed.data.paidAt,
             reference: parsed.data.reference || null,
+            notes: parsed.data.notes || null,
           })
         ) {
           throw new Error("PAYOUT_PAYMENT_IDEMPOTENCY_CONFLICT");
