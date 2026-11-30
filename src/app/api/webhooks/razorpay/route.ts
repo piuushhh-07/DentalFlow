@@ -66,9 +66,8 @@ export async function POST(request: Request) {
   }
 
   // This module initializes Prisma; load it only when a webhook request runs.
-  const razorpayWebhook = await import(
-    "@/features/billing/lib/razorpay-webhook"
-  );
+  const razorpayWebhook =
+    await import("@/features/billing/lib/razorpay-webhook");
   try {
     const result = await razorpayWebhook.processRazorpayWebhook(
       eventId,
