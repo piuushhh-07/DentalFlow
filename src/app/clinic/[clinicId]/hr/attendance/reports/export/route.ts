@@ -2,18 +2,7 @@ import { ClinicRole } from "@prisma/client";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
-import {
-  ClinicAccessDeniedError,
-  ClinicRoleDeniedError,
-} from "@/features/auth/lib/authorization";
-import { requireClinicRole } from "@/features/auth/lib/server-auth";
-import { listStaffAttendanceForMonth } from "@/features/team/lib/attendance-report-repository";
-import {
-  attendanceCsvCell,
-  attendanceDurationMinutes,
-  getAttendanceMonthRange,
-} from "@/features/team/lib/attendance-report";
-import { prisma } from "@/lib/db/prisma";
+import type { getAttendanceMonthRange as GetAttendanceMonthRange } from "@/features/team/lib/attendance-report";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +20,20 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ clinicId: string }> },
 ) {
+  const [
+    { ClinicAccessDeniedError, ClinicRoleDeniedError },
+    { requireClinicRole },
+    { listStaffAttendanceForMonth },
+    { attendanceCsvCell, attendanceDurationMinutes, getAttendanceMonthRange },
+    { prisma },
+  ] = await Promise.all([
+    import("@/features/auth/lib/authorization"),
+    import("@/features/auth/lib/server-auth"),
+    import("@/features/team/lib/attendance-report-repository"),
+    import("@/features/team/lib/attendance-report"),
+    import("@/lib/db/prisma"),
+  ]);
+
   const resolvedParams = await params;
   const parsedClinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedClinicId.success) notFound();
