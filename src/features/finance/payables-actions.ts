@@ -110,9 +110,21 @@ export async function createVendorBill(formData: FormData): Promise<never> {
     });
   } catch (error) {
     if (error instanceof BillingFeatureUnavailableError)
-      redirect(financePath(membership.clinicId, "upgrade-required"));
+      redirect(
+        financePath(
+          membership.clinicId,
+          "upgrade-required",
+          parsed.data.billId,
+        ),
+      );
     if (error instanceof BillingAccessRestrictedError)
-      redirect(financePath(membership.clinicId, "subscription-restricted"));
+      redirect(
+        financePath(
+          membership.clinicId,
+          "subscription-restricted",
+          parsed.data.billId,
+        ),
+      );
     console.error("Vendor bill creation failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
@@ -247,9 +259,13 @@ export async function recordVendorBillPayment(
     if (error instanceof BillingAccessRestrictedError)
       redirect(financePath(membership.clinicId, "subscription-restricted"));
     if (error instanceof Error && error.message === "VENDOR_BILL_OVERPAYMENT")
-      redirect(financePath(membership.clinicId, "overpayment"));
+      redirect(
+        financePath(membership.clinicId, "overpayment", parsed.data.billId),
+      );
     if (error instanceof Error && error.message === "VENDOR_BILL_VOID")
-      redirect(financePath(membership.clinicId, "void-bill"));
+      redirect(
+        financePath(membership.clinicId, "void-bill", parsed.data.billId),
+      );
     if (
       error instanceof Error &&
       error.message === "VENDOR_BILL_PAYMENT_IDEMPOTENCY_CONFLICT"
@@ -264,7 +280,9 @@ export async function recordVendorBillPayment(
     console.error("Vendor bill payment failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    redirect(financePath(membership.clinicId, "payment-error"));
+    redirect(
+      financePath(membership.clinicId, "payment-error", parsed.data.billId),
+    );
   }
   revalidatePath(`/clinic/${membership.clinicId}/finance/payables`);
   revalidatePath(`/clinic/${membership.clinicId}/finance/cashbook`);
