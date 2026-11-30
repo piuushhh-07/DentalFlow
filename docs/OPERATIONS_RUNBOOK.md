@@ -67,6 +67,13 @@ patient details to diagnostic logs.
 
 ## 4. Deployment checklist
 
+Vercel Git deployments are enabled for `master` and branches named
+`preview/*`. Other branches do not trigger automatic deployments. Use a
+`preview/` branch when a Vercel preview is needed; GitHub Actions CI still runs
+for pull requests targeting `master` and pushes to `master`. There is no
+GitHub Actions Vercel deploy job, so Vercel Git integration remains the sole
+deployment trigger.
+
 Before promoting a release:
 
 - Confirm the intended Git commit and that GitHub CI passes unit tests,
