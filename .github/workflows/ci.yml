@@ -65,7 +65,11 @@ jobs:
           fi
 
           mapfile -t FILES <<< "$CHANGED_FILES"
-          npx prettier --check "${FILES[@]}" || {\n            npx prettier src/features/billing/lib/razorpay-webhook.ts > /tmp/razorpay-webhook.formatted.ts\n            diff -u src/features/billing/lib/razorpay-webhook.ts /tmp/razorpay-webhook.formatted.ts || true\n            exit 1\n          }
+          npx prettier --check "${FILES[@]}" || {
+            npx prettier src/features/billing/lib/razorpay-webhook.ts > /tmp/razorpay-webhook.formatted.ts
+            diff -u src/features/billing/lib/razorpay-webhook.ts /tmp/razorpay-webhook.formatted.ts || true
+            exit 1
+          }
 
       - name: Build
         run: npm run build
