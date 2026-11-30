@@ -42,9 +42,8 @@ export async function signIn(formData: FormData) {
   try {
     authResult = await supabase.auth.signInWithPassword(result.data);
   } catch (error) {
-    const { classifySignInResult, getSafeAuthErrorMetadata } = await import(
-      "@/features/auth/lib/auth-login"
-    );
+    const { classifySignInResult, getSafeAuthErrorMetadata } =
+      await import("@/features/auth/lib/auth-login");
     const failure = classifySignInResult(null, error);
     console.error(
       "Supabase sign-in request failed",
