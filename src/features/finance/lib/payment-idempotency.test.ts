@@ -100,7 +100,10 @@ test(
     assert.equal(shouldRotatePaymentAttemptKey("future-payment"), true);
     assert.equal(shouldRotatePaymentAttemptKey("void-bill"), true);
     assert.equal(shouldRotatePaymentAttemptKey("upgrade-required"), true);
-    assert.equal(shouldRotatePaymentAttemptKey("subscription-restricted"), true);
+    assert.equal(
+      shouldRotatePaymentAttemptKey("subscription-restricted"),
+      true,
+    );
     assert.equal(shouldRotatePaymentAttemptKey("payment-error"), true);
     assert.equal(shouldRotatePaymentAttemptKey("created"), false);
   },
