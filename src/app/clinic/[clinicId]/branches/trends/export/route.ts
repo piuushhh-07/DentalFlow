@@ -6,16 +6,6 @@ import {
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
-import {
-  ClinicAccessDeniedError,
-  ClinicRoleDeniedError,
-} from "@/features/auth/lib/authorization";
-import { requireClinicRole } from "@/features/auth/lib/server-auth";
-import { buildBranchTrendPeriods } from "@/features/clinic-groups/lib/branch-trends";
-import { serializeBranchTrendCsv } from "@/features/clinic-groups/lib/branch-trend-csv";
-import { getClinicReportDateRangeForDates } from "@/features/reports/lib/report-validation";
-import { prisma } from "@/lib/db/prisma";
-
 export const dynamic = "force-dynamic";
 
 function safeAmount(value: unknown): number {
@@ -37,6 +27,21 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ clinicId: string }> },
 ) {
+  const [
+    { ClinicAccessDeniedError, ClinicRoleDeniedError },
+    { requireClinicRole },
+    { buildBranchTrendPeriods },
+    { serializeBranchTrendCsv },
+    { getClinicReportDateRangeForDates },
+    { prisma },
+  ] = await Promise.all([
+    import("@/features/auth/lib/authorization"),
+    import("@/features/auth/lib/server-auth"),
+    import("@/features/clinic-groups/lib/branch-trends"),
+    import("@/features/clinic-groups/lib/branch-trend-csv"),
+    import("@/features/reports/lib/report-validation"),
+    import("@/lib/db/prisma"),
+  ]);
   const resolvedParams = await params;
   const parsedId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedId.success) notFound();
