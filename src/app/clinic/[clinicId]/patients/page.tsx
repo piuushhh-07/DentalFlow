@@ -42,7 +42,11 @@ export default async function PatientListPage({
     notFound();
   }
 
-  const [{ ClinicAccessDeniedError }, { requireClinicMembership }, { listClinicPatients }] = await Promise.all([
+  const [
+    { ClinicAccessDeniedError },
+    { requireClinicMembership },
+    { listClinicPatients },
+  ] = await Promise.all([
     import("@/features/auth/lib/authorization"),
     import("@/features/auth/lib/server-auth"),
     import("@/features/patients/lib/patient-repository"),
