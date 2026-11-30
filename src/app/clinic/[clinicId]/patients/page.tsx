@@ -5,13 +5,10 @@ import { z } from "zod";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
-import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
-import { requireClinicMembership } from "@/features/auth/lib/server-auth";
 import {
   formatIndianPhoneNumber,
   patientSearchSchema,
 } from "@/features/patients/lib/patient-validation";
-import { listClinicPatients } from "@/features/patients/lib/patient-repository";
 import { measureServerOperation } from "@/lib/performance/server-timing";
 
 type PatientListPageProps = Readonly<{
@@ -44,6 +41,12 @@ export default async function PatientListPage({
   if (!clinicId.success) {
     notFound();
   }
+
+  const [{ ClinicAccessDeniedError }, { requireClinicMembership }, { listClinicPatients }] = await Promise.all([
+    import("@/features/auth/lib/authorization"),
+    import("@/features/auth/lib/server-auth"),
+    import("@/features/patients/lib/patient-repository"),
+  ]);
 
   let membership;
 
