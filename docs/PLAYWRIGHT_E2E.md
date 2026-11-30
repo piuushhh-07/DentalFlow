@@ -3,6 +3,7 @@
 The suite has two levels:
 
 - Read-only OWNER and STAFF browser smoke tests. OWNER verifies the clinic setup checklist and schedule. STAFF verifies routine patient/scheduling access, absence of owner-only navigation, and server-side denial of the team settings route.
+- Read-only OWNER module navigation coverage for dental lab, inventory, sterilisation, equipment, HR, and finance, plus the staff-invitation management screen and public patient-portal sign-in form. These checks do not send invitations or magic links and do not mutate clinic records.
 - An opt-in schedule-resource management test that creates uniquely named dentists/chairs, checks duplicate rejection, renames resources, and deactivates them.
 
 ## 1. Install
