@@ -158,6 +158,7 @@ export async function recordVendorBillPayment(
           paymentMethod: true,
           paidAt: true,
           reference: true,
+          notes: true,
         },
       });
       const paymentAmount = new Prisma.Decimal(parsed.data.amount);
@@ -170,6 +171,7 @@ export async function recordVendorBillPayment(
             paymentMethod: parsed.data.paymentMethod,
             paidAtTimestamp: paidAt.getTime(),
             reference: parsed.data.reference || null,
+            notes: parsed.data.notes || null,
           })
         ) {
           throw new Error("VENDOR_BILL_PAYMENT_IDEMPOTENCY_CONFLICT");
