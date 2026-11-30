@@ -6,15 +6,6 @@ import {
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
-import {
-  ClinicAccessDeniedError,
-  ClinicRoleDeniedError,
-} from "@/features/auth/lib/authorization";
-import { requireClinicRole } from "@/features/auth/lib/server-auth";
-import { resolveBranchReportRange } from "@/features/clinic-groups/lib/branch-reporting";
-import { formatReportDateRange } from "@/features/reports/lib/report-validation";
-import { prisma } from "@/lib/db/prisma";
-
 export const dynamic = "force-dynamic";
 
 function csvCell(value: string | number): string {
@@ -39,6 +30,19 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ clinicId: string }> },
 ) {
+  const [
+    { ClinicAccessDeniedError, ClinicRoleDeniedError },
+    { requireClinicRole },
+    { resolveBranchReportRange },
+    { formatReportDateRange },
+    { prisma },
+  ] = await Promise.all([
+    import("@/features/auth/lib/authorization"),
+    import("@/features/auth/lib/server-auth"),
+    import("@/features/clinic-groups/lib/branch-reporting"),
+    import("@/features/reports/lib/report-validation"),
+    import("@/lib/db/prisma"),
+  ]);
   const resolvedParams = await params;
   const parsedId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedId.success) notFound();
