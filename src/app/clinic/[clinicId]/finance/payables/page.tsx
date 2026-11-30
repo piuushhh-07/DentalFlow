@@ -13,6 +13,8 @@ import {
   recordVendorBillPayment,
   createVendorBill,
 } from "@/features/finance/payables-actions";
+import { PaymentIdempotencyForm } from "@/features/finance/components/payment-idempotency-form";
+import { shouldRotatePaymentAttemptKey } from "@/features/finance/lib/payment-idempotency";
 import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
@@ -381,9 +383,14 @@ export default async function PayablesPage({
                     </div>
                   ) : null}
                   {canManage && bill.balance > 0 ? (
-                    <form
+                    <PaymentIdempotencyForm
                       action={recordVendorBillPayment}
                       className="grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-5"
+                      initialKey={bill.idempotencyKey}
+                      rotateKey={shouldRotatePaymentAttemptKey(
+                        resolvedSearchParams?.status,
+                      )}
+                      storageKey={`dentalflow:finance-payment-attempt:${membership.clinicId}:vendor-bill:${bill.id}`}
                     >
                       <input
                         type="hidden"
@@ -391,11 +398,6 @@ export default async function PayablesPage({
                         value={membership.clinicId}
                       />
                       <input type="hidden" name="billId" value={bill.id} />
-                      <input
-                        type="hidden"
-                        name="idempotencyKey"
-                        value={bill.idempotencyKey}
-                      />
                       <label className="text-xs font-medium text-slate-600">
                         Payment (₹)
                         <input
@@ -449,7 +451,7 @@ export default async function PayablesPage({
                           Record payment
                         </button>
                       </div>
-                    </form>
+                    </PaymentIdempotencyForm>
                   ) : null}
                 </article>
               ))}
