@@ -81,7 +81,25 @@ jobs:
         run: npm ci
 
       - name: Show pending migration status
-        run: npx prisma migrate status
+        shell: bash
+        run: |
+          set +e
+          output="$(npx prisma migrate status 2>&1)"
+          status=$?
+          printf '%s\n' "$output"
+
+          if [ "$status" -eq 0 ]; then
+            exit 0
+          fi
+
+          # Prisma exits non-zero when unapplied migrations exist. That is the
+          # expected pre-deploy state; connection and schema errors must still fail.
+          if printf '%s' "$output" | grep -Fq "Following migrations have not yet been applied:"; then
+            echo "::notice::Pending migrations detected; continuing to the guarded migrate deploy step."
+            exit 0
+          fi
+
+          exit "$status"
 
       - name: Apply pending Prisma migrations
         run: npx prisma migrate deploy
