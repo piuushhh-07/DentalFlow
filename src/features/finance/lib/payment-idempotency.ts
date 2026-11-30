@@ -4,11 +4,17 @@ const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function shouldRotatePaymentAttemptKey(status?: string): boolean {
-  return (
-    status === "payment-recorded" ||
-    status === "payment-already-recorded" ||
-    status === "payment-idempotency-conflict"
-  );
+  return [
+    "payment-recorded",
+    "payment-already-recorded",
+    "payment-idempotency-conflict",
+    "overpayment",
+    "future-payment",
+    "void-bill",
+    "upgrade-required",
+    "subscription-restricted",
+    "payment-error",
+  ].includes(status ?? "");
 }
 
 export function resolvePaymentAttemptKey(
