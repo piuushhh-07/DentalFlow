@@ -2,14 +2,7 @@ import { AppointmentStatus } from "@prisma/client";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
-import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
-import { requireClinicMembership } from "@/features/auth/lib/server-auth";
-import {
-  getAppointmentCalendarRange,
-  type AppointmentCalendarView,
-} from "@/features/appointments/lib/appointment-calendar";
-import { listClinicAppointmentsInRange } from "@/features/appointments/lib/appointment-repository";
-import { getClinicToday } from "@/features/follow-ups/lib/follow-up-validation";
+import type { AppointmentCalendarView } from "@/features/appointments/lib/appointment-calendar";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +47,20 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ clinicId: string }> },
 ) {
+  const [
+    { ClinicAccessDeniedError },
+    { requireClinicMembership },
+    { getAppointmentCalendarRange },
+    { listClinicAppointmentsInRange },
+    { getClinicToday },
+  ] = await Promise.all([
+    import("@/features/auth/lib/authorization"),
+    import("@/features/auth/lib/server-auth"),
+    import("@/features/appointments/lib/appointment-calendar"),
+    import("@/features/appointments/lib/appointment-repository"),
+    import("@/features/follow-ups/lib/follow-up-validation"),
+  ]);
+
   const resolvedParams = await params;
   const clinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!clinicId.success) notFound();
