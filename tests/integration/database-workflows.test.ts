@@ -315,6 +315,19 @@ async function uploadAndVerifyInsuranceDocument(
     rejectionReason: null,
   });
 
+  const ownClinicRead = await supabaseA.storage
+    .from("dentalflow-insurance-private")
+    .download(storagePath);
+  assert.equal(
+    ownClinicRead.error,
+    null,
+    "The owning clinic member must be able to download its registered insurance document.",
+  );
+  assert.ok(
+    ownClinicRead.data,
+    "The owning clinic download must return the stored document.",
+  );
+
   const crossClinicRead = await supabaseB.storage
     .from("dentalflow-insurance-private")
     .download(storagePath);
