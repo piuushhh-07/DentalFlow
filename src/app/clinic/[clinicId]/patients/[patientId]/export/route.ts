@@ -2,7 +2,6 @@ import { ClinicRole, Prisma } from "@prisma/client";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ clinicId: string; patientId: string }> },
