@@ -59,7 +59,7 @@ export default async function PayablesPage({
   searchParams,
 }: {
   params: Promise<{ clinicId: string }>;
-  searchParams?: Promise<{ status?: string }>;
+  searchParams?: Promise<{ status?: string; paymentTargetId?: string }>;
 }) {
   const [resolvedParams, resolvedSearchParams] = await Promise.all([
     params,
@@ -387,9 +387,10 @@ export default async function PayablesPage({
                       action={recordVendorBillPayment}
                       className="grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-5"
                       initialKey={bill.idempotencyKey}
-                      rotateKey={shouldRotatePaymentAttemptKey(
-                        resolvedSearchParams?.status,
-                      )}
+                      rotateKey={
+                        resolvedSearchParams?.paymentTargetId === bill.id &&
+                        shouldRotatePaymentAttemptKey(resolvedSearchParams?.status)
+                      }
                       storageKey={`dentalflow:finance-payment-attempt:${membership.clinicId}:vendor-bill:${bill.id}`}
                     >
                       <input
