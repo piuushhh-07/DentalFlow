@@ -143,9 +143,21 @@ export async function createDentistPayout(formData: FormData): Promise<never> {
     });
   } catch (error) {
     if (error instanceof BillingFeatureUnavailableError)
-      redirect(payoutsPath(membership.clinicId, "upgrade-required"));
+      redirect(
+        payoutsPath(
+          membership.clinicId,
+          "upgrade-required",
+          parsed.data.payoutId,
+        ),
+      );
     if (error instanceof BillingAccessRestrictedError)
-      redirect(payoutsPath(membership.clinicId, "subscription-restricted"));
+      redirect(
+        payoutsPath(
+          membership.clinicId,
+          "subscription-restricted",
+          parsed.data.payoutId,
+        ),
+      );
     if (error instanceof Error && error.message === "PAYOUT_PERIOD_OVERLAP")
       redirect(payoutsPath(membership.clinicId, "period-overlap"));
     if (error instanceof Error && error.message === "PAYOUT_FUTURE_PERIOD")
@@ -282,9 +294,17 @@ export async function recordDentistPayoutPayment(
     if (error instanceof BillingAccessRestrictedError)
       redirect(payoutsPath(membership.clinicId, "subscription-restricted"));
     if (error instanceof Error && error.message === "PAYOUT_OVERPAYMENT")
-      redirect(payoutsPath(membership.clinicId, "overpayment"));
+      redirect(
+        payoutsPath(membership.clinicId, "overpayment", parsed.data.payoutId),
+      );
     if (error instanceof Error && error.message === "PAYOUT_FUTURE_PAYMENT")
-      redirect(payoutsPath(membership.clinicId, "future-payment"));
+      redirect(
+        payoutsPath(
+          membership.clinicId,
+          "future-payment",
+          parsed.data.payoutId,
+        ),
+      );
     if (
       error instanceof Error &&
       error.message === "PAYOUT_PAYMENT_IDEMPOTENCY_CONFLICT"
@@ -299,7 +319,9 @@ export async function recordDentistPayoutPayment(
     console.error("Dentist payout payment failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    redirect(payoutsPath(membership.clinicId, "payment-error"));
+    redirect(
+      payoutsPath(membership.clinicId, "payment-error", parsed.data.payoutId),
+    );
   }
 
   revalidatePath(`/clinic/${membership.clinicId}/finance/dentist-payouts`);
