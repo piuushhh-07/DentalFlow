@@ -27,7 +27,9 @@ export async function GET(request: NextRequest) {
         status: error.status,
         code: error.code,
       });
-      return NextResponse.redirect(new URL("/login?error=verification", request.url));
+      return NextResponse.redirect(
+        new URL("/login?error=verification", request.url),
+      );
     }
   } else if (tokenHash && otpType.success) {
     const { error } = await supabase.auth.verifyOtp({
@@ -39,7 +41,9 @@ export async function GET(request: NextRequest) {
         status: error.status,
         code: error.code,
       });
-      return NextResponse.redirect(new URL("/login?error=verification", request.url));
+      return NextResponse.redirect(
+      new URL("/login?error=verification", request.url),
+    );
     }
   } else {
     return NextResponse.redirect(new URL("/login?error=verification", request.url));
@@ -79,7 +83,9 @@ export async function GET(request: NextRequest) {
     console.error("Verified clinic invitation activation failed.", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    return NextResponse.redirect(new URL("/login?error=database", request.url));
+    return NextResponse.redirect(
+      new URL("/login?error=database", request.url),
+    );
   }
 
   return NextResponse.redirect(new URL("/", request.url));
