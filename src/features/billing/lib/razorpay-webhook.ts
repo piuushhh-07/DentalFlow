@@ -347,9 +347,7 @@ async function persistPayment(
   if (!paymentStatus) return;
 
   const expectedProviderStatus =
-    paymentStatus === BillingPaymentStatus.SUCCEEDED
-      ? "captured"
-      : "failed";
+    paymentStatus === BillingPaymentStatus.SUCCEEDED ? "captured" : "failed";
   if (payment.status !== expectedProviderStatus) {
     throw new InvalidRazorpayPaymentError(
       "The provider payment status does not match the subscription event.",
@@ -481,8 +479,7 @@ async function applySubscriptionEvent(
           trialEndsAt: subscription.trialEndsAt,
           graceUntil: subscription.graceUntil,
           cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
-          lastProviderEventCreatedAt:
-            subscription.lastProviderEventCreatedAt,
+          lastProviderEventCreatedAt: subscription.lastProviderEventCreatedAt,
         },
         {
           eventType: event.eventType,
@@ -500,7 +497,7 @@ async function applySubscriptionEvent(
         subscription.currentPeriodEnd &&
         providerSubscription.currentStart &&
         providerSubscription.currentStart.getTime() >=
-          subscription.currentPeriodEnd.getTime()
+          subscription.currentPeriodEnd.getTime(),
       );
 
       await transaction.clinicSubscription.updateMany({
