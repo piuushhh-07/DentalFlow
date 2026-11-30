@@ -66,13 +66,11 @@ export async function GET(request: NextRequest) {
   try {
     // Defer database-backed modules until the verified callback runs. Next.js
     // collects route configuration during builds, where Preview may lack DB URLs.
-    const [
-      { prisma },
-      { activatePendingClinicInvitations },
-    ] = await Promise.all([
-      import("@/lib/db/prisma"),
-      import("@/features/auth/lib/invitation-repository"),
-    ]);
+    const [{ prisma }, { activatePendingClinicInvitations }] =
+      await Promise.all([
+        import("@/lib/db/prisma"),
+        import("@/features/auth/lib/invitation-repository"),
+      ]);
     await prisma.userProfile.upsert({
       where: { id: data.user.id },
       create: {
@@ -90,9 +88,7 @@ export async function GET(request: NextRequest) {
     console.error("Verified clinic invitation activation failed.", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    return NextResponse.redirect(
-      new URL("/login?error=database", request.url),
-    );
+    return NextResponse.redirect(new URL("/login?error=database", request.url));
   }
 
   return NextResponse.redirect(new URL("/", request.url));
