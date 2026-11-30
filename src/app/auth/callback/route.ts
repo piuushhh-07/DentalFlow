@@ -66,7 +66,10 @@ export async function GET(request: NextRequest) {
   try {
     // Defer database-backed modules until the verified callback runs. Next.js
     // collects route configuration during builds, where Preview may lack DB URLs.
-    const [{ prisma }, { activatePendingClinicInvitations }] = await Promise.all([
+    const [
+      { prisma },
+      { activatePendingClinicInvitations },
+    ] = await Promise.all([
       import("@/lib/db/prisma"),
       import("@/features/auth/lib/invitation-repository"),
     ]);
