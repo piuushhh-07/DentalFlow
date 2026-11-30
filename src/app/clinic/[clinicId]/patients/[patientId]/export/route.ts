@@ -2,12 +2,6 @@ import { ClinicRole, Prisma } from "@prisma/client";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import {
-  ClinicAccessDeniedError,
-  ClinicRoleDeniedError,
-} from "@/features/auth/lib/authorization";
-import { requireClinicRole } from "@/features/auth/lib/server-auth";
-import { exportClinicPatientData } from "@/features/patients/lib/patient-export-repository";
 
 export async function GET(
   _request: NextRequest,
@@ -22,6 +16,16 @@ export async function GET(
       { status: 404 },
     );
   }
+
+  const [
+    { ClinicAccessDeniedError, ClinicRoleDeniedError },
+    { requireClinicRole },
+    { exportClinicPatientData },
+  ] = await Promise.all([
+    import("@/features/auth/lib/authorization"),
+    import("@/features/auth/lib/server-auth"),
+    import("@/features/patients/lib/patient-export-repository"),
+  ]);
 
   try {
     const membership = await requireClinicRole(clinicId.data, [
