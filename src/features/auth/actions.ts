@@ -126,17 +126,6 @@ export async function signIn(formData: FormData) {
   redirect("/");
 }
 
-export async function signOut() {
-  const supabase = await createSupabaseServerActionClient();
-  const { error } = await supabase.auth.signOut();
-
-  if (error) {
-    throw new Error("Unable to end the Supabase session.", { cause: error });
-  }
-
-  redirect("/login");
-}
-
 export type ClinicTeamActionState = Readonly<{
   error?: string;
   success?: string;
