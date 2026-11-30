@@ -43,7 +43,7 @@ const statusMessages: Record<string, string> = {
   "payment-already-recorded":
     "This payment was already recorded; no duplicate payment was created.",
   "payment-idempotency-conflict":
-    "This payment request key was already used with different details. Refresh the page and try again.",
+    "This payment request key was already used for different details. Review the form and submit again.",
   overpayment: "That payment exceeds the remaining bill balance.",
   "void-bill": "Payments cannot be recorded against a void bill.",
   "upgrade-required":
