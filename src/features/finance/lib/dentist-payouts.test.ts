@@ -72,4 +72,15 @@ test("rejects reusing a payout idempotency key with different payment data", () 
     }),
     false,
   );
+  assert.equal(
+    isSamePayoutPaymentRequest(existing, {
+      payoutId: "payout-1",
+      amount: "125.50",
+      paymentMethod: "BANK_TRANSFER",
+      paidAt: "2026-11-28",
+      reference: "UTR-123",
+      notes: "Changed note",
+    }),
+    false,
+  );
 });
