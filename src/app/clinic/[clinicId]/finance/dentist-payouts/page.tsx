@@ -42,7 +42,7 @@ const statusMessages: Record<string, string> = {
   "payment-already-recorded":
     "This payment was already recorded; no duplicate was added.",
   "payment-idempotency-conflict":
-    "This payment request key was already used for different payment details. Refresh and try again.",
+    "This payment request key was already used for different details. Review the form and submit again.",
   "period-overlap":
     "A payout statement already covers part or all of that period for this dentist.",
   "future-period": "Payout periods cannot end in the future.",
