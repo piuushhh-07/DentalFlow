@@ -62,16 +62,10 @@ export default async function PatientDetailPage({
       listInsurancePreAuthorizations,
     },
     { listPatientDentalClinicalRecords },
-    {
-      listPatientOdontogramEntries,
-      listPatientOdontogramTreatmentPlans,
-    },
+    { listPatientOdontogramEntries, listPatientOdontogramTreatmentPlans },
     { listPatientTreatmentPlans },
     { listPatientTreatmentFinancialEntries },
-    {
-      listClinicPrescriptionMedicineCatalogue,
-      listPatientPrescriptions,
-    },
+    { listClinicPrescriptionMedicineCatalogue, listPatientPrescriptions },
     { listPatientTreatmentEstimates },
     { listPatientAppointments },
     { listPatientRecalls },
