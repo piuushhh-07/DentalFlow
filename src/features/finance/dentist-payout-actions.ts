@@ -50,8 +50,15 @@ const paymentSchema = z.object({
   notes: z.string().trim().max(500).optional(),
 });
 
-function payoutsPath(clinicId: string, status: string): string {
-  return `/clinic/${clinicId}/finance/dentist-payouts?status=${status}`;
+function payoutsPath(
+  clinicId: string,
+  status: string,
+  paymentTargetId?: string,
+): string {
+  const path = `/clinic/${clinicId}/finance/dentist-payouts?status=${status}`;
+  return paymentTargetId
+    ? `${path}&paymentTargetId=${encodeURIComponent(paymentTargetId)}`
+    : path;
 }
 
 function localDateInZone(timeZone: string): string {
@@ -283,7 +290,11 @@ export async function recordDentistPayoutPayment(
       error.message === "PAYOUT_PAYMENT_IDEMPOTENCY_CONFLICT"
     )
       redirect(
-        payoutsPath(membership.clinicId, "payment-idempotency-conflict"),
+        payoutsPath(
+          membership.clinicId,
+          "payment-idempotency-conflict",
+          parsed.data.payoutId,
+        ),
       );
     console.error("Dentist payout payment failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
@@ -300,6 +311,7 @@ export async function recordDentistPayoutPayment(
       paymentResult === "DUPLICATE"
         ? "payment-already-recorded"
         : "payment-recorded",
+      parsed.data.payoutId,
     ),
   );
 }
