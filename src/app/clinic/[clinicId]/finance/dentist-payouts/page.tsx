@@ -11,6 +11,8 @@ import {
   createDentistPayout,
   recordDentistPayoutPayment,
 } from "@/features/finance/dentist-payout-actions";
+import { PaymentIdempotencyForm } from "@/features/finance/components/payment-idempotency-form";
+import { shouldRotatePaymentAttemptKey } from "@/features/finance/lib/payment-idempotency";
 import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +42,7 @@ const statusMessages: Record<string, string> = {
   "payment-already-recorded":
     "This payment was already recorded; no duplicate was added.",
   "payment-idempotency-conflict":
-    "This payment request key was already used for different payment details. Refresh and try again.",
+    "This payment request key was already used for different details. Review the form and submit again.",
   "period-overlap":
     "A payout statement already covers part or all of that period for this dentist.",
   "future-period": "Payout periods cannot end in the future.",
@@ -59,7 +61,7 @@ export default async function DentistPayoutsPage({
   searchParams,
 }: {
   params: Promise<{ clinicId: string }>;
-  searchParams?: Promise<{ status?: string }>;
+  searchParams?: Promise<{ status?: string; paymentTargetId?: string }>;
 }) {
   const [resolvedParams, resolvedSearchParams] = await Promise.all([
     params,
@@ -393,9 +395,17 @@ export default async function DentistPayoutsPage({
                     </div>
                   ) : null}
                   {canManage && payout.balance > 0 ? (
-                    <form
+                    <PaymentIdempotencyForm
                       action={recordDentistPayoutPayment}
                       className="grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-5"
+                      initialKey={randomUUID()}
+                      rotateKey={
+                        resolvedSearchParams?.paymentTargetId === payout.id &&
+                        shouldRotatePaymentAttemptKey(
+                          resolvedSearchParams?.status,
+                        )
+                      }
+                      storageKey={`dentalflow:finance-payment-attempt:${membership.clinicId}:dentist-payout:${payout.id}`}
                     >
                       <input
                         type="hidden"
@@ -403,11 +413,6 @@ export default async function DentistPayoutsPage({
                         value={membership.clinicId}
                       />
                       <input type="hidden" name="payoutId" value={payout.id} />
-                      <input
-                        type="hidden"
-                        name="idempotencyKey"
-                        value={randomUUID()}
-                      />
                       <label className="text-xs font-medium text-slate-600">
                         Payment (₹)
                         <input
@@ -461,7 +466,7 @@ export default async function DentistPayoutsPage({
                           Record payment
                         </button>
                       </div>
-                    </form>
+                    </PaymentIdempotencyForm>
                   ) : null}
                 </article>
               ))}

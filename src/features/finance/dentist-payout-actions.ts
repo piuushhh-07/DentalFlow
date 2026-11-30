@@ -50,8 +50,15 @@ const paymentSchema = z.object({
   notes: z.string().trim().max(500).optional(),
 });
 
-function payoutsPath(clinicId: string, status: string): string {
-  return `/clinic/${clinicId}/finance/dentist-payouts?status=${status}`;
+function payoutsPath(
+  clinicId: string,
+  status: string,
+  paymentTargetId?: string,
+): string {
+  const path = `/clinic/${clinicId}/finance/dentist-payouts?status=${status}`;
+  return paymentTargetId
+    ? `${path}&paymentTargetId=${encodeURIComponent(paymentTargetId)}`
+    : path;
 }
 
 function localDateInZone(timeZone: string): string {
@@ -202,6 +209,7 @@ export async function recordDentistPayoutPayment(
           paymentMethod: true,
           paidAt: true,
           reference: true,
+          notes: true,
         },
       });
       const paymentAmount = new Prisma.Decimal(parsed.data.amount);
@@ -213,6 +221,7 @@ export async function recordDentistPayoutPayment(
             paymentMethod: parsed.data.paymentMethod,
             paidAt: parsed.data.paidAt,
             reference: parsed.data.reference || null,
+            notes: parsed.data.notes || null,
           })
         ) {
           throw new Error("PAYOUT_PAYMENT_IDEMPOTENCY_CONFLICT");
@@ -269,24 +278,50 @@ export async function recordDentistPayoutPayment(
     });
   } catch (error) {
     if (error instanceof BillingFeatureUnavailableError)
-      redirect(payoutsPath(membership.clinicId, "upgrade-required"));
+      redirect(
+        payoutsPath(
+          membership.clinicId,
+          "upgrade-required",
+          parsed.data.payoutId,
+        ),
+      );
     if (error instanceof BillingAccessRestrictedError)
-      redirect(payoutsPath(membership.clinicId, "subscription-restricted"));
+      redirect(
+        payoutsPath(
+          membership.clinicId,
+          "subscription-restricted",
+          parsed.data.payoutId,
+        ),
+      );
     if (error instanceof Error && error.message === "PAYOUT_OVERPAYMENT")
-      redirect(payoutsPath(membership.clinicId, "overpayment"));
+      redirect(
+        payoutsPath(membership.clinicId, "overpayment", parsed.data.payoutId),
+      );
     if (error instanceof Error && error.message === "PAYOUT_FUTURE_PAYMENT")
-      redirect(payoutsPath(membership.clinicId, "future-payment"));
+      redirect(
+        payoutsPath(
+          membership.clinicId,
+          "future-payment",
+          parsed.data.payoutId,
+        ),
+      );
     if (
       error instanceof Error &&
       error.message === "PAYOUT_PAYMENT_IDEMPOTENCY_CONFLICT"
     )
       redirect(
-        payoutsPath(membership.clinicId, "payment-idempotency-conflict"),
+        payoutsPath(
+          membership.clinicId,
+          "payment-idempotency-conflict",
+          parsed.data.payoutId,
+        ),
       );
     console.error("Dentist payout payment failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    redirect(payoutsPath(membership.clinicId, "payment-error"));
+    redirect(
+      payoutsPath(membership.clinicId, "payment-error", parsed.data.payoutId),
+    );
   }
 
   revalidatePath(`/clinic/${membership.clinicId}/finance/dentist-payouts`);
@@ -298,6 +333,7 @@ export async function recordDentistPayoutPayment(
       paymentResult === "DUPLICATE"
         ? "payment-already-recorded"
         : "payment-recorded",
+      parsed.data.payoutId,
     ),
   );
 }

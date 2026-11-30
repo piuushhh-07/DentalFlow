@@ -63,8 +63,15 @@ const paymentSchema = z.object({
   notes: z.string().trim().max(500).optional(),
 });
 
-function financePath(clinicId: string, status: string): string {
-  return `/clinic/${clinicId}/finance/payables?status=${status}`;
+function financePath(
+  clinicId: string,
+  status: string,
+  paymentTargetId?: string,
+): string {
+  const path = `/clinic/${clinicId}/finance/payables?status=${status}`;
+  return paymentTargetId
+    ? `${path}&paymentTargetId=${encodeURIComponent(paymentTargetId)}`
+    : path;
 }
 
 export async function createVendorBill(formData: FormData): Promise<never> {
@@ -158,6 +165,7 @@ export async function recordVendorBillPayment(
           paymentMethod: true,
           paidAt: true,
           reference: true,
+          notes: true,
         },
       });
       const paymentAmount = new Prisma.Decimal(parsed.data.amount);
@@ -170,6 +178,7 @@ export async function recordVendorBillPayment(
             paymentMethod: parsed.data.paymentMethod,
             paidAtTimestamp: paidAt.getTime(),
             reference: parsed.data.reference || null,
+            notes: parsed.data.notes || null,
           })
         ) {
           throw new Error("VENDOR_BILL_PAYMENT_IDEMPOTENCY_CONFLICT");
@@ -234,24 +243,46 @@ export async function recordVendorBillPayment(
     });
   } catch (error) {
     if (error instanceof BillingFeatureUnavailableError)
-      redirect(financePath(membership.clinicId, "upgrade-required"));
+      redirect(
+        financePath(
+          membership.clinicId,
+          "upgrade-required",
+          parsed.data.billId,
+        ),
+      );
     if (error instanceof BillingAccessRestrictedError)
-      redirect(financePath(membership.clinicId, "subscription-restricted"));
+      redirect(
+        financePath(
+          membership.clinicId,
+          "subscription-restricted",
+          parsed.data.billId,
+        ),
+      );
     if (error instanceof Error && error.message === "VENDOR_BILL_OVERPAYMENT")
-      redirect(financePath(membership.clinicId, "overpayment"));
+      redirect(
+        financePath(membership.clinicId, "overpayment", parsed.data.billId),
+      );
     if (error instanceof Error && error.message === "VENDOR_BILL_VOID")
-      redirect(financePath(membership.clinicId, "void-bill"));
+      redirect(
+        financePath(membership.clinicId, "void-bill", parsed.data.billId),
+      );
     if (
       error instanceof Error &&
       error.message === "VENDOR_BILL_PAYMENT_IDEMPOTENCY_CONFLICT"
     )
       redirect(
-        financePath(membership.clinicId, "payment-idempotency-conflict"),
+        financePath(
+          membership.clinicId,
+          "payment-idempotency-conflict",
+          parsed.data.billId,
+        ),
       );
     console.error("Vendor bill payment failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    redirect(financePath(membership.clinicId, "payment-error"));
+    redirect(
+      financePath(membership.clinicId, "payment-error", parsed.data.billId),
+    );
   }
   revalidatePath(`/clinic/${membership.clinicId}/finance/payables`);
   revalidatePath(`/clinic/${membership.clinicId}/finance/cashbook`);
@@ -262,6 +293,7 @@ export async function recordVendorBillPayment(
       paymentResult === "DUPLICATE"
         ? "payment-already-recorded"
         : "payment-recorded",
+      parsed.data.billId,
     ),
   );
 }

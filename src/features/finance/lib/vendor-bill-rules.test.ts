@@ -67,6 +67,7 @@ test("accepts an exact vendor bill payment retry and rejects changed details", (
     paymentMethod: "BANK_TRANSFER",
     paidAt: new Date("2026-11-29T06:30:00.000Z"),
     reference: "UTR-123",
+    notes: "Invoice part-payment",
   };
   const requested = {
     billId: "bill-a",
@@ -74,6 +75,7 @@ test("accepts an exact vendor bill payment retry and rejects changed details", (
     paymentMethod: "BANK_TRANSFER",
     paidAtTimestamp: new Date("2026-11-29T06:30:00.000Z").getTime(),
     reference: "UTR-123",
+    notes: "Invoice part-payment",
   };
 
   assert.equal(isSameVendorBillPaymentRequest(existing, requested), true);
@@ -95,6 +97,13 @@ test("accepts an exact vendor bill payment retry and rejects changed details", (
     isSameVendorBillPaymentRequest(existing, {
       ...requested,
       reference: "UTR-999",
+    }),
+    false,
+  );
+  assert.equal(
+    isSameVendorBillPaymentRequest(existing, {
+      ...requested,
+      notes: "Changed note",
     }),
     false,
   );

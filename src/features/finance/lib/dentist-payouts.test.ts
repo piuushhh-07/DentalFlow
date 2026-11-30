@@ -37,6 +37,7 @@ test("recognizes an exact retry of a payout payment", () => {
     paymentMethod: "BANK_TRANSFER",
     paidAt: new Date("2026-11-28T12:00:00.000Z"),
     reference: "UTR-123",
+    notes: "Approved by owner",
   };
   assert.equal(
     isSamePayoutPaymentRequest(existing, {
@@ -45,6 +46,7 @@ test("recognizes an exact retry of a payout payment", () => {
       paymentMethod: "BANK_TRANSFER",
       paidAt: "2026-11-28",
       reference: "UTR-123",
+      notes: "Approved by owner",
     }),
     true,
   );
@@ -57,6 +59,7 @@ test("rejects reusing a payout idempotency key with different payment data", () 
     paymentMethod: "BANK_TRANSFER",
     paidAt: new Date("2026-11-28T12:00:00.000Z"),
     reference: "UTR-123",
+    notes: "Approved by owner",
   };
   assert.equal(
     isSamePayoutPaymentRequest(existing, {
@@ -65,6 +68,18 @@ test("rejects reusing a payout idempotency key with different payment data", () 
       paymentMethod: "BANK_TRANSFER",
       paidAt: "2026-11-28",
       reference: "UTR-123",
+      notes: "Approved by owner",
+    }),
+    false,
+  );
+  assert.equal(
+    isSamePayoutPaymentRequest(existing, {
+      payoutId: "payout-1",
+      amount: "125.50",
+      paymentMethod: "BANK_TRANSFER",
+      paidAt: "2026-11-28",
+      reference: "UTR-123",
+      notes: "Changed note",
     }),
     false,
   );
