@@ -134,7 +134,7 @@ Remaining work:
 ### P0.2 Database and migration safety — **PARTIAL / TARGET STATE UNVERIFIED**
 
 - Reconcile checked-in Prisma migrations against the intended non-production project and migration ledger. The earlier PR #233 snapshot found 55 migration directories and 53 successful migrations in each environment. The current 2026-11-30 read-only review finds **three migrations pending in production**: `20261125100000_index_uncovered_foreign_keys`, `20261125203000_revoke_billing_data_api_grants`, and `20261129100000_dentist_payout_payment_idempotency`. Staging has these three migrations applied, but its ledger also records three interrupted patient archive/lead-conversion migrations; reconcile that history separately.
-- Review the billing grant migration against the deployed Prisma runtime role and server-only billing access design. It remains pending in staging and production; the deployed role is still unverified. The index migration targets are currently tiny, but ordinary index creation still takes DDL locks. Historical rolled-back attempts were each followed by a successful attempt; there are no database-only migration names.
+- Review the billing grant migration against the deployed Prisma runtime role and server-only billing access design. It remains pending in production; staging has applied it. The deployed role is still unverified. The index migration targets are currently tiny, but ordinary index creation still takes DDL locks. Historical rolled-back attempts were each followed by a successful attempt; there are no database-only migration names.
 - Validate clean-database migration and representative staging restore/migration behavior on disposable targets.
 - Confirm indexes, constraints, RLS/policies, grants, and Storage bucket idempotency.
 - Verify runtime transaction-pooler and direct migration connection configuration separately.
@@ -173,7 +173,7 @@ Remaining work:
 
 **Exit evidence:** alerts demonstrated with synthetic failures; runbooks rehearsed; release gate evidence recorded. A passing `/api/health` checks only the database probe and is not full dependency health.
 
-### P0.6 Supported dependency and security baseline — **BLOCKER / PATCH REQUIRED**
+### P0.6 Supported dependency and security baseline — **PARTIAL / CURRENT AUDIT REQUIRED**
 
 The first package-level npm audit completed on 2026-11-28 (master run `46176207735`):
 
@@ -185,15 +185,15 @@ The first package-level npm audit completed on 2026-11-28 (master run `461762077
 
 This is an npm advisory inventory, not proof that every listed vulnerability is exploitable in this deployment. However, both direct dependencies are on unsupported release lines: Next.js 14 is listed as unsupported, and Prisma ORM 6 security support ended on 19 November 2026. Next.js lists 15.5.29 (Maintenance LTS through 31 January 2027) and 16.4.5+ (Active LTS) as patched release lines. The npm audit fix metadata recommends `next@16.4.6` and `prisma@7.10.1`. See [Next.js support policy](https://nextjs.org/support-policy), [Next.js November 2026 security release](https://nextjs.org/blog/november-2026-security-release), and [Prisma ORM release status](https://www.prisma.io/docs/orm/release-status).
 
-The Next.js 16 / React 19.2 upgrade is complete in PR #283, and the Prisma ORM 7 PostgreSQL driver-adapter migration is complete in PR #285. Targeted dependency security patches are merged in PRs #287–#288. Run a fresh full and production-only dependency audit on current master and review any remaining findings; do not treat the old 2026-11-28 audit as a current count. Keep Prisma 8 RC out of production scope. Prisma v7 requires ESM, a generated-client output path, `prisma.config.ts`, a PostgreSQL driver adapter, and explicit connection-pool settings. The app currently uses Supabase Postgres through the Supavisor pooler; adapter pooling and TLS behavior must be verified before implementation. See the [Prisma v7 upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7).
+The Next.js 16 / React 19.2 upgrade is complete in PR #283, and the Prisma ORM 7 PostgreSQL driver-adapter migration is complete in PR #285. Targeted dependency security patches are merged in PRs #287–#288. The old 2026-11-28 audit is a historical snapshot only; run a fresh full and production-only dependency audit on current master before claiming the advisory set is cleared. Keep Prisma 8 RC out of production scope. The app uses Supabase Postgres through the Supavisor pooler; verify Prisma 7 adapter pooling and the verified root-CA TLS configuration against the deployed runtime. See the [Prisma v7 upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7).
 
 **Required work:**
 
-1. Create a dedicated dependency-upgrade branch; do not run blanket `npm audit fix --force`.
-2. Upgrade Next.js and React as a coordinated change, using a staged Next.js 14 → 15 → 16 path. The current repository still has the `next lint` script, synchronous `cookies()` usage, synchronous `params` / `searchParams` page props, and a `middleware.ts` export; Next.js 16 removes `next lint`, requires async request APIs, and renames the middleware convention to `proxy`. Review all route handlers, middleware/proxy behavior, image configuration, build output, and Playwright flows. See the [Next.js 16 upgrade guide](https://nextjs.org/docs/app/guides/upgrading/version-16).
-3. Upgrade Prisma from v6 to supported v7 (not Prisma 8 RC for production). The current repository has no `prisma.config.ts`, uses the `prisma-client-js` generator without an explicit output, and instantiates `PrismaClient` without a PostgreSQL driver adapter. Prisma v7 requires ESM support, an explicit generated-client output/import path, `prisma.config.ts`, a PostgreSQL driver adapter, and deliberate connection-pool/SSL configuration. See the [Prisma v7 upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7).
-4. Re-run unit, typecheck, lint, Prisma validation, build, disposable Supabase integration, and dedicated staging E2E. Validate the actual runtime connection role and pool limits.
-5. Keep production deployment and production database migrations disabled until the upgraded app has passed review and the user explicitly approves release operations.
+1. Run current full-tree and production-only dependency audits on master; triage each remaining advisory and patch only affected packages. Do not run blanket `npm audit fix --force`.
+2. Verify Prisma 7 driver-adapter connection pooling, TLS root-CA trust, and the actual production database role using read-only checks and approved smoke tests.
+3. Re-run unit tests, typecheck, lint, Prisma validation, formatting, build, disposable Supabase integration, and dedicated staging E2E after any dependency/security change.
+4. Record the current audit output and any accepted residual findings with explicit owner and remediation date.
+5. Keep production deployment and production database migrations subject to explicit approval; do not weaken TLS verification or apply billing grants changes before the runtime role is proven.
 
 No dependency versions or lockfiles have been changed by the audit workflow.
 
