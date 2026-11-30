@@ -1,7 +1,7 @@
 "use server";
 
-import { z } from "zod";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import { createSupabaseServerActionClient } from "@/lib/supabase/server";
 
@@ -53,8 +53,11 @@ export async function signIn(formData: FormData) {
     redirect(`/login?error=${failure}`);
   }
 
-  const { classifySignInResult, getSafeAuthErrorMetadata, persistSignInProfile } =
-    await import("@/features/auth/lib/auth-login");
+  const {
+    classifySignInResult,
+    getSafeAuthErrorMetadata,
+    persistSignInProfile,
+  } = await import("@/features/auth/lib/auth-login");
   const signInOutcome = classifySignInResult(
     authResult.data.user,
     authResult.error,
