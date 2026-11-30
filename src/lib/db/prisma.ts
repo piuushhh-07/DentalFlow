@@ -53,7 +53,12 @@ function getPrismaClient(): PrismaClientWithQueryLogging {
 export const prisma: PrismaClientWithQueryLogging = new Proxy(
   {} as PrismaClientWithQueryLogging,
   {
-    get(_target, property) {
+    get(target, property) {
+      // Respect own properties installed by tests and runtime instrumentation.
+      if (Reflect.has(target, property)) {
+        return Reflect.get(target, property);
+      }
+
       const client = getPrismaClient();
       const value = Reflect.get(client, property, client);
       return typeof value === "function" ? value.bind(client) : value;
