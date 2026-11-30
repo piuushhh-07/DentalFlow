@@ -2,8 +2,6 @@ import { ClinicRole } from "@prisma/client";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
-import type { getAttendanceMonthRange as GetAttendanceMonthRange } from "@/features/team/lib/attendance-report";
-
 export const dynamic = "force-dynamic";
 
 function formatTime(value: Date | null, timeZone: string): string {
