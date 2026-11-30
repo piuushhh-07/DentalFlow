@@ -52,7 +52,7 @@ jobs:
             console.error("STAGING_DATABASE_URL is not a valid PostgreSQL URL.");
             process.exit(1);
           }
-          const expectedRef = "zlloccntplmjtmqpntiy";
+          const expectedRef = "paelfcdieccydwvtcyeq";
           const username = decodeURIComponent(url.username);
           const isDirectConnection =
             url.hostname === `db.${expectedRef}.supabase.co` && username === "postgres";
