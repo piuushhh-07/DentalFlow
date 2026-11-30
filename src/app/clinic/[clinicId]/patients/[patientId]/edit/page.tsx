@@ -6,6 +6,8 @@ import { z } from "zod";
 import { AppShell } from "@/components/layout/app-shell";
 import { PatientForm } from "@/features/patients/components/patient-form";
 
+export const dynamic = "force-dynamic";
+
 type EditPatientPageProps = Readonly<{
   params: Promise<{ clinicId: string; patientId: string }>;
 }>;
