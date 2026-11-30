@@ -38,6 +38,7 @@ export function isSameVendorBillPaymentRequest(
     paymentMethod: string;
     paidAt: Date;
     reference: string | null;
+    notes: string | null;
   },
   requested: {
     billId: string;
@@ -45,6 +46,7 @@ export function isSameVendorBillPaymentRequest(
     paymentMethod: string;
     paidAtTimestamp: number;
     reference: string | null;
+    notes: string | null;
   },
 ): boolean {
   return (
@@ -53,6 +55,7 @@ export function isSameVendorBillPaymentRequest(
       requested.amountMinor &&
     existing.paymentMethod === requested.paymentMethod &&
     existing.paidAt.getTime() === requested.paidAtTimestamp &&
-    existing.reference === requested.reference
+    existing.reference === requested.reference &&
+    existing.notes === requested.notes
   );
 }
