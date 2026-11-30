@@ -31,6 +31,30 @@ test("OWNER can open clinic operations modules without changing records", async 
   const clinicId = await signInOwner(page);
   const routes = [
     {
+      path: "appointments",
+      heading: "Appointments",
+    },
+    {
+      path: "patients",
+      heading: "Patients",
+    },
+    {
+      path: "billing",
+      heading: "Billing",
+    },
+    {
+      path: "insurance",
+      heading: "Insurance management",
+    },
+    {
+      path: "insurance/policies",
+      heading: "Patient policies",
+    },
+    {
+      path: "insurance/claims",
+      heading: "Claims",
+    },
+    {
       path: "lab",
       heading: "Dental laboratory",
     },
