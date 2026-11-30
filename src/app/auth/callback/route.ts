@@ -1,8 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { activatePendingClinicInvitations } from "@/features/auth/lib/invitation-repository";
-import { prisma } from "@/lib/db/prisma";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const otpTypeSchema = z.enum([
@@ -58,6 +56,12 @@ export async function GET(request: NextRequest) {
 
   const normalizedEmail = data.user.email.trim().toLowerCase();
   try {
+    // Defer database-backed modules until the verified callback runs. Next.js
+    // collects route configuration during builds, where Preview may lack DB URLs.
+    const [{ prisma }, { activatePendingClinicInvitations }] = await Promise.all([
+      import("@/lib/db/prisma"),
+      import("@/features/auth/lib/invitation-repository"),
+    ]);
     await prisma.userProfile.upsert({
       where: { id: data.user.id },
       create: {
