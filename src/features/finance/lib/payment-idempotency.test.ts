@@ -84,15 +84,24 @@ test("replaces malformed browser storage values with a new UUID", () => {
   assert.equal(nextKey, "33333333-3333-4333-8333-333333333333");
 });
 
-test("rotates only after a confirmed, duplicate, or conflicting attempt", () => {
-  assert.equal(shouldRotatePaymentAttemptKey("payment-recorded"), true);
-  assert.equal(shouldRotatePaymentAttemptKey("payment-already-recorded"), true);
-  assert.equal(shouldRotatePaymentAttemptKey("payment-idempotency-conflict"), true);
-  assert.equal(shouldRotatePaymentAttemptKey("overpayment"), true);
-  assert.equal(shouldRotatePaymentAttemptKey("future-payment"), true);
-  assert.equal(shouldRotatePaymentAttemptKey("void-bill"), true);
-  assert.equal(shouldRotatePaymentAttemptKey("upgrade-required"), true);
-  assert.equal(shouldRotatePaymentAttemptKey("subscription-restricted"), true);
-  assert.equal(shouldRotatePaymentAttemptKey("payment-error"), true);
-  assert.equal(shouldRotatePaymentAttemptKey("created"), false);
-});
+test(
+  "rotates only after a confirmed, duplicate, or conflicting attempt",
+  () => {
+    assert.equal(shouldRotatePaymentAttemptKey("payment-recorded"), true);
+    assert.equal(
+      shouldRotatePaymentAttemptKey("payment-already-recorded"),
+      true,
+    );
+    assert.equal(
+      shouldRotatePaymentAttemptKey("payment-idempotency-conflict"),
+      true,
+    );
+    assert.equal(shouldRotatePaymentAttemptKey("overpayment"), true);
+    assert.equal(shouldRotatePaymentAttemptKey("future-payment"), true);
+    assert.equal(shouldRotatePaymentAttemptKey("void-bill"), true);
+    assert.equal(shouldRotatePaymentAttemptKey("upgrade-required"), true);
+    assert.equal(shouldRotatePaymentAttemptKey("subscription-restricted"), true);
+    assert.equal(shouldRotatePaymentAttemptKey("payment-error"), true);
+    assert.equal(shouldRotatePaymentAttemptKey("created"), false);
+  },
+);
