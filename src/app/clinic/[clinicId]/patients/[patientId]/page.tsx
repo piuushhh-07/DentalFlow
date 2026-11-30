@@ -1,3 +1,18 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Pencil, UserRound } from "lucide-react";
+import { z } from "zod";
+import { ClinicRole } from "@prisma/client";
+
+import { AppShell } from "@/components/layout/app-shell";
+import { measureServerOperation } from "@/lib/performance/server-timing";
+import { DeletePatientButton } from "@/features/patients/components/delete-patient-button";
+import { formatIndianPhoneNumber } from "@/features/patients/lib/patient-validation";
+import { maskPolicyIdentifier } from "@/features/insurance/lib/insurance-validation";
+import { ClinicalRecordsPanel } from "@/features/clinical-records/components/clinical-records-panel";
+import { OdontogramBoard } from "@/features/odontogram/components/odontogram-board";
+import { PrescriptionsPanel } from "@/features/prescriptions/components/prescriptions-panel";
+import { PatientEstimatesPanel } from "@/features/estimates/components/patient-estimates-panel";
 import { Patient360Overview } from "@/features/patients/components/patient-360-overview";
 import {
   buildPatient360Timeline,
