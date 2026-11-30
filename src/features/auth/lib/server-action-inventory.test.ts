@@ -19,11 +19,11 @@ const actionInventory = {
   ],
   "src/features/auth/actions.ts": [
     "signIn",
-    "signOut",
     "inviteClinicStaffAction",
     "removeClinicStaffAction",
     "revokeClinicInvitationAction",
   ],
+  "src/features/auth/sign-out-action.ts": ["signOut"],
   "src/features/billing/actions.ts": [
     "startBillingCheckoutAction",
     "cancelBillingSubscriptionAction",
@@ -161,7 +161,7 @@ const nonClinicAccess = {
   "src/features/appointments/actions.ts:createPublicBookingRequestAction":
     "public-booking",
   "src/features/auth/actions.ts:signIn": "authentication",
-  "src/features/auth/actions.ts:signOut": "authentication",
+  "src/features/auth/sign-out-action.ts:signOut": "authentication",
   "src/features/onboarding/actions.ts:createClinic": "authenticated-bootstrap",
   "src/features/patients/actions.ts:requestPatientPortalMagicLink":
     "patient-portal",
@@ -235,7 +235,7 @@ test("every Server Action module is present in the inventory", () => {
 });
 
 test("all exported Server Actions match the reviewed inventory", () => {
-  assert.equal(Object.keys(actionInventory).length, 30);
+  assert.equal(Object.keys(actionInventory).length, 31);
 
   let actionCount = 0;
   for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
