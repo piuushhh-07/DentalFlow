@@ -65,11 +65,7 @@ jobs:
           fi
 
           mapfile -t FILES <<< "$CHANGED_FILES"
-          npx prettier --check "${FILES[@]}" || {
-            npx prettier src/features/finance/lib/payment-idempotency.test.ts > /tmp/payment-idempotency.formatted.ts
-            diff -u src/features/finance/lib/payment-idempotency.test.ts /tmp/payment-idempotency.formatted.ts || true
-            exit 1
-          }
+          npx prettier --check "${FILES[@]}"
 
       - name: Build
         run: npm run build
