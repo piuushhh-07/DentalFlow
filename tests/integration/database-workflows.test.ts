@@ -4795,6 +4795,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           canInsert: boolean;
           canUpdate: boolean;
           canDelete: boolean;
+          canTruncate: boolean;
         }>
       >`
         WITH expected_tables(table_name) AS (
@@ -4839,7 +4840,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           has_table_privilege(api_roles.role_name, c.oid, 'SELECT') AS "canSelect",
           has_table_privilege(api_roles.role_name, c.oid, 'INSERT') AS "canInsert",
           has_table_privilege(api_roles.role_name, c.oid, 'UPDATE') AS "canUpdate",
-          has_table_privilege(api_roles.role_name, c.oid, 'DELETE') AS "canDelete"
+          has_table_privilege(api_roles.role_name, c.oid, 'DELETE') AS "canDelete",
+          has_table_privilege(api_roles.role_name, c.oid, 'TRUNCATE') AS "canTruncate"
         FROM expected_tables
         JOIN pg_class c ON c.relname = expected_tables.table_name
         JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
@@ -4864,8 +4866,15 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             insert: table.canInsert,
             update: table.canUpdate,
             delete: table.canDelete,
+            truncate: table.canTruncate,
           },
-          { select: false, insert: false, update: false, delete: false },
+          {
+            select: false,
+            insert: false,
+            update: false,
+            delete: false,
+            truncate: false,
+          },
           `Supabase Data API role ${table.roleName} must have no table privileges on public.${table.tableName}.`,
         );
       }
