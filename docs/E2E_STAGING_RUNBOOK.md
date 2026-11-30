@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The repository has browser tests for owner/staff access, schedule navigation, patient export, and optional schedule-resource lifecycle operations. The normal GitHub Actions CI job does not execute Playwright against a hosted application. This workflow provides an explicit, manually triggered staging run.
+The repository has browser tests for owner/staff access, schedule navigation, patient export, read-only navigation across appointments, patients, billing, insurance, dental lab, inventory, sterilisation, equipment, HR and finance modules, the staff-invitation screen, the public patient portal, and optional schedule-resource lifecycle operations. The module and portal checks do not submit invitations, send magic links, or mutate clinic records. The normal GitHub Actions CI job does not execute Playwright against a hosted application. This workflow provides an explicit, manually triggered staging run.
 
 It is not a production smoke-test workflow and must not be pointed at a real clinic.
 
