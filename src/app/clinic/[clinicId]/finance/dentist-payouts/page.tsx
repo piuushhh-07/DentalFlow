@@ -11,6 +11,8 @@ import {
   createDentistPayout,
   recordDentistPayoutPayment,
 } from "@/features/finance/dentist-payout-actions";
+import { PaymentIdempotencyForm } from "@/features/finance/components/payment-idempotency-form";
+import { shouldRotatePaymentAttemptKey } from "@/features/finance/lib/payment-idempotency";
 import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
@@ -393,9 +395,14 @@ export default async function DentistPayoutsPage({
                     </div>
                   ) : null}
                   {canManage && payout.balance > 0 ? (
-                    <form
+                    <PaymentIdempotencyForm
                       action={recordDentistPayoutPayment}
                       className="grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-5"
+                      initialKey={randomUUID()}
+                      rotateKey={shouldRotatePaymentAttemptKey(
+                        resolvedSearchParams?.status,
+                      )}
+                      storageKey={`dentalflow:finance-payment-attempt:${membership.clinicId}:dentist-payout:${payout.id}`}
                     >
                       <input
                         type="hidden"
@@ -403,11 +410,6 @@ export default async function DentistPayoutsPage({
                         value={membership.clinicId}
                       />
                       <input type="hidden" name="payoutId" value={payout.id} />
-                      <input
-                        type="hidden"
-                        name="idempotencyKey"
-                        value={randomUUID()}
-                      />
                       <label className="text-xs font-medium text-slate-600">
                         Payment (₹)
                         <input
@@ -461,7 +463,7 @@ export default async function DentistPayoutsPage({
                           Record payment
                         </button>
                       </div>
-                    </form>
+                    </PaymentIdempotencyForm>
                   ) : null}
                 </article>
               ))}
