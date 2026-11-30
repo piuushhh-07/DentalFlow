@@ -14,6 +14,17 @@ import {
   BillingLimitReachedError,
 } from "@/features/billing/lib/billing-entitlements";
 
+function logUserProfilePersistenceFailure(error: unknown): void {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    console.error("Sign-in profile persistence failed", { code: error.code });
+    return;
+  }
+
+  console.error("Sign-in profile persistence failed", {
+    errorName: error instanceof Error ? error.name : "UnknownError",
+  });
+}
+
 export type ClinicTeamActionState = Readonly<{
   error?: string;
   success?: string;
