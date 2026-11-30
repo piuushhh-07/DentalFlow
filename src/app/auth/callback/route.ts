@@ -66,10 +66,10 @@ export async function GET(request: NextRequest) {
   try {
     // Load Prisma-backed repositories only after a verified callback request.
     // This prevents build-time route analysis from requiring DATABASE_URL.
-    const [{ prisma }, { activatePendingClinicInvitations }] = await Promise.all([
-      import("@/lib/db/prisma"),
-      import("@/features/auth/lib/invitation-repository"),
-    ]);
+    const { prisma } = await import("@/lib/db/prisma");
+    const { activatePendingClinicInvitations } = await import(
+      "@/features/auth/lib/invitation-repository"
+    );
 
     await prisma.userProfile.upsert({
       where: { id: data.user.id },
