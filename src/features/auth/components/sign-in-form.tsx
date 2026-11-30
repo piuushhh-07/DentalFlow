@@ -1,4 +1,4 @@
-import { signIn } from "@/features/auth/actions";
+import { signIn } from "@/features/auth/sign-in-action";
 import { Button } from "@/components/ui/button";
 
 type SignInFormProps = Readonly<{
