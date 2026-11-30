@@ -74,10 +74,10 @@ export async function GET(
     ],
     ...expenseSummary.byCategory.map(
       (item) =>
-        [
-          "Expense category: " + item.category + " (INR)",
-          item.amount,
-        ] as [string, number],
+        ["Expense category: " + item.category + " (INR)", item.amount] as [
+          string,
+          number,
+        ],
     ),
   ];
 
