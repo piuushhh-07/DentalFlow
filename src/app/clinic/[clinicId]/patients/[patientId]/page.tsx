@@ -44,6 +44,8 @@ import {
   getPatient360MedicalAlerts,
 } from "@/features/patients/lib/patient-360";
 
+export const dynamic = "force-dynamic";
+
 type PatientDetailPageProps = Readonly<{
   params: Promise<{ clinicId: string; patientId: string }>;
   searchParams?: Promise<{
@@ -72,6 +74,48 @@ export default async function PatientDetailPage({
   if (!clinicId.success || !patientId.success) {
     notFound();
   }
+
+  const [
+    { ClinicAccessDeniedError },
+    { requireClinicMembership },
+    { archivePatient, restorePatient },
+    { getClinicPatient },
+    {
+      listInsuranceClaims,
+      listInsurancePolicies,
+      listInsurancePreAuthorizations,
+    },
+    { listPatientDentalClinicalRecords },
+    {
+      listPatientOdontogramEntries,
+      listPatientOdontogramTreatmentPlans,
+    },
+    { listPatientTreatmentPlans },
+    { listPatientTreatmentFinancialEntries },
+    {
+      listClinicPrescriptionMedicineCatalogue,
+      listPatientPrescriptions,
+    },
+    { listPatientTreatmentEstimates },
+    { listPatientAppointments },
+    { listPatientRecalls },
+    { listPatientMessageHistory },
+  ] = await Promise.all([
+    import("@/features/auth/lib/authorization"),
+    import("@/features/auth/lib/server-auth"),
+    import("@/features/patients/actions"),
+    import("@/features/patients/lib/patient-repository"),
+    import("@/features/insurance/lib/insurance-repository"),
+    import("@/features/clinical-records/lib/clinical-record-repository"),
+    import("@/features/odontogram/lib/odontogram-repository"),
+    import("@/features/treatments/lib/treatment-repository"),
+    import("@/features/treatments/lib/treatment-finance"),
+    import("@/features/prescriptions/lib/prescription-repository"),
+    import("@/features/estimates/lib/estimate-repository"),
+    import("@/features/appointments/lib/appointment-repository"),
+    import("@/features/recalls/lib/recall-repository"),
+    import("@/features/messages/lib/message-repository"),
+  ]);
 
   let membership;
 
