@@ -59,6 +59,7 @@ test("rejects reusing a payout idempotency key with different payment data", () 
     paymentMethod: "BANK_TRANSFER",
     paidAt: new Date("2026-11-28T12:00:00.000Z"),
     reference: "UTR-123",
+    notes: "Approved by owner",
   };
   assert.equal(
     isSamePayoutPaymentRequest(existing, {
