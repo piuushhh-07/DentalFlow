@@ -110,21 +110,9 @@ export async function createVendorBill(formData: FormData): Promise<never> {
     });
   } catch (error) {
     if (error instanceof BillingFeatureUnavailableError)
-      redirect(
-        financePath(
-          membership.clinicId,
-          "upgrade-required",
-          parsed.data.billId,
-        ),
-      );
+      redirect(financePath(membership.clinicId, "upgrade-required"));
     if (error instanceof BillingAccessRestrictedError)
-      redirect(
-        financePath(
-          membership.clinicId,
-          "subscription-restricted",
-          parsed.data.billId,
-        ),
-      );
+      redirect(financePath(membership.clinicId, "subscription-restricted"));
     console.error("Vendor bill creation failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
@@ -255,9 +243,21 @@ export async function recordVendorBillPayment(
     });
   } catch (error) {
     if (error instanceof BillingFeatureUnavailableError)
-      redirect(financePath(membership.clinicId, "upgrade-required"));
+      redirect(
+        financePath(
+          membership.clinicId,
+          "upgrade-required",
+          parsed.data.billId,
+        ),
+      );
     if (error instanceof BillingAccessRestrictedError)
-      redirect(financePath(membership.clinicId, "subscription-restricted"));
+      redirect(
+        financePath(
+          membership.clinicId,
+          "subscription-restricted",
+          parsed.data.billId,
+        ),
+      );
     if (error instanceof Error && error.message === "VENDOR_BILL_OVERPAYMENT")
       redirect(
         financePath(membership.clinicId, "overpayment", parsed.data.billId),
