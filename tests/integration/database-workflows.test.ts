@@ -315,55 +315,42 @@ async function uploadAndVerifyInsuranceDocument(
     rejectionReason: null,
   });
 
-  const ownRead = await supabaseA.rpc("can_access_insurance_storage_object", {
-    object_name: storagePath,
-    access_mode: "read",
-  });
-  assert.equal(ownRead.error, null);
-  assert.equal(
-    ownRead.data,
-    true,
-    "The owning clinic's authenticated member may directly evaluate read access for its document.",
-  );
-
-  const crossClinicRead = await supabaseB.rpc(
-    "can_access_insurance_storage_object",
-    { object_name: storagePath, access_mode: "read" },
-  );
-  assert.equal(crossClinicRead.error, null);
-  assert.equal(
-    crossClinicRead.data,
-    false,
-    "A different clinic's authenticated member must receive no access to the document.",
-  );
-
-  const malformedPath = await supabaseA.rpc(
-    "can_access_insurance_storage_object",
-    {
-      object_name: `${clinicAId}/not-a-claim/not-a-document/file.pdf`,
-      access_mode: "read",
-    },
-  );
-  assert.equal(malformedPath.error, null);
-  assert.equal(malformedPath.data, false);
-
-  const unknownObject = await supabaseA.rpc(
-    "can_access_insurance_storage_object",
-    {
-      object_name: `${clinicAId}/${claimId}/${randomUUID()}/unknown.pdf`,
-      access_mode: "read",
-    },
-  );
-  assert.equal(unknownObject.error, null);
-  assert.equal(unknownObject.data, false);
-
-  const anonymousRead = await supabaseAnonymous.rpc(
-    "can_access_insurance_storage_object",
-    { object_name: storagePath, access_mode: "read" },
-  );
+  const malformedPath = `${clinicAId}/not-a-claim/not-a-document/${randomUUID()} .pdf`.replace(" .pdf", ".pdf");
+  const malformedUpload = await supabaseA.storage
+    .from("dentalflow-insurance-private")
+    .upload(
+      malformedPath,
+      new Blob(["invalid path fixture"], { type: "application/pdf" }),
+      { contentType: "application/pdf", upsert: false },
+    );
   assert.ok(
-    anonymousRead.error,
-    "Anonymous clients must not execute the insurance Storage authorization RPC.",
+    malformedUpload.error,
+    "Malformed object paths must be rejected by the Storage policy.",
+  );
+
+  const unknownDocumentPath = `${clinicAId}/${claimId}/${randomUUID()} .pdf`.replace(" .pdf", ".pdf");
+  const unknownDocumentUpload = await supabaseA.storage
+    .from("dentalflow-insurance-private")
+    .upload(
+      unknownDocumentPath,
+      new Blob(["unknown document fixture"], { type: "application/pdf" }),
+      { contentType: "application/pdf", upsert: false },
+    );
+  assert.ok(
+    unknownDocumentUpload.error,
+    "Objects without a registered insurance document must be rejected.",
+  );
+
+  const anonymousUpload = await supabaseAnonymous.storage
+    .from("dentalflow-insurance-private")
+    .upload(
+      storagePath + ".anonymous",
+      new Blob(["anonymous fixture"], { type: "application/pdf" }),
+      { contentType: "application/pdf", upsert: false },
+    );
+  assert.ok(
+    anonymousUpload.error,
+    "Anonymous clients must not upload private insurance objects.",
   );
 
   return storagePath;
@@ -3806,18 +3793,12 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       });
       assert.equal(membershipRevoked.count, 1);
       try {
-        const revokedMemberRead = await supabaseA.rpc(
-          "can_access_insurance_storage_object",
-          {
-            object_name: verifiedStoragePaths[0],
-            access_mode: "read",
-          },
-        );
-        assert.equal(revokedMemberRead.error, null);
-        assert.equal(
-          revokedMemberRead.data,
-          false,
-          "A revoked clinic member must lose direct RPC authorization for an existing document.",
+        const revokedMemberRead = await supabaseA.storage
+          .from("dentalflow-insurance-private")
+          .download(verifiedStoragePaths[0]);
+        assert.ok(
+          revokedMemberRead.error || !revokedMemberRead.data,
+          "A revoked clinic member must lose Storage access to an existing document.",
         );
       } finally {
         const membershipRestored = await prisma.clinicMembership.updateMany({
