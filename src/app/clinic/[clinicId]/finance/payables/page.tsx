@@ -389,7 +389,9 @@ export default async function PayablesPage({
                       initialKey={bill.idempotencyKey}
                       rotateKey={
                         resolvedSearchParams?.paymentTargetId === bill.id &&
-                        shouldRotatePaymentAttemptKey(resolvedSearchParams?.status)
+                        shouldRotatePaymentAttemptKey(
+                          resolvedSearchParams?.status,
+                        )
                       }
                       storageKey={`dentalflow:finance-payment-attempt:${membership.clinicId}:vendor-bill:${bill.id}`}
                     >
