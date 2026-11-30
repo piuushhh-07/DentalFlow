@@ -1,18 +1,6 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
-import { requireClinicMembership } from "@/features/auth/lib/server-auth";
-import {
-  getClinicExpenseReportSummary,
-  getClinicReportMetrics,
-} from "@/features/reports/lib/report-repository";
-import {
-  formatReportDateRange,
-  getClinicReportDateRange,
-} from "@/features/reports/lib/report-validation";
-import { getClinicTreatmentFinanceSummary } from "@/features/treatments/lib/treatment-finance";
-import { prisma } from "@/lib/db/prisma";
-
 export const dynamic = "force-dynamic";
 
 function csvCell(value: string | number): string {
@@ -25,6 +13,23 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ clinicId: string }> },
 ) {
+  const [
+    { requireClinicMembership },
+    {
+      getClinicExpenseReportSummary,
+      getClinicReportMetrics,
+    },
+    { formatReportDateRange, getClinicReportDateRange },
+    { getClinicTreatmentFinanceSummary },
+    { prisma },
+  ] = await Promise.all([
+    import("@/features/auth/lib/server-auth"),
+    import("@/features/reports/lib/report-repository"),
+    import("@/features/reports/lib/report-validation"),
+    import("@/features/treatments/lib/treatment-finance"),
+    import("@/lib/db/prisma"),
+  ]);
+
   const resolvedParams = await params;
   const parsedClinicId = z.string().uuid().safeParse(resolvedParams.clinicId);
   if (!parsedClinicId.success) notFound();
@@ -72,10 +77,10 @@ export async function GET(
     ],
     ...expenseSummary.byCategory.map(
       (item) =>
-        ["Expense category: " + item.category + " (INR)", item.amount] as [
-          string,
-          number,
-        ],
+        [
+          "Expense category: " + item.category + " (INR)",
+          item.amount,
+        ] as [string, number],
     ),
   ];
 
