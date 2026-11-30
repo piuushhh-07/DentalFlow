@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
+import { activatePendingClinicInvitations } from "@/features/auth/lib/invitation-repository";
+import { prisma } from "@/lib/db/prisma";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const otpTypeSchema = z.enum([
@@ -27,9 +29,7 @@ export async function GET(request: NextRequest) {
         status: error.status,
         code: error.code,
       });
-      return NextResponse.redirect(
-        new URL("/login?error=verification", request.url),
-      );
+      return NextResponse.redirect(new URL("/login?error=verification", request.url));
     }
   } else if (tokenHash && otpType.success) {
     const { error } = await supabase.auth.verifyOtp({
@@ -41,14 +41,10 @@ export async function GET(request: NextRequest) {
         status: error.status,
         code: error.code,
       });
-      return NextResponse.redirect(
-        new URL("/login?error=verification", request.url),
-      );
+      return NextResponse.redirect(new URL("/login?error=verification", request.url));
     }
   } else {
-    return NextResponse.redirect(
-      new URL("/login?error=verification", request.url),
-    );
+    return NextResponse.redirect(new URL("/login?error=verification", request.url));
   }
 
   const { data, error } = await supabase.auth.getUser();
@@ -57,20 +53,11 @@ export async function GET(request: NextRequest) {
       status: error?.status,
       code: error?.code,
     });
-    return NextResponse.redirect(
-      new URL("/login?error=verification", request.url),
-    );
+    return NextResponse.redirect(new URL("/login?error=verification", request.url));
   }
 
   const normalizedEmail = data.user.email.trim().toLowerCase();
   try {
-    // Load Prisma-backed repositories only after a verified callback request.
-    // This prevents build-time route analysis from requiring DATABASE_URL.
-    const { prisma } = await import("@/lib/db/prisma");
-    const { activatePendingClinicInvitations } = await import(
-      "@/features/auth/lib/invitation-repository"
-    );
-
     await prisma.userProfile.upsert({
       where: { id: data.user.id },
       create: {
@@ -88,9 +75,7 @@ export async function GET(request: NextRequest) {
     console.error("Verified clinic invitation activation failed.", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    return NextResponse.redirect(
-      new URL("/login?error=database", request.url),
-    );
+    return NextResponse.redirect(new URL("/login?error=database", request.url));
   }
 
   return NextResponse.redirect(new URL("/", request.url));
