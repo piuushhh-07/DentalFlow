@@ -19,7 +19,7 @@ function createMemoryStorage(): Storage {
       return values.get(key) ?? null;
     },
     key(index: number) {
-      return [...values.keys()][index] ?? null;
+      return Array.from(values.keys())[index] ?? null;
     },
     removeItem(key: string) {
       values.delete(key);
