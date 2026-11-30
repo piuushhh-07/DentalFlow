@@ -315,6 +315,14 @@ async function uploadAndVerifyInsuranceDocument(
     rejectionReason: null,
   });
 
+  const crossClinicRead = await supabaseB.storage
+    .from("dentalflow-insurance-private")
+    .download(storagePath);
+  assert.ok(
+    crossClinicRead.error || !crossClinicRead.data,
+    "A different clinic's authenticated member must not download the document.",
+  );
+
   const malformedPath = `${clinicAId}/not-a-claim/not-a-document/${randomUUID()}.pdf`;
   const malformedUpload = await supabaseA.storage
     .from("dentalflow-insurance-private")
@@ -328,7 +336,7 @@ async function uploadAndVerifyInsuranceDocument(
     "Malformed object paths must be rejected by the Storage policy.",
   );
 
-  const unknownDocumentPath = `${clinicAId}/${claimId}/${randomUUID()}.pdf`;
+  const unknownDocumentPath = `${clinicAId}/${claimId}/${randomUUID()}/${randomUUID()}.pdf`;
   const unknownDocumentUpload = await supabaseA.storage
     .from("dentalflow-insurance-private")
     .upload(
