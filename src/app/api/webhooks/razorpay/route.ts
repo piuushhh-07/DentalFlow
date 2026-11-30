@@ -70,7 +70,10 @@ export async function POST(request: Request) {
     "@/features/billing/lib/razorpay-webhook"
   );
   try {
-    const result = await razorpayWebhook.processRazorpayWebhook(eventId, rawBody);
+    const result = await razorpayWebhook.processRazorpayWebhook(
+      eventId,
+      rawBody,
+    );
     return NextResponse.json({ received: true, result }, { status: 200 });
   } catch (error) {
     if (
