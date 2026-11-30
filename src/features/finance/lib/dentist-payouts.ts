@@ -31,6 +31,7 @@ export function isSamePayoutPaymentRequest(
     paymentMethod: string;
     paidAt: Date;
     reference: string | null;
+    notes: string | null;
   },
   requested: {
     payoutId: string;
@@ -38,6 +39,7 @@ export function isSamePayoutPaymentRequest(
     paymentMethod: string;
     paidAt: string;
     reference: string | null;
+    notes: string | null;
   },
 ): boolean {
   return (
@@ -46,6 +48,7 @@ export function isSamePayoutPaymentRequest(
       toMinorUnits(requested.amount) &&
     existing.paymentMethod === requested.paymentMethod &&
     existing.paidAt.toISOString().slice(0, 10) === requested.paidAt &&
-    (existing.reference ?? null) === requested.reference
+    (existing.reference ?? null) === requested.reference &&
+    (existing.notes ?? null) === requested.notes
   );
 }
