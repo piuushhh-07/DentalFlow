@@ -201,6 +201,8 @@ function subscriptionWebhookBody(
     id: string;
     status: string;
     errorCode?: string;
+    amount?: number;
+    currency?: string;
   },
   notesClinicId?: string,
 ): string {
@@ -225,8 +227,8 @@ function subscriptionWebhookBody(
               entity: {
                 id: payment.id,
                 status: payment.status,
-                amount: 50000,
-                currency: "INR",
+                amount: payment.amount ?? 50000,
+                currency: payment.currency ?? "INR",
                 error_code: payment.errorCode ?? null,
                 invoice_id: `inv_${randomUUID().replaceAll("-", "")}`,
                 created_at: Math.floor(createdAt.getTime() / 1000),
@@ -1278,6 +1280,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             id: string;
             status: string;
             errorCode?: string;
+            amount?: number;
+            currency?: string;
           },
           eventId = `evt_${randomUUID().replaceAll("-", "")}`,
         ) => {
@@ -1337,6 +1341,63 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         assert.equal(clinicAPaymentCount, 0);
         assert.equal(rejectedWebhookEvent.status, "FAILED");
 
+        const invalidPaymentCases = [
+          {
+            label: "uncaptured charge",
+            payment: {
+              id: `pay_${randomUUID().replaceAll("-", "")}`,
+              status: "authorized",
+            },
+          },
+          {
+            label: "amount mismatch",
+            payment: {
+              id: `pay_${randomUUID().replaceAll("-", "")}`,
+              status: "captured",
+              amount: 49999,
+            },
+          },
+          {
+            label: "currency mismatch",
+            payment: {
+              id: `pay_${randomUUID().replaceAll("-", "")}`,
+              status: "captured",
+              currency: "USD",
+            },
+          },
+        ];
+
+        for (let index = 0; index < invalidPaymentCases.length; index += 1) {
+          const invalidCase = invalidPaymentCases[index];
+          const invalidEventId = `evt_${randomUUID().replaceAll("-", "")}`;
+          const invalidPaymentBody = subscriptionWebhookBody(
+            "subscription.charged",
+            providerSubscriptionA,
+            "active",
+            new Date(trialStartedAt.getTime() + 600 + index),
+            invalidCase.payment,
+            clinicBId,
+          );
+          webhookEventIds.push(invalidEventId);
+          await assert.rejects(
+            processRazorpayWebhook(invalidEventId, invalidPaymentBody),
+            /provider payment (status|amount or currency)/,
+            invalidCase.label,
+          );
+          assert.equal(
+            await freshReader.billingPayment.count({
+              where: { providerPaymentId: invalidCase.payment.id },
+            }),
+            0,
+            `${invalidCase.label} must not create a successful billing payment.`,
+          );
+          const invalidEvent =
+            await freshReader.billingWebhookEvent.findUniqueOrThrow({
+              where: { providerEventId: invalidEventId },
+            });
+          assert.equal(invalidEvent.status, "FAILED");
+        }
+
         const authenticatedEventId = `evt_${randomUUID().replaceAll("-", "")}`;
         assert.equal(
           await submit(
@@ -1355,6 +1416,27 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             })
           ).status,
           BillingSubscriptionStatus.TRIALING,
+        );
+
+        const missingPaymentEventId = `evt_${randomUUID().replaceAll("-", "")}`;
+        await assert.rejects(
+          processRazorpayWebhook(
+            missingPaymentEventId,
+            subscriptionWebhookBody(
+              "subscription.charged",
+              providerSubscriptionA,
+              "active",
+              new Date(trialStartedAt.getTime() + 250),
+            ),
+          ),
+          /must include its provider payment entity/,
+        );
+        assert.equal(
+          await freshReader.billingWebhookEvent.count({
+            where: { providerEventId: missingPaymentEventId },
+          }),
+          0,
+          "A charge event without a payment entity must not be accepted.",
         );
 
         const firstPayment = `pay_${randomUUID().replaceAll("-", "")}`;

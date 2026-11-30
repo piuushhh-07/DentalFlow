@@ -66,6 +66,7 @@ export class InvalidRazorpayEventError extends Error {}
 export class RazorpayWebhookEventConflictError extends Error {}
 export class RazorpayWebhookProcessingBusyError extends Error {}
 export class UnknownRazorpaySubscriptionError extends Error {}
+export class InvalidRazorpayPaymentError extends Error {}
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -186,6 +187,11 @@ export function parseRazorpaySubscriptionEvent(
   }
 
   const payment = parsePayment(envelope.data.payload.payment);
+  if (eventType === "subscription.charged" && !payment) {
+    throw new InvalidRazorpayEventError(
+      "A charged subscription event must include its provider payment entity.",
+    );
+  }
   const sanitizedSubscription = {
     id: subscriptionId,
     status: providerStatus,
@@ -322,7 +328,11 @@ async function claimWebhookEvent(eventId: string): Promise<Date | null> {
 async function persistPayment(
   transaction: Prisma.TransactionClient,
   event: ParsedRazorpayEvent,
-  subscription: { id: string; clinicId: string },
+  subscription: {
+    id: string;
+    clinicId: string;
+    planVersion: { amountMinor: number; currency: string };
+  },
 ): Promise<void> {
   const payment = event.payment;
   if (!payment) return;
@@ -336,6 +346,22 @@ async function persistPayment(
         : null;
   if (!paymentStatus) return;
 
+  const expectedProviderStatus =
+    paymentStatus === BillingPaymentStatus.SUCCEEDED ? "captured" : "failed";
+  if (payment.status !== expectedProviderStatus) {
+    throw new InvalidRazorpayPaymentError(
+      "The provider payment status does not match the subscription event.",
+    );
+  }
+  if (
+    payment.amount !== subscription.planVersion.amountMinor ||
+    payment.currency !== subscription.planVersion.currency
+  ) {
+    throw new InvalidRazorpayPaymentError(
+      "The provider payment amount or currency does not match the subscription plan.",
+    );
+  }
+
   const existing = await transaction.billingPayment.findUnique({
     where: { providerPaymentId: payment.id },
     select: {
@@ -343,6 +369,8 @@ async function persistPayment(
       clinicId: true,
       subscriptionId: true,
       status: true,
+      amountMinor: true,
+      currency: true,
     },
   });
   if (existing) {
@@ -352,6 +380,14 @@ async function persistPayment(
     ) {
       throw new Error(
         "The provider payment is associated with another clinic.",
+      );
+    }
+    if (
+      existing.amountMinor !== payment.amount ||
+      existing.currency !== payment.currency
+    ) {
+      throw new InvalidRazorpayPaymentError(
+        "The provider payment details do not match the existing payment record.",
       );
     }
     if (
@@ -411,7 +447,13 @@ async function applySubscriptionEvent(
           graceUntil: true,
           cancelAtPeriodEnd: true,
           lastProviderEventCreatedAt: true,
-          planVersion: { select: { graceDays: true } },
+          planVersion: {
+            select: {
+              graceDays: true,
+              amountMinor: true,
+              currency: true,
+            },
+          },
           pendingPlanVersionId: true,
           pendingPlanChangeAt: true,
           pendingPlanVersion: { select: { providerPlanId: true } },
@@ -450,10 +492,12 @@ async function applySubscriptionEvent(
       const planChangeEffective = Boolean(
         subscription.pendingPlanVersionId &&
         subscription.pendingPlanVersion &&
-        providerSubscription.planId === subscription.pendingPlanVersion.providerPlanId &&
+        providerSubscription.planId ===
+          subscription.pendingPlanVersion.providerPlanId &&
         subscription.currentPeriodEnd &&
         providerSubscription.currentStart &&
-        providerSubscription.currentStart.getTime() >= subscription.currentPeriodEnd.getTime()
+        providerSubscription.currentStart.getTime() >=
+          subscription.currentPeriodEnd.getTime(),
       );
 
       await transaction.clinicSubscription.updateMany({
@@ -467,7 +511,13 @@ async function applySubscriptionEvent(
         },
         data: {
           status: next.status,
-          ...(planChangeEffective ? { planVersionId: subscription.pendingPlanVersionId!, pendingPlanVersionId: null, pendingPlanChangeAt: null } : {}),
+          ...(planChangeEffective
+            ? {
+                planVersionId: subscription.pendingPlanVersionId!,
+                pendingPlanVersionId: null,
+                pendingPlanChangeAt: null,
+              }
+            : {}),
           lastProviderEventCreatedAt: event.eventCreatedAt,
           currentPeriodStart: providerSubscription.currentStart ?? undefined,
           currentPeriodEnd: providerSubscription.currentEnd ?? undefined,
