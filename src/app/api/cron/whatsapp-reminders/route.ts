@@ -8,6 +8,7 @@ import {
   getWhatsAppCloudApiConfig,
   WhatsAppConfigurationError,
 } from "@/features/messages/lib/whatsapp-cloud-api";
+import { sendDueWhatsAppAppointmentReminders } from "@/features/messages/lib/whatsapp-automation";
 
 async function handleWhatsAppReminderCron(
   request: NextRequest,
@@ -43,12 +44,6 @@ async function handleWhatsAppReminderCron(
   }
 
   try {
-    // Import the Prisma-backed automation only when an authenticated cron
-    // request executes. A static import initializes Prisma during Next.js'
-    // build-time route analysis, when DATABASE_URL may intentionally be absent.
-    const { sendDueWhatsAppAppointmentReminders } = await import(
-      "@/features/messages/lib/whatsapp-automation"
-    );
     const result = await sendDueWhatsAppAppointmentReminders();
     return NextResponse.json(result, {
       headers: { "Cache-Control": "no-store" },
