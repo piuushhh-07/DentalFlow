@@ -1,12 +1,21 @@
 import { HeartHandshake } from "lucide-react";
 import { redirect } from "next/navigation";
 
-import { getAuthenticatedUser } from "@/features/auth/lib/server-auth";
 import { OnboardingForm } from "@/features/onboarding/components/onboarding-form";
-import { clinicLandingPath } from "@/features/onboarding/lib/onboarding";
-import { getUserClinicMemberships } from "@/features/onboarding/lib/user-clinics";
+
+export const dynamic = "force-dynamic";
 
 export default async function OnboardingPage() {
+  const [
+    { getAuthenticatedUser },
+    { clinicLandingPath },
+    { getUserClinicMemberships },
+  ] = await Promise.all([
+    import("@/features/auth/lib/server-auth"),
+    import("@/features/onboarding/lib/onboarding"),
+    import("@/features/onboarding/lib/user-clinics"),
+  ]);
+
   const user = await getAuthenticatedUser();
   const memberships = await getUserClinicMemberships(user.id);
 
