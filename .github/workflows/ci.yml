@@ -65,7 +65,13 @@ jobs:
           fi
 
           mapfile -t FILES <<< "$CHANGED_FILES"
-          npx prettier --check "${FILES[@]}"
+          npx prettier --check "${FILES[@]}" || {
+            npx prettier "src/app/clinic/[clinicId]/finance/dentist-payouts/page.tsx" > /tmp/dentist-payouts.formatted.tsx
+            npx prettier "src/app/clinic/[clinicId]/finance/payables/page.tsx" > /tmp/payables.formatted.tsx
+            diff -u "src/app/clinic/[clinicId]/finance/dentist-payouts/page.tsx" /tmp/dentist-payouts.formatted.tsx || true
+            diff -u "src/app/clinic/[clinicId]/finance/payables/page.tsx" /tmp/payables.formatted.tsx || true
+            exit 1
+          }
 
       - name: Build
         run: npm run build
