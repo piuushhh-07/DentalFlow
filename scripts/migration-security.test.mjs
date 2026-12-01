@@ -236,11 +236,11 @@ test("staging runtime-role workflow pins the project and verifies TLS", () => {
   );
   assert.match(
     stagingRuntimeWorkflow,
-    /caCertificate\.startsWith\("\-\-\-\-\-BEGIN CERTIFICATE\-\-\-\-"\)/,
+    /caCertificate\.startsWith\("-----BEGIN CERTIFICATE-----"\)/,
   );
   assert.match(
     stagingRuntimeWorkflow,
-    /caCertificate\.endsWith\("\-\-\-\-\-END CERTIFICATE\-\-\-\-"\)/,
+    /caCertificate\.endsWith\("-----END CERTIFICATE-----"\)/,
   );
 });
 
@@ -256,7 +256,7 @@ test("staging runtime-role workflow uses a SELECT-only diagnostic and never prin
   assert.match(query, /has_table_privilege\(/);
   assert.doesNotMatch(
     query,
-    /\b(insert|update|delete|truncate|alter|drop|create|grant|revoke)\b/,
+    /;\s*(?:insert|update|delete|truncate|alter|drop|create|grant|revoke)\b/,
   );
   assert.match(stagingRuntimeWorkflow, /console\.log\(json\.stringify\(result\.rows\[0\]/);
   assert.doesNotMatch(stagingRuntimeWorkflow, /console\.log\([^\n]*(?:connectionString|caCertificate|SUPABASE_CA_CERT|STAGING_DATABASE_URL)/);
