@@ -499,8 +499,12 @@ function projectRefFromSupabaseUrl(value: string): string | null {
 function loadAndValidateTestConfig(): TestDatabaseConfig {
   loadLocalTestEnvironment();
   if (process.env.DENTALFLOW_TEST_LOCAL === "true") {
-    if (required("DENTALFLOW_TEST_DATABASE_CONFIRMATION") !== confirmationPhrase) {
-      throw new IntegrationTestError("Local integration mode requires explicit disposable-target confirmation.");
+    if (
+      required("DENTALFLOW_TEST_DATABASE_CONFIRMATION") !== confirmationPhrase
+    ) {
+      throw new IntegrationTestError(
+        "Local integration mode requires explicit disposable-target confirmation.",
+      );
     }
     const databaseUrl = required("DENTALFLOW_TEST_DATABASE_URL");
     const directUrl = required("DENTALFLOW_TEST_DIRECT_URL");
@@ -509,7 +513,8 @@ function loadAndValidateTestConfig(): TestDatabaseConfig {
     const runtime = new URL(databaseUrl);
     const migration = new URL(directUrl);
     const auth = new URL(supabaseUrl);
-    const isLoopback = (host: string) => host === "127.0.0.1" || host === "localhost";
+    const isLoopback = (host: string) =>
+      host === "127.0.0.1" || host === "localhost";
     if (
       !["postgres:", "postgresql:"].includes(runtime.protocol) ||
       !["postgres:", "postgresql:"].includes(migration.protocol) ||
@@ -520,7 +525,9 @@ function loadAndValidateTestConfig(): TestDatabaseConfig {
       auth.protocol !== "http:" ||
       !isLoopback(auth.hostname)
     ) {
-      throw new IntegrationTestError("Local integration mode accepts loopback-only Supabase and PostgreSQL endpoints.");
+      throw new IntegrationTestError(
+        "Local integration mode accepts loopback-only Supabase and PostgreSQL endpoints.",
+      );
     }
     return {
       projectRef: "local-dentalflow-test",
