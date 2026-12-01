@@ -145,7 +145,6 @@ test("local Supabase Data API config excludes private (remote settings are not v
   assert.ok(!exposedSchemas.includes("private"));
 });
 
-
 function insuranceAuthorizerBody() {
   const sql = normalizeSql(insuranceMigration);
   const start = sql.indexOf(
@@ -160,7 +159,10 @@ function insuranceAuthorizerBody() {
 test("insurance authorizer rejects malformed paths before database authorization", () => {
   const body = insuranceAuthorizerBody();
 
-  assert.match(body, /array_length\(string_to_array\(object_name, '\/'\), 1\) <> 4/);
+  assert.match(
+    body,
+    /array_length\(string_to_array\(object_name, '\/'\), 1\) <> 4/,
+  );
   assert.match(body, /clinic_folder !~\* '\^\[0-9a-f\]\{8\}/);
   assert.match(body, /claim_folder !~\* '\^\[0-9a-f\]\{8\}/);
   assert.match(body, /document_folder !~\* '\^\[0-9a-f\]\{8\}/);
@@ -187,9 +189,18 @@ test("insurance authorizer separates read, upload, and delete authorization", ()
   const body = insuranceAuthorizerBody();
 
   assert.match(body, /when 'read' then document\.storagepath = object_name/);
-  assert.match(body, /when 'upload' then document\.status in \('required', 'rejected'\)/);
-  assert.match(body, /when 'upload'[\s\S]*from public\.insurance_document_storage_cleanup cleanup/);
-  assert.match(body, /when 'delete'[\s\S]*from public\.insurance_document_storage_cleanup cleanup/);
+  assert.match(
+    body,
+    /when 'upload' then document\.status in \('required', 'rejected'\)/,
+  );
+  assert.match(
+    body,
+    /when 'upload'[\s\S]*from public\.insurance_document_storage_cleanup cleanup/,
+  );
+  assert.match(
+    body,
+    /when 'delete'[\s\S]*from public\.insurance_document_storage_cleanup cleanup/,
+  );
   assert.match(body, /document\.storagepath is distinct from object_name/);
   assert.match(body, /else false end/);
 });
