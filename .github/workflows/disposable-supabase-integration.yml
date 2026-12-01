@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_disposable_target:
-        description: "Type yes to prepare and test the dedicated disposable Supabase project"
+        description: "Type yes to provision an isolated local Supabase stack and run integration tests"
         required: true
         type: choice
         options:
@@ -20,21 +20,9 @@ concurrency:
 
 jobs:
   integration:
-    if: ${{ inputs.confirm_disposable_target == 'yes' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/security/keep-insurance-storage-authorizer-private') }}
+    if: ${{ inputs.confirm_disposable_target == 'yes' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/security/keep-insurance-storage-authorizer-private' || github.ref == 'refs/heads/ci/local-supabase-integration') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    environment: disposable-integration
-    env:
-      DENTALFLOW_TEST_DATABASE_CONFIRMATION: ${{ secrets.DENTALFLOW_TEST_DATABASE_CONFIRMATION }}
-      DENTALFLOW_TEST_PROJECT_REF: ${{ secrets.DENTALFLOW_TEST_PROJECT_REF }}
-      DENTALFLOW_TEST_DATABASE_URL: ${{ secrets.DENTALFLOW_TEST_DATABASE_URL }}
-      DENTALFLOW_TEST_DIRECT_URL: ${{ secrets.DENTALFLOW_TEST_DIRECT_URL }}
-      DENTALFLOW_TEST_SUPABASE_URL: ${{ secrets.DENTALFLOW_TEST_SUPABASE_URL }}
-      DENTALFLOW_TEST_SUPABASE_ANON_KEY: ${{ secrets.DENTALFLOW_TEST_SUPABASE_ANON_KEY }}
-      DENTALFLOW_TEST_USER_A_EMAIL: ${{ secrets.DENTALFLOW_TEST_USER_A_EMAIL }}
-      DENTALFLOW_TEST_USER_A_PASSWORD: ${{ secrets.DENTALFLOW_TEST_USER_A_PASSWORD }}
-      DENTALFLOW_TEST_USER_B_EMAIL: ${{ secrets.DENTALFLOW_TEST_USER_B_EMAIL }}
-      DENTALFLOW_TEST_USER_B_PASSWORD: ${{ secrets.DENTALFLOW_TEST_USER_B_PASSWORD }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -48,7 +36,68 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Diagnose disposable database connectivity
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+
+      - name: Start isolated local Supabase stack
+        id: supabase
+        run: |
+          supabase start
+          status="$(supabase status -o env)"
+          read_status_value() {
+            printf '%s\n' "$status" | sed -n "s/^$1=//p" | head -n 1 | sed 's/^"//; s/"$//'
+          }
+          api_url="$(read_status_value API_URL)"
+          db_url="$(read_status_value DB_URL)"
+          anon_key="$(read_status_value ANON_KEY)"
+          service_role_key="$(read_status_value SERVICE_ROLE_KEY)"
+          test -n "$api_url"
+          test -n "$db_url"
+          test -n "$anon_key"
+          test -n "$service_role_key"
+          {
+            echo "DENTALFLOW_TEST_SUPABASE_URL=$api_url"
+            echo "DENTALFLOW_TEST_DATABASE_URL=$db_url"
+            echo "DENTALFLOW_TEST_DIRECT_URL=$db_url"
+            echo "DENTALFLOW_TEST_SUPABASE_ANON_KEY=$anon_key"
+            echo "LOCAL_SUPABASE_SERVICE_ROLE_KEY=$service_role_key"
+            echo "LOCAL_SUPABASE_API_URL=$api_url"
+          } >> "$GITHUB_ENV"
+
+      - name: Create isolated synthetic Auth users
+        run: |
+          node --input-type=module <<'NODE'
+          import { randomBytes } from "node:crypto";
+          import { appendFileSync } from "node:fs";
+
+          const baseUrl = process.env.LOCAL_SUPABASE_API_URL;
+          const serviceKey = process.env.LOCAL_SUPABASE_SERVICE_ROLE_KEY;
+          const users = [
+            ["DENTALFLOW_TEST_USER_A", "integration-a"],
+            ["DENTALFLOW_TEST_USER_B", "integration-b"],
+          ];
+          for (const [prefix, label] of users) {
+            const email = `${label}@dentalflow.local`;
+            const password = randomBytes(24).toString("base64url");
+            const response = await fetch(`${baseUrl}/auth/v1/admin/users`, {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                apikey: serviceKey,
+                authorization: `Bearer ${serviceKey}`,
+              },
+              body: JSON.stringify({ email, password, email_confirm: true }),
+            });
+            if (!response.ok) {
+              throw new Error(`Could not create synthetic Auth user (${response.status}).`);
+            }
+            appendFileSync(process.env.GITHUB_ENV, `${prefix}_EMAIL=${email}\n${prefix}_PASSWORD=${password}\n`);
+          }
+          NODE
+
+      - name: Diagnose local disposable database connectivity
         run: npm run test:integration:diagnose
 
       - name: Prepare the disposable database schema
@@ -56,3 +105,7 @@ jobs:
 
       - name: Run two-clinic integration suite
         run: npm run test:integration
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
