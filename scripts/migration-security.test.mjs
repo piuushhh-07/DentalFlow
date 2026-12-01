@@ -176,7 +176,7 @@ test("insurance authorizer enforces active, non-revoked clinic membership and te
   assert.match(body, /join public\.insurance_documents document/);
   assert.match(body, /claim\.clinicid = membership\.clinicid/);
   assert.match(body, /document\.clinicid = claim\.clinicid/);
-  assert.match(body, /document\.claimid = claim\."id"/);
+  assert.match(body, /document\.claimid = claim\.id/);
   assert.match(body, /membership\.userid = auth\.uid\(\)/);
   assert.match(body, /membership\.clinicid = clinic_folder::uuid/);
   assert.match(body, /membership\.active = true/);
