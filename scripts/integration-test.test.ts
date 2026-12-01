@@ -30,10 +30,12 @@ test("Postgres connection options trust the supplied CA and keep TLS verificatio
     "-----END CERTIFICATE-----",
   ].join("\n");
   const options = createPostgresConnectionOptions(
-    "postgresql://synthetic-user:synthetic-password@localhost:5432/postgres?sslmode=require&sslrootcert=old-ca.pem&connection_limit=4",
+    "postgresql://synthetic-user:synthetic-password@db.synthetic-project.supabase.co:5432/postgres?sslmode=require&sslrootcert=old-ca.pem&connection_limit=4",
     certificate,
   );
 
+  assert.notEqual(options.ssl, false);
+  if (options.ssl === false) throw new Error("Remote database must use TLS.");
   assert.equal(options.ssl.ca, certificate);
   assert.equal(options.ssl.rejectUnauthorized, true);
   const url = new URL(options.connectionString);
@@ -46,29 +48,47 @@ test("Postgres connection options normalize escaped certificate newlines", () =>
   const certificate =
     "-----BEGIN CERTIFICATE-----\\nsynthetic-certificate-data\\n-----END CERTIFICATE-----";
   const options = createPostgresConnectionOptions(
-    "postgresql://localhost:5432/postgres",
+    "postgresql://db.synthetic-project.supabase.co:5432/postgres",
     certificate,
   );
 
+  assert.notEqual(options.ssl, false);
+  if (options.ssl === false) throw new Error("Remote database must use TLS.");
   assert.equal(options.ssl.ca, certificate.replace(/\\n/g, "\n"));
   assert.equal(options.ssl.rejectUnauthorized, true);
 });
 
 test("Postgres connection options retain verified TLS when no custom CA is configured", () => {
   const options = createPostgresConnectionOptions(
-    "postgresql://localhost:5432/postgres",
+    "postgresql://db.synthetic-project.supabase.co:5432/postgres",
     undefined,
   );
 
+  assert.notEqual(options.ssl, false);
+  if (options.ssl === false) throw new Error("Remote database must use TLS.");
   assert.equal(options.ssl.rejectUnauthorized, true);
   assert.equal("ca" in options.ssl, false);
 });
 
-test("Postgres connection options reject malformed custom CA values", () => {
+test("Postgres connection options disable TLS only for loopback databases", () => {
+  for (const host of ["localhost", "127.0.0.1", "[::1]"]) {
+    const options = createPostgresConnectionOptions(
+      `postgresql://postgres:postgres@${host}:54322/postgres?sslmode=require`,
+    );
+    assert.equal(options.ssl, false);
+  }
+
+  const remote = createPostgresConnectionOptions(
+    "postgresql://db.synthetic-project.supabase.co:5432/postgres",
+  );
+  assert.notEqual(remote.ssl, false);
+});
+
+test("Postgres connection options reject malformed custom CA values for remote databases", () => {
   assert.throws(
     () =>
       createPostgresConnectionOptions(
-        "postgresql://localhost:5432/postgres",
+        "postgresql://db.synthetic-project.supabase.co:5432/postgres",
         "not-a-certificate",
       ),
     /SUPABASE_CA_CERT must contain a PEM-encoded certificate/,

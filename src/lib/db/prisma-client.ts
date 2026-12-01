@@ -22,6 +22,16 @@ export function createPostgresConnectionOptions(
     url.searchParams.delete(parameter);
   }
 
+  const isLoopback = ["localhost", "127.0.0.1", "[::1]"].includes(
+    url.hostname.toLowerCase(),
+  );
+  if (isLoopback) {
+    return {
+      connectionString: url.toString(),
+      ssl: false as const,
+    };
+  }
+
   const ca = caCertificate?.replace(/\\n/g, "\n").trim();
   if (
     ca &&
@@ -35,7 +45,7 @@ export function createPostgresConnectionOptions(
     connectionString: url.toString(),
     ssl: {
       ...(ca ? { ca } : {}),
-      rejectUnauthorized: true,
+      rejectUnauthorized: true as const,
     },
   };
 }
