@@ -4,9 +4,9 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { AppShell } from "@/components/layout/app-shell";
-import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
-import { requireClinicMembership } from "@/features/auth/lib/server-auth";
 import { PatientForm } from "@/features/patients/components/patient-form";
+
+export const dynamic = "force-dynamic";
 
 type NewPatientPageProps = Readonly<{
   params: Promise<{ clinicId: string }>;
@@ -19,6 +19,12 @@ export default async function NewPatientPage({ params }: NewPatientPageProps) {
   if (!clinicId.success) {
     notFound();
   }
+
+  const [{ ClinicAccessDeniedError }, { requireClinicMembership }] =
+    await Promise.all([
+      import("@/features/auth/lib/authorization"),
+      import("@/features/auth/lib/server-auth"),
+    ]);
 
   let membership;
 

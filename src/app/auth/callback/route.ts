@@ -1,8 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { activatePendingClinicInvitations } from "@/features/auth/lib/invitation-repository";
-import { prisma } from "@/lib/db/prisma";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const otpTypeSchema = z.enum([
@@ -29,7 +27,9 @@ export async function GET(request: NextRequest) {
         status: error.status,
         code: error.code,
       });
-      return NextResponse.redirect(new URL("/login?error=verification", request.url));
+      return NextResponse.redirect(
+        new URL("/login?error=verification", request.url),
+      );
     }
   } else if (tokenHash && otpType.success) {
     const { error } = await supabase.auth.verifyOtp({
@@ -41,10 +41,14 @@ export async function GET(request: NextRequest) {
         status: error.status,
         code: error.code,
       });
-      return NextResponse.redirect(new URL("/login?error=verification", request.url));
+      return NextResponse.redirect(
+        new URL("/login?error=verification", request.url),
+      );
     }
   } else {
-    return NextResponse.redirect(new URL("/login?error=verification", request.url));
+    return NextResponse.redirect(
+      new URL("/login?error=verification", request.url),
+    );
   }
 
   const { data, error } = await supabase.auth.getUser();
@@ -53,11 +57,20 @@ export async function GET(request: NextRequest) {
       status: error?.status,
       code: error?.code,
     });
-    return NextResponse.redirect(new URL("/login?error=verification", request.url));
+    return NextResponse.redirect(
+      new URL("/login?error=verification", request.url),
+    );
   }
 
   const normalizedEmail = data.user.email.trim().toLowerCase();
   try {
+    // Defer database-backed modules until the verified callback runs. Next.js
+    // collects route configuration during builds, where Preview may lack DB URLs.
+    const [{ prisma }, { activatePendingClinicInvitations }] =
+      await Promise.all([
+        import("@/lib/db/prisma"),
+        import("@/features/auth/lib/invitation-repository"),
+      ]);
     await prisma.userProfile.upsert({
       where: { id: data.user.id },
       create: {

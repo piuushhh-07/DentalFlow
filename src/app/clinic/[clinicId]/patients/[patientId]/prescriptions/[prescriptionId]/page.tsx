@@ -4,10 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 
 import { AppShell } from "@/components/layout/app-shell";
-import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
-import { requireClinicMembership } from "@/features/auth/lib/server-auth";
 import { PrintPrescriptionButton } from "@/features/prescriptions/components/print-prescription-button";
-import { getClinicPrescription } from "@/features/prescriptions/lib/prescription-repository";
 
 type PrescriptionPageProps = Readonly<{
   params: Promise<{
@@ -52,6 +49,16 @@ export default async function PrescriptionPage({
   if (!clinicId.success || !patientId.success || !prescriptionId.success) {
     notFound();
   }
+
+  const [
+    { ClinicAccessDeniedError },
+    { requireClinicMembership },
+    { getClinicPrescription },
+  ] = await Promise.all([
+    import("@/features/auth/lib/authorization"),
+    import("@/features/auth/lib/server-auth"),
+    import("@/features/prescriptions/lib/prescription-repository"),
+  ]);
 
   let membership;
   try {

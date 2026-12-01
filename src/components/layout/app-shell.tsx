@@ -2,7 +2,7 @@ import { HeartHandshake } from "lucide-react";
 import Link from "next/link";
 
 import { AppNavigation } from "@/components/layout/app-navigation";
-import { signOut } from "@/features/auth/actions";
+import { signOut } from "@/features/auth/sign-out-action";
 
 type AppShellProps = Readonly<{
   children: React.ReactNode;

@@ -1,11 +1,5 @@
 import { NextResponse } from "next/server";
 
-import {
-  InvalidRazorpayEventError,
-  RazorpayWebhookEventConflictError,
-  RazorpayWebhookProcessingBusyError,
-  processRazorpayWebhook,
-} from "@/features/billing/lib/razorpay-webhook";
 import { verifyRazorpayWebhookSignature } from "@/features/billing/lib/razorpay-signature";
 import {
   readRequestBodyWithLimit,
@@ -71,20 +65,26 @@ export async function POST(request: Request) {
     );
   }
 
+  // This module initializes Prisma; load it only when a webhook request runs.
+  const razorpayWebhook =
+    await import("@/features/billing/lib/razorpay-webhook");
   try {
-    const result = await processRazorpayWebhook(eventId, rawBody);
+    const result = await razorpayWebhook.processRazorpayWebhook(
+      eventId,
+      rawBody,
+    );
     return NextResponse.json({ received: true, result }, { status: 200 });
   } catch (error) {
     if (
-      error instanceof InvalidRazorpayEventError ||
-      error instanceof RazorpayWebhookEventConflictError
+      error instanceof razorpayWebhook.InvalidRazorpayEventError ||
+      error instanceof razorpayWebhook.RazorpayWebhookEventConflictError
     ) {
       return NextResponse.json(
         { error: "Invalid webhook event." },
         { status: 400 },
       );
     }
-    if (error instanceof RazorpayWebhookProcessingBusyError) {
+    if (error instanceof razorpayWebhook.RazorpayWebhookProcessingBusyError) {
       return NextResponse.json(
         { error: "Webhook event is being processed." },
         { status: 503 },

@@ -6,43 +6,21 @@ import { ClinicRole } from "@prisma/client";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { measureServerOperation } from "@/lib/performance/server-timing";
-import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
-import { requireClinicMembership } from "@/features/auth/lib/server-auth";
 import { DeletePatientButton } from "@/features/patients/components/delete-patient-button";
-import { archivePatient, restorePatient } from "@/features/patients/actions";
-import { getClinicPatient } from "@/features/patients/lib/patient-repository";
 import { formatIndianPhoneNumber } from "@/features/patients/lib/patient-validation";
-import {
-  listInsuranceClaims,
-  listInsurancePolicies,
-  listInsurancePreAuthorizations,
-} from "@/features/insurance/lib/insurance-repository";
 import { maskPolicyIdentifier } from "@/features/insurance/lib/insurance-validation";
 import { ClinicalRecordsPanel } from "@/features/clinical-records/components/clinical-records-panel";
-import { listPatientDentalClinicalRecords } from "@/features/clinical-records/lib/clinical-record-repository";
 import { OdontogramBoard } from "@/features/odontogram/components/odontogram-board";
-import {
-  listPatientOdontogramEntries,
-  listPatientOdontogramTreatmentPlans,
-} from "@/features/odontogram/lib/odontogram-repository";
-import { listPatientTreatmentPlans } from "@/features/treatments/lib/treatment-repository";
-import { listPatientTreatmentFinancialEntries } from "@/features/treatments/lib/treatment-finance";
 import { PrescriptionsPanel } from "@/features/prescriptions/components/prescriptions-panel";
-import {
-  listClinicPrescriptionMedicineCatalogue,
-  listPatientPrescriptions,
-} from "@/features/prescriptions/lib/prescription-repository";
 import { PatientEstimatesPanel } from "@/features/estimates/components/patient-estimates-panel";
-import { listPatientTreatmentEstimates } from "@/features/estimates/lib/estimate-repository";
-import { listPatientAppointments } from "@/features/appointments/lib/appointment-repository";
-import { listPatientRecalls } from "@/features/recalls/lib/recall-repository";
-import { listPatientMessageHistory } from "@/features/messages/lib/message-repository";
 import { Patient360Overview } from "@/features/patients/components/patient-360-overview";
 import {
   buildPatient360Timeline,
   getPatient360FinancialEntryLabel,
   getPatient360MedicalAlerts,
 } from "@/features/patients/lib/patient-360";
+
+export const dynamic = "force-dynamic";
 
 type PatientDetailPageProps = Readonly<{
   params: Promise<{ clinicId: string; patientId: string }>;
@@ -72,6 +50,42 @@ export default async function PatientDetailPage({
   if (!clinicId.success || !patientId.success) {
     notFound();
   }
+
+  const [
+    { ClinicAccessDeniedError },
+    { requireClinicMembership },
+    { archivePatient, restorePatient },
+    { getClinicPatient },
+    {
+      listInsuranceClaims,
+      listInsurancePolicies,
+      listInsurancePreAuthorizations,
+    },
+    { listPatientDentalClinicalRecords },
+    { listPatientOdontogramEntries, listPatientOdontogramTreatmentPlans },
+    { listPatientTreatmentPlans },
+    { listPatientTreatmentFinancialEntries },
+    { listClinicPrescriptionMedicineCatalogue, listPatientPrescriptions },
+    { listPatientTreatmentEstimates },
+    { listPatientAppointments },
+    { listPatientRecalls },
+    { listPatientMessageHistory },
+  ] = await Promise.all([
+    import("@/features/auth/lib/authorization"),
+    import("@/features/auth/lib/server-auth"),
+    import("@/features/patients/actions"),
+    import("@/features/patients/lib/patient-repository"),
+    import("@/features/insurance/lib/insurance-repository"),
+    import("@/features/clinical-records/lib/clinical-record-repository"),
+    import("@/features/odontogram/lib/odontogram-repository"),
+    import("@/features/treatments/lib/treatment-repository"),
+    import("@/features/treatments/lib/treatment-finance"),
+    import("@/features/prescriptions/lib/prescription-repository"),
+    import("@/features/estimates/lib/estimate-repository"),
+    import("@/features/appointments/lib/appointment-repository"),
+    import("@/features/recalls/lib/recall-repository"),
+    import("@/features/messages/lib/message-repository"),
+  ]);
 
   let membership;
 
