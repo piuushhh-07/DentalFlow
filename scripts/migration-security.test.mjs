@@ -174,22 +174,22 @@ test("insurance authorizer enforces active, non-revoked clinic membership and te
   assert.match(body, /from public\.clinic_memberships membership/);
   assert.match(body, /join public\.insurance_claims claim/);
   assert.match(body, /join public\.insurance_documents document/);
-  assert.match(body, /claim\."clinicid" = membership\."clinicid"/);
-  assert.match(body, /document\."clinicid" = claim\."clinicid"/);
-  assert.match(body, /document\."claimid" = claim\."id"/);
-  assert.match(body, /membership\."userid" = auth\.uid\(\)/);
-  assert.match(body, /membership\."clinicid" = clinic_folder::uuid/);
-  assert.match(body, /membership\."active" = true/);
-  assert.match(body, /membership\."revokedat" is null/);
+  assert.match(body, /claim\.clinicid = membership\.clinicid/);
+  assert.match(body, /document\.clinicid = claim\.clinicid/);
+  assert.match(body, /document\.claimid = claim\."id"/);
+  assert.match(body, /membership\.userid = auth\.uid\(\)/);
+  assert.match(body, /membership\.clinicid = clinic_folder::uuid/);
+  assert.match(body, /membership\.active = true/);
+  assert.match(body, /membership\.revokedat is null/);
 });
 
 test("insurance authorizer separates read, upload, and delete authorization", () => {
   const body = insuranceAuthorizerBody();
 
-  assert.match(body, /when 'read' then document\."storagepath" = object_name/);
-  assert.match(body, /when 'upload' then document\."status" in \('required', 'rejected'\)/);
+  assert.match(body, /when 'read' then document\.storagepath = object_name/);
+  assert.match(body, /when 'upload' then document\.status in \('required', 'rejected'\)/);
   assert.match(body, /when 'upload'[\s\S]*from public\.insurance_document_storage_cleanup cleanup/);
   assert.match(body, /when 'delete'[\s\S]*from public\.insurance_document_storage_cleanup cleanup/);
-  assert.match(body, /document\."storagepath" is distinct from object_name/);
+  assert.match(body, /document\.storagepath is distinct from object_name/);
   assert.match(body, /else false end/);
 });
