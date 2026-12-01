@@ -277,8 +277,6 @@ export async function createTreatmentEstimate(
             input.dentistRegistrationNumber?.trim() || null,
           lines: {
             create: lines.map((line, position) => ({
-              clinicId,
-              patientId,
               catalogueItemId: line.catalogueItemId,
               position,
               description: line.description,

@@ -167,12 +167,19 @@ export function isDuplicateActiveRecall(error: unknown): boolean {
     !("meta" in error) ||
     typeof error.meta !== "object" ||
     error.meta === null ||
-    !("target" in error.meta)
+    (!("target" in error.meta) && !("constraint" in error.meta))
   ) {
     return false;
   }
 
-  const target = error.meta.target;
+  if (
+    "constraint" in error.meta &&
+    error.meta.constraint === "preventive_recalls_active_cycle_key"
+  ) {
+    return true;
+  }
+
+  const target = "target" in error.meta ? error.meta.target : undefined;
   if (typeof target === "string") {
     return target.includes("preventive_recalls_active_cycle_key");
   }

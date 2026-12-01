@@ -188,6 +188,22 @@ function env(name: string): string {
   return value;
 }
 
+function assertSupabaseReadIsolated(
+  error: { code: string } | null,
+  data: unknown[] | null,
+  message: string,
+): void {
+  if (error) {
+    assert.equal(
+      error.code,
+      "42501",
+      `${message} must be denied by privileges.`,
+    );
+    return;
+  }
+  assert.deepEqual(data, [], message);
+}
+
 function syntheticPhone(): string {
   return `+919${randomInt(100_000_000, 999_999_999)}`;
 }
@@ -737,14 +753,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         .from("digital_prescription_audits")
         .select("id, action, note")
         .eq("id", originalPrescriptionAudit.id);
-      assert.equal(
+      assertSupabaseReadIsolated(
         crossClinicPrescriptionAuditReadError,
-        null,
-        "A cross-clinic audit read should be safely filtered by Supabase.",
-      );
-      assert.deepEqual(
         crossClinicPrescriptionAuditRead,
-        [],
         "Clinic B must not read audit entries for Clinic A prescriptions.",
       );
 
@@ -764,14 +775,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         .from("digital_prescription_medicines")
         .select("id, medicineName, dosage")
         .eq("id", originalPrescriptionMedicine.id);
-      assert.equal(
+      assertSupabaseReadIsolated(
         crossClinicPrescriptionMedicineReadError,
-        null,
-        "A cross-clinic prescription medicine read should be safely filtered by Supabase.",
-      );
-      assert.deepEqual(
         crossClinicPrescriptionMedicineRead,
-        [],
         "Clinic B must not read medicine details for Clinic A prescriptions.",
       );
 
@@ -782,14 +788,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         .from("digital_prescriptions")
         .select("id, diagnosisNotes, additionalAdvice")
         .eq("id", original.id);
-      assert.equal(
+      assertSupabaseReadIsolated(
         crossClinicPrescriptionReadError,
-        null,
-        "A cross-clinic prescription read should be safely filtered by Supabase.",
-      );
-      assert.deepEqual(
         crossClinicPrescriptionRead,
-        [],
         "Clinic B must not read prescription details for Clinic A patients.",
       );
 
@@ -1196,7 +1197,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       });
       const providerSubscriptionA = `sub_${randomUUID().replaceAll("-", "")}`;
       const providerSubscriptionB = `sub_${randomUUID().replaceAll("-", "")}`;
-      const trialStartedAt = new Date("2026-10-24T12:00:00.000Z");
+      const trialStartedAt = new Date(Date.now() - 24 * 60 * 60 * 1000);
       const trialEndsAt = new Date(
         trialStartedAt.getTime() + 14 * 24 * 60 * 60 * 1000,
       );
@@ -2089,14 +2090,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         .from("odontogram_entries")
         .select("id, toothNumber, finding, notes")
         .eq("id", original.id);
-      assert.equal(
+      assertSupabaseReadIsolated(
         crossClinicOdontogramReadError,
-        null,
-        "A cross-clinic odontogram read should be safely filtered by Supabase.",
-      );
-      assert.deepEqual(
         crossClinicOdontogramRead,
-        [],
         "Clinic B must not read odontogram entries for Clinic A patients.",
       );
 
@@ -2281,14 +2277,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         .from("dental_clinical_record_audits")
         .select("id, action, note")
         .eq("id", originalClinicalRecordAudit.id);
-      assert.equal(
+      assertSupabaseReadIsolated(
         crossClinicClinicalAuditReadError,
-        null,
-        "A cross-clinic clinical audit read should be safely filtered by Supabase.",
-      );
-      assert.deepEqual(
         crossClinicClinicalAuditRead,
-        [],
         "Clinic B must not read clinical audit entries for Clinic A patients.",
       );
 
@@ -2327,14 +2318,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         .from("dental_clinical_records")
         .select("id, chiefComplaints, clinicalExamination")
         .eq("id", record.id);
-      assert.equal(
+      assertSupabaseReadIsolated(
         crossClinicClinicalRecordReadError,
-        null,
-        "A cross-clinic clinical record read should be safely filtered by Supabase.",
-      );
-      assert.deepEqual(
         crossClinicClinicalRecordRead,
-        [],
         "Clinic B must not read clinical records for Clinic A patients.",
       );
 
@@ -2373,14 +2359,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         .from("dental_clinical_record_findings")
         .select("id, toothNumber, notes")
         .eq("id", recordFinding.id);
-      assert.equal(
+      assertSupabaseReadIsolated(
         crossClinicFindingReadError,
-        null,
-        "A cross-clinic clinical finding read should be safely filtered by Supabase.",
-      );
-      assert.deepEqual(
         crossClinicFindingRead,
-        [],
         "Clinic B must not read clinical findings for Clinic A patients.",
       );
 
@@ -2675,8 +2656,16 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       const range = getClinicReportDateRange(new Date(), "Asia/Kolkata");
       const metrics = await getClinicReportMetrics(clinicAId, range);
       const otherClinicMetrics = await getClinicReportMetrics(clinicBId, range);
+      const clinicBPatientCount = await freshReader.patient.count({
+        where: { clinicId: clinicBId },
+      });
+      const totalPatientCount = await freshReader.patient.count();
 
       assert.ok(metrics.appointments >= 1);
+      assert.ok(
+        clinicBPatientCount < totalPatientCount,
+        "The report scope fixture must include patients in another clinic.",
+      );
       assert.equal(
         otherClinicMetrics.appointments,
         0,
@@ -2686,7 +2675,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       assert.deepEqual(
         otherClinicMetrics,
         {
-          activePatients: 0,
+          activePatients: clinicBPatientCount,
           appointments: 0,
           pendingTreatmentVisits: 0,
           overdueTreatmentVisits: 0,
@@ -3529,14 +3518,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         .from("insurance_pre_authorizations")
         .select("id, status, proposedTreatment, requestReference")
         .eq("id", preAuthorization.id);
-      assert.equal(
+      assertSupabaseReadIsolated(
         crossClinicPreAuthorizationReadError,
-        null,
-        "A cross-clinic pre-authorization read should be safely filtered by Supabase.",
-      );
-      assert.deepEqual(
         crossClinicPreAuthorizationRead,
-        [],
         "Clinic B must not read Clinic A's insurance pre-authorization details.",
       );
       const crossClinicPreAuthorizationUpdate = await supabaseB
@@ -3608,14 +3592,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         .from("insurance_activities")
         .select("id, type, summary, details")
         .eq("id", clinicAActivityForBrowserRead.id);
-      assert.equal(
+      assertSupabaseReadIsolated(
         crossClinicInsuranceActivityReadError,
-        null,
-        "A cross-clinic insurance activity read should be safely filtered by Supabase.",
-      );
-      assert.deepEqual(
         crossClinicInsuranceActivityRead,
-        [],
         "Clinic B must not read insurance activity metadata for Clinic A claims.",
       );
       const crossClinicInsuranceActivityUpdate = await supabaseB
@@ -3661,14 +3640,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         .from("insurance_documents")
         .select("id, name, status, storagePath")
         .eq("id", clinicADocumentForBrowserRead.id);
-      assert.equal(
+      assertSupabaseReadIsolated(
         crossClinicInsuranceDocumentReadError,
-        null,
-        "A cross-clinic insurance document read should be safely filtered by Supabase.",
-      );
-      assert.deepEqual(
         crossClinicInsuranceDocumentRead,
-        [],
         "Clinic B must not read insurance document metadata for Clinic A claims.",
       );
       const crossClinicInsuranceDocumentUpdate = await supabaseB
@@ -3868,14 +3842,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         .from("insurance_payments")
         .select("id, amount, reference")
         .eq("id", insurancePayment.id);
-      assert.equal(
+      assertSupabaseReadIsolated(
         insurancePaymentReadError,
-        null,
-        "A cross-clinic insurance payment read should be safely filtered by Supabase.",
-      );
-      assert.deepEqual(
         crossClinicInsurancePaymentRead,
-        [],
         "Clinic B must not read insurance payment details for Clinic A claims.",
       );
       const crossClinicInsurancePaymentUpdate = await supabaseB
@@ -4637,13 +4606,15 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         clinicAVisibleCloseError || !clinicAVisibleClose?.length,
         "Clinic B's authenticated browser client must not read Clinic A's cashbook close.",
       );
-      const { data: clinicBOwnClose, error: clinicBOwnCloseError } =
-        await supabaseB
-          .from("cash_register_closes")
-          .select("id")
-          .eq("id", closeB.id);
-      assert.equal(clinicBOwnCloseError, null);
-      assert.ok(clinicBOwnClose?.some((close) => close.id === closeB.id));
+      const { error: clinicBOwnCloseError } = await supabaseB
+        .from("cash_register_closes")
+        .select("id")
+        .eq("id", closeB.id);
+      assert.equal(
+        clinicBOwnCloseError?.code,
+        "42501",
+        "Authenticated clients must not read cashbook records through the Data API.",
+      );
     },
   );
 
@@ -4782,17 +4753,24 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         clinicAVisibleBillPaymentError || !clinicAVisibleBillPayment?.length,
         "Clinic B's authenticated browser client must not read Clinic A's vendor bill payments.",
       );
-      const { data: clinicBOwnBill, error: clinicBOwnBillError } =
-        await supabaseB.from("vendor_bills").select("id").eq("id", billB.id);
-      assert.equal(clinicBOwnBillError, null);
-      assert.ok(clinicBOwnBill?.some((bill) => bill.id === billB.id));
-      const { data: clinicBOwnBillPayment, error: clinicBOwnBillPaymentError } =
-        await supabaseB
-          .from("vendor_bill_payments")
-          .select("id")
-          .eq("billId", billB.id);
-      assert.equal(clinicBOwnBillPaymentError, null);
-      assert.ok(clinicBOwnBillPayment?.length);
+      const { error: clinicBOwnBillError } = await supabaseB
+        .from("vendor_bills")
+        .select("id")
+        .eq("id", billB.id);
+      assert.equal(
+        clinicBOwnBillError?.code,
+        "42501",
+        "Authenticated clients must not read vendor bills through the Data API.",
+      );
+      const { error: clinicBOwnBillPaymentError } = await supabaseB
+        .from("vendor_bill_payments")
+        .select("id")
+        .eq("billId", billB.id);
+      assert.equal(
+        clinicBOwnBillPaymentError?.code,
+        "42501",
+        "Authenticated clients must not read vendor bill payments through the Data API.",
+      );
     },
   );
 

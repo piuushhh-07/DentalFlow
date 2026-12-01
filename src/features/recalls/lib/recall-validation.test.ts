@@ -78,6 +78,20 @@ describe("preventive recall rules", () => {
     assert.equal(
       isDuplicateActiveRecall({
         code: "P2002",
+        meta: { constraint: "preventive_recalls_active_cycle_key" },
+      }),
+      true,
+    );
+    assert.equal(
+      isDuplicateActiveRecall({
+        code: "P2002",
+        meta: { constraint: "another_unique_constraint" },
+      }),
+      false,
+    );
+    assert.equal(
+      isDuplicateActiveRecall({
+        code: "P2002",
         meta: { target: ["clinicId", "name"] },
       }),
       false,
