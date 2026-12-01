@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Prisma } from "@prisma/client";
 import { createPostgresConnectionOptions } from "../src/lib/db/prisma-client";
@@ -689,4 +690,42 @@ test("integration target guard allows a separate disposable project", () => {
   assert.doesNotThrow(() =>
     assertDedicatedTestProjectRef("synthetic-disposable-ref"),
   );
+});
+
+test("staging and production migration workflows require confirmation and isolate targets", () => {
+  const stagingWorkflow = readFileSync(
+    new URL(
+      "../.github/workflows/staging-prisma-migrations.yml",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const productionWorkflow = readFileSync(
+    new URL(
+      "../.github/workflows/production-prisma-migrations.yml",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+
+  assert.match(
+    stagingWorkflow,
+    /^\s+if: \$\{\{ inputs\.confirm_staging_migration == 'yes' && github\.ref == 'refs\/heads\/master' \}\}$/m,
+  );
+  assert.match(stagingWorkflow, /^\s+environment: staging$/m);
+  assert.match(stagingWorkflow, /const expectedRef = "zlloccntplmjtmqpntiy"/);
+  assert.match(stagingWorkflow, /secrets\.STAGING_DATABASE_URL/);
+  assert.doesNotMatch(stagingWorkflow, /paelfcdieccydwvtcyeq/);
+
+  assert.match(
+    productionWorkflow,
+    /^\s+if: \$\{\{ inputs\.confirm_production_migration == 'yes' && github\.ref == 'refs\/heads\/master' \}\}$/m,
+  );
+  assert.match(productionWorkflow, /^\s+environment: production$/m);
+  assert.match(
+    productionWorkflow,
+    /const expectedRef = "paelfcdieccydwvtcyeq"/,
+  );
+  assert.match(productionWorkflow, /secrets\.PRODUCTION_DATABASE_URL/);
+  assert.doesNotMatch(productionWorkflow, /zlloccntplmjtmqpntiy/);
 });

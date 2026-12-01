@@ -4861,34 +4861,75 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       >`
         WITH expected_tables(table_name) AS (
           SELECT unnest(ARRAY[
+            '_prisma_migrations',
             'appointment_requests',
             'appointments',
             'billing_plan_versions',
             'billing_payments',
             'billing_webhook_events',
+            'cash_register_closes',
             'clinic_dentists',
+            'clinic_equipment',
+            'clinic_expenses',
+            'clinic_groups',
             'clinic_invitations',
             'clinic_memberships',
+            'clinic_permission_grants',
+            'clinic_staff_attendance',
+            'clinic_staff_audits',
+            'clinic_staff_leave_requests',
+            'clinic_staff_profiles',
             'clinic_subscriptions',
             'clinics',
+            'dental_clinical_record_audits',
+            'dental_clinical_record_findings',
+            'dental_clinical_records',
+            'dental_lab_orders',
+            'dental_lab_partners',
+            'dentist_payout_payments',
+            'dentist_payouts',
+            'digital_prescription_audits',
+            'digital_prescription_medicines',
+            'digital_prescriptions',
+            'equipment_maintenance_records',
+            'infection_control_logs',
+            'instrument_pouches',
             'insurance_activities',
             'insurance_claims',
+            'insurance_document_storage_cleanup',
             'insurance_documents',
             'insurance_payments',
             'insurance_policies',
             'insurance_pre_authorizations',
             'insurance_providers',
+            'inventory_batches',
+            'inventory_items',
+            'inventory_purchase_order_lines',
+            'inventory_purchase_orders',
+            'inventory_suppliers',
+            'inventory_transactions',
             'message_logs',
             'message_templates',
+            'odontogram_entries',
+            'patient_appointment_cancellation_requests',
             'patient_data_export_audits',
+            'patient_lead_activities',
+            'patient_leads',
             'patients',
+            'prescription_medicine_catalogue_items',
             'preventive_recalls',
+            'sterilisation_cycles',
             'treatment_catalogue_items',
             'treatment_chairs',
+            'treatment_estimate_audits',
+            'treatment_estimate_lines',
+            'treatment_estimates',
             'treatment_financial_entries',
             'treatment_plans',
             'treatment_visits',
-            'user_profiles'
+            'user_profiles',
+            'vendor_bill_payments',
+            'vendor_bills'
           ]::text[])
         ),
         api_roles(role_name) AS (
@@ -4912,8 +4953,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
       assert.equal(
         access.length,
-        28 * 3,
-        "Every clinic data table must be checked against anon, authenticated, and service_role.",
+        69 * 3,
+        "Every RLS-protected table must be checked against anon, authenticated, and service_role.",
       );
       for (const table of access) {
         assert.equal(
@@ -4939,6 +4980,66 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           `Supabase Data API role ${table.roleName} must have no table privileges on public.${table.tableName}.`,
         );
       }
+    },
+  );
+
+  await t.test(
+    "insurance Storage authorizer stays private and least-privilege",
+    async () => {
+      const [authorizerAccess] = await freshReader.$queryRaw<
+        Array<{
+          anonSchemaUsage: boolean;
+          authenticatedSchemaUsage: boolean;
+          serviceRoleSchemaUsage: boolean;
+          anonCanExecute: boolean;
+          authenticatedCanExecute: boolean;
+          serviceRoleCanExecute: boolean;
+          publicRpcExists: boolean;
+        }>
+      >`
+        SELECT
+          has_schema_privilege('anon', 'private', 'USAGE') AS "anonSchemaUsage",
+          has_schema_privilege('authenticated', 'private', 'USAGE') AS "authenticatedSchemaUsage",
+          has_schema_privilege('service_role', 'private', 'USAGE') AS "serviceRoleSchemaUsage",
+          COALESCE((
+            SELECT has_function_privilege('anon', proc.oid, 'EXECUTE')
+            FROM pg_proc proc
+            JOIN pg_namespace ns ON ns.oid = proc.pronamespace
+            WHERE ns.nspname = 'private'
+              AND proc.proname = 'can_access_insurance_storage_object'
+          ), false) AS "anonCanExecute",
+          COALESCE((
+            SELECT has_function_privilege('authenticated', proc.oid, 'EXECUTE')
+            FROM pg_proc proc
+            JOIN pg_namespace ns ON ns.oid = proc.pronamespace
+            WHERE ns.nspname = 'private'
+              AND proc.proname = 'can_access_insurance_storage_object'
+          ), false) AS "authenticatedCanExecute",
+          COALESCE((
+            SELECT has_function_privilege('service_role', proc.oid, 'EXECUTE')
+            FROM pg_proc proc
+            JOIN pg_namespace ns ON ns.oid = proc.pronamespace
+            WHERE ns.nspname = 'private'
+              AND proc.proname = 'can_access_insurance_storage_object'
+          ), false) AS "serviceRoleCanExecute",
+          EXISTS (
+            SELECT 1
+            FROM pg_proc proc
+            JOIN pg_namespace ns ON ns.oid = proc.pronamespace
+            WHERE ns.nspname = 'public'
+              AND proc.proname = 'can_access_insurance_storage_object'
+          ) AS "publicRpcExists"
+      `;
+
+      assert.deepEqual(authorizerAccess, {
+        anonSchemaUsage: false,
+        authenticatedSchemaUsage: true,
+        serviceRoleSchemaUsage: false,
+        anonCanExecute: false,
+        authenticatedCanExecute: true,
+        serviceRoleCanExecute: false,
+        publicRpcExists: false,
+      });
     },
   );
 
