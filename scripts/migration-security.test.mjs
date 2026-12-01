@@ -21,7 +21,10 @@ const supabaseConfig = readFileSync(
   "utf8",
 );
 const stagingRuntimeWorkflow = readFileSync(
-  new URL("../.github/workflows/staging-runtime-role-check.yml", import.meta.url),
+  new URL(
+    "../.github/workflows/staging-runtime-role-check.yml",
+    import.meta.url,
+  ),
   "utf8",
 );
 
@@ -254,10 +257,22 @@ test("staging runtime-role workflow uses a SELECT-only diagnostic and never prin
   assert.match(query, /from pg_roles r/);
   assert.match(query, /where r\.rolname = current_user$/);
   assert.match(query, /has_table_privilege\(/);
+  const executableQuery = query.replace(/'(?:''|[^'])*'/g, "''");
+  const statements = executableQuery
+    .split(";")
+    .filter((statement) => statement.trim());
+  assert.equal(statements.length, 1, "Expected exactly one SQL statement.");
+  assert.match(statements[0].trim(), /^select\b/);
   assert.doesNotMatch(
-    query,
-    /;\s*(?:insert|update|delete|truncate|alter|drop|create|grant|revoke)\b/,
+    executableQuery,
+    /\b(?:insert|update|delete|truncate|alter|drop|create|grant|revoke)\b/,
   );
-  assert.match(stagingRuntimeWorkflow, /console\.log\(json\.stringify\(result\.rows\[0\]/);
-  assert.doesNotMatch(stagingRuntimeWorkflow, /console\.log\([^\n]*(?:connectionString|caCertificate|SUPABASE_CA_CERT|STAGING_DATABASE_URL)/);
+  assert.match(
+    stagingRuntimeWorkflow,
+    /console\.log\(JSON\.stringify\(result\.rows\[0\]/,
+  );
+  assert.doesNotMatch(
+    stagingRuntimeWorkflow,
+    /console\.log\([^\n]*(?:connectionString|caCertificate|SUPABASE_CA_CERT|STAGING_DATABASE_URL)/,
+  );
 });
