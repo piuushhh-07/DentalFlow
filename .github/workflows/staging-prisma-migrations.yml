@@ -28,9 +28,10 @@ concurrency:
 
 jobs:
   migrate:
-    if: ${{ inputs.confirm_staging_migration == 'yes' }}
+    if: ${{ inputs.confirm_staging_migration == 'yes' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: staging
     env:
       STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
       DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
