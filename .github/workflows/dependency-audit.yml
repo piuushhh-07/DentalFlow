@@ -11,6 +11,15 @@ on:
       - package.json
       - package-lock.json
       - .github/workflows/dependency-audit.yml
+      - scripts/dependency-audit.mjs
+  pull_request:
+    branches:
+      - master
+    paths:
+      - package.json
+      - package-lock.json
+      - .github/workflows/dependency-audit.yml
+      - scripts/dependency-audit.mjs
 
 permissions:
   contents: read
@@ -33,75 +42,5 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Audit all locked dependencies
-        run: npm audit --json > npm-audit-all.json || true
-
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --json > npm-audit-production.json || true
-
-      - name: Summarize vulnerability counts
-        if: always()
-        run: |
-          node <<'NODE'
-          const fs = require("node:fs");
-          const reports = [
-            ["All dependencies", "npm-audit-all.json"],
-            ["Production dependencies", "npm-audit-production.json"],
-          ];
-          const lines = ["# DentalFlow dependency audit", ""];
-
-          for (const [label, path] of reports) {
-            lines.push(`## ${label}`);
-            if (!fs.existsSync(path)) {
-              lines.push("Audit report file was not created.", "");
-              continue;
-            }
-
-            try {
-              const report = JSON.parse(fs.readFileSync(path, "utf8"));
-              const counts = report.metadata?.vulnerabilities;
-              if (!counts) {
-                lines.push("npm audit did not return vulnerability metadata.", "");
-                continue;
-              }
-
-              lines.push(
-                `- Total: **${counts.total}**`,
-                `- Critical: ${counts.critical}`,
-                `- High: ${counts.high}`,
-                `- Moderate: ${counts.moderate}`,
-                `- Low: ${counts.low}`,
-                "",
-                "| Package | Severity | Direct | Affected range | Fix available |",
-                "|---|---|---:|---|---|",
-              );
-
-              for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
-                const fix = item.fixAvailable
-                  ? typeof item.fixAvailable === "object"
-                    ? `${item.fixAvailable.name ?? name}@${item.fixAvailable.version ?? "available"}`
-                    : "yes"
-                  : "no";
-                lines.push(
-                  `| ${name} | ${item.severity} | ${item.isDirect ? "yes" : "no"} | ${item.range ?? "—"} | ${fix} |`,
-                );
-              }
-              lines.push("");
-            } catch {
-              lines.push("Audit output could not be parsed; inspect the uploaded JSON artifact.", "");
-            }
-          }
-
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
-          NODE
-
-      - name: Upload raw npm audit reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: dentalflow-npm-audit-${{ github.run_id }}
-          path: |
-            npm-audit-all.json
-            npm-audit-production.json
-          if-no-files-found: warn
-          retention-days: 30
+      - name: Audit dependencies using the severity policy
+        run: npm run audit:dependencies
