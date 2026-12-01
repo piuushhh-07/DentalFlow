@@ -163,7 +163,20 @@ export function isDuplicateActiveRecall(error: unknown): boolean {
     typeof error !== "object" ||
     error === null ||
     !("code" in error) ||
-    error.code !== "P2002" ||
+    error.code !== "P2002"
+  ) {
+    return false;
+  }
+
+  if (
+    "message" in error &&
+    typeof error.message === "string" &&
+    error.message.includes("preventive_recalls_active_cycle_key")
+  ) {
+    return true;
+  }
+
+  if (
     !("meta" in error) ||
     typeof error.meta !== "object" ||
     error.meta === null ||
