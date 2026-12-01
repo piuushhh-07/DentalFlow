@@ -92,6 +92,21 @@ describe("preventive recall rules", () => {
     assert.equal(
       isDuplicateActiveRecall({
         code: "P2002",
+        message:
+          "Unique constraint failed on the constraint: `preventive_recalls_active_cycle_key`",
+      }),
+      true,
+    );
+    assert.equal(
+      isDuplicateActiveRecall({
+        code: "P2002",
+        message: "Unique constraint failed on another_unique_constraint",
+      }),
+      false,
+    );
+    assert.equal(
+      isDuplicateActiveRecall({
+        code: "P2002",
         meta: { target: ["clinicId", "name"] },
       }),
       false,
