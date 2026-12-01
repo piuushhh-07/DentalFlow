@@ -79,7 +79,7 @@ jobs:
             ["DENTALFLOW_TEST_USER_B", "integration-b"],
           ];
           for (const [prefix, label] of users) {
-            const email = `${label}@dentalflow.local`;
+            const email = `${label}@example.com`;
             const password = randomBytes(24).toString("base64url");
             const response = await fetch(`${baseUrl}/auth/v1/admin/users`, {
               method: "POST",
