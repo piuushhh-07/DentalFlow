@@ -21,6 +21,7 @@ import {
   PreventiveRecallStatus,
   PreventiveRecallType,
   TreatmentEstimateStatus,
+  TreatmentPlanStatus,
   TreatmentType,
   TreatmentVisitStatus,
   VendorBillStatus,
@@ -1240,9 +1241,19 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           ),
           BillingLimitReachedError,
         );
+        const capTestDentist = await prisma.clinicDentist.create({
+          data: { clinicId: clinicAId, name: `${marker} billing dentist` },
+          select: { id: true },
+        });
+        const capTestChair = await prisma.treatmentChair.create({
+          data: { clinicId: clinicAId, label: `${marker} billing chair` },
+          select: { id: true },
+        });
         const appointmentBase = {
           patientId: patientA.id,
           treatmentVisitId: "",
+          dentistId: capTestDentist.id,
+          chairId: capTestChair.id,
           date: "2099-12-30",
           durationMinutes: "30",
           dentistName: `${marker} billing limit`,
@@ -2660,11 +2671,56 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         where: { clinicId: clinicBId },
       });
       const totalPatientCount = await freshReader.patient.count();
+      const clinicBPendingTreatmentVisitCount =
+        await freshReader.treatmentVisit.count({
+          where: {
+            clinicId: clinicBId,
+            dueDate: {
+              gte: new Date(`${range.endDate}T00:00:00.000Z`),
+            },
+            status: {
+              in: [
+                TreatmentVisitStatus.PENDING,
+                TreatmentVisitStatus.RESCHEDULED,
+              ],
+            },
+            treatmentPlan: {
+              is: {
+                clinicId: clinicBId,
+                status: { not: TreatmentPlanStatus.CANCELLED },
+              },
+            },
+          },
+        });
+      const allClinicsPendingTreatmentVisitCount =
+        await freshReader.treatmentVisit.count({
+          where: {
+            dueDate: {
+              gte: new Date(`${range.endDate}T00:00:00.000Z`),
+            },
+            status: {
+              in: [
+                TreatmentVisitStatus.PENDING,
+                TreatmentVisitStatus.RESCHEDULED,
+              ],
+            },
+            treatmentPlan: {
+              is: {
+                status: { not: TreatmentPlanStatus.CANCELLED },
+              },
+            },
+          },
+        });
 
       assert.ok(metrics.appointments >= 1);
       assert.ok(
         clinicBPatientCount < totalPatientCount,
         "The report scope fixture must include patients in another clinic.",
+      );
+      assert.ok(
+        clinicBPendingTreatmentVisitCount <
+          allClinicsPendingTreatmentVisitCount,
+        "The report scope fixture must include matching visits in another clinic.",
       );
       assert.equal(
         otherClinicMetrics.appointments,
@@ -2677,7 +2733,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         {
           activePatients: clinicBPatientCount,
           appointments: 0,
-          pendingTreatmentVisits: 0,
+          pendingTreatmentVisits: clinicBPendingTreatmentVisitCount,
           overdueTreatmentVisits: 0,
           pendingPreventiveRecalls: 0,
           overduePreventiveRecalls: 0,
@@ -2905,6 +2961,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
       const refundInput = treatmentFinancialEntrySchema.parse({
         entryType: "REFUND",
+        paymentMethod: PaymentMethod.CASH,
         amount: "250.00",
         paidAt: new Date().toISOString(),
         notes: "Synthetic partial refund.",
@@ -4222,18 +4279,23 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         false,
         "A current object cannot have its cleanup authorization finalized.",
       );
-      const interruptedUploadPath = `${clinicAId}/${claim.id}/${otherDocument.id}/${randomUUID()}.pdf`;
+      const interruptedUploadDocument =
+        await createInsuranceDocumentRequirement(clinicAId, userAId, claim.id, {
+          type: InsuranceDocumentType.OTHER,
+          name: `${marker} interrupted upload document`,
+        });
+      const interruptedUploadPath = `${clinicAId}/${claim.id}/${interruptedUploadDocument.id}/${randomUUID()}.pdf`;
       await authorizeInsuranceDocumentUpload(
         clinicAId,
         claim.id,
-        otherDocument.id,
+        interruptedUploadDocument.id,
         interruptedUploadPath,
       );
       await uploadInsuranceStorageObject(supabaseA, interruptedUploadPath);
       const pendingUploadClaim = await getInsuranceClaim(clinicAId, claim.id);
       assert.ok(
         pendingUploadClaim?.documents
-          .find((document) => document.id === otherDocument.id)
+          .find((document) => document.id === interruptedUploadDocument.id)
           ?.pendingCleanupPaths.includes(interruptedUploadPath),
         "An upload interrupted before document registration must remain tracked.",
       );
@@ -4247,7 +4309,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       );
       assert.ok(
         cleanupBeforeFinalization?.documents
-          .find((document) => document.id === otherDocument.id)
+          .find((document) => document.id === interruptedUploadDocument.id)
           ?.pendingCleanupPaths.includes(interruptedUploadPath),
         "A deleted object remains queued until cleanup finalization succeeds.",
       );
@@ -4255,7 +4317,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         await completeInsuranceDocumentStorageCleanup(
           clinicAId,
           claim.id,
-          otherDocument.id,
+          interruptedUploadDocument.id,
           interruptedUploadPath,
         ),
         true,
