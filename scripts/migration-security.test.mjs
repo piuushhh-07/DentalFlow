@@ -20,6 +20,13 @@ const supabaseConfig = readFileSync(
   new URL("../supabase/config.toml", import.meta.url),
   "utf8",
 );
+const stagingRuntimeWorkflow = readFileSync(
+  new URL(
+    "../.github/workflows/staging-runtime-role-check.yml",
+    import.meta.url,
+  ),
+  "utf8",
+);
 
 function stripSqlComments(sql) {
   return sql.replace(/--.*$/gm, "");
@@ -166,7 +173,7 @@ test("insurance authorizer rejects malformed paths before database authorization
   assert.match(body, /clinic_folder !~\* '\^\[0-9a-f\]\{8\}/);
   assert.match(body, /claim_folder !~\* '\^\[0-9a-f\]\{8\}/);
   assert.match(body, /document_folder !~\* '\^\[0-9a-f\]\{8\}/);
-  assert.match(body, /split_part\(object_name, '\/', 4\)/);
+  assert.match(body, /split_part\(object_name, '\/'\, 4\)/);
   assert.match(body, /then return false; end if;/);
 });
 
@@ -203,4 +210,69 @@ test("insurance authorizer separates read, upload, and delete authorization", ()
   );
   assert.match(body, /document\.storagepath is distinct from object_name/);
   assert.match(body, /else false end/);
+});
+
+test("staging runtime-role workflow is manually gated to the staging read-only check", () => {
+  assert.match(stagingRuntimeWorkflow, /workflow_dispatch:/);
+  assert.match(stagingRuntimeWorkflow, /confirm_read_only_check:/);
+  assert.match(
+    stagingRuntimeWorkflow,
+    /inputs\.confirm_read_only_check == 'yes' && github\.ref == 'refs\/heads\/master'/,
+  );
+  assert.match(stagingRuntimeWorkflow, /environment:\s*staging/);
+  assert.match(stagingRuntimeWorkflow, /permissions:\s*\n\s+contents:\s+read/);
+});
+
+test("staging runtime-role workflow pins the project and verifies TLS", () => {
+  assert.match(
+    stagingRuntimeWorkflow,
+    /const expectedRef = "zlloccntplmjtmqpntiy"/,
+  );
+  assert.match(
+    stagingRuntimeWorkflow,
+    /url\.hostname === `db\.\$\{expectedRef\}\.supabase\.co`/,
+  );
+  assert.match(stagingRuntimeWorkflow, /url\.port !== "5432"/);
+  assert.match(
+    stagingRuntimeWorkflow,
+    /ssl:\s*\{\s*ca:\s*caCertificate,\s*rejectUnauthorized:\s*true\s*\}/,
+  );
+  assert.match(
+    stagingRuntimeWorkflow,
+    /caCertificate\.startsWith\("-----BEGIN CERTIFICATE-----"\)/,
+  );
+  assert.match(
+    stagingRuntimeWorkflow,
+    /caCertificate\.endsWith\("-----END CERTIFICATE-----"\)/,
+  );
+});
+
+test("staging runtime-role workflow uses a SELECT-only diagnostic and never prints secrets", () => {
+  const queryMatch = stagingRuntimeWorkflow.match(
+    /const result = await pool\.query\(\`([\s\S]*?)\`\)/,
+  );
+  assert.ok(queryMatch, "Expected one diagnostic SQL query.");
+  const query = queryMatch[1].replace(/\s+/g, " ").trim().toLowerCase();
+  assert.match(query, /^select\b/);
+  assert.match(query, /from pg_roles r/);
+  assert.match(query, /where r\.rolname = current_user$/);
+  assert.match(query, /has_table_privilege\(/);
+  const executableQuery = query.replace(/'(?:''|[^'])*'/g, "''");
+  const statements = executableQuery
+    .split(";")
+    .filter((statement) => statement.trim());
+  assert.equal(statements.length, 1, "Expected exactly one SQL statement.");
+  assert.match(statements[0].trim(), /^select\b/);
+  assert.doesNotMatch(
+    executableQuery,
+    /\b(?:insert|update|delete|truncate|alter|drop|create|grant|revoke)\b/,
+  );
+  assert.match(
+    stagingRuntimeWorkflow,
+    /console\.log\(JSON\.stringify\(result\.rows\[0\]/,
+  );
+  assert.doesNotMatch(
+    stagingRuntimeWorkflow,
+    /console\.log\([^\n]*(?:connectionString|caCertificate|SUPABASE_CA_CERT|STAGING_DATABASE_URL)/,
+  );
 });
