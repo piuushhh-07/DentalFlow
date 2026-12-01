@@ -1,2 +1,3 @@
 # Existing repository file has legacy formatting outside this focused change.
 src/features/patients/lib/patient-portal-repository.ts
+package-lock.json
