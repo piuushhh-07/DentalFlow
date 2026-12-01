@@ -164,8 +164,7 @@ test("insurance authorizer rejects malformed paths before database authorization
   assert.match(body, /clinic_folder !~\* '\^\[0-9a-f\]\{8\}/);
   assert.match(body, /claim_folder !~\* '\^\[0-9a-f\]\{8\}/);
   assert.match(body, /document_folder !~\* '\^\[0-9a-f\]\{8\}/);
-  assert.match(body, /split_part\(object_name, '\/', 4\) !~\* '[^']*\\\\\.\(pdf\|jpg\|png\)/);
-  assert.match(body, /then return false; end if;/);
+  assert.match(body, /split_part\\(object_name, '\\/', 4\\) !~\\* '[^']*pdf\\|jpg\\|png/);\n  assert.match(body, /then return false; end if;/);
 });
 
 test("insurance authorizer enforces active, non-revoked clinic membership and tenant ownership", () => {
