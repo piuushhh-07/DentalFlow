@@ -26,6 +26,7 @@ jobs:
     environment: staging
     env:
       STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+      SUPABASE_CA_CERT: ${{ secrets.SUPABASE_CA_CERT }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -72,11 +73,22 @@ jobs:
             process.exit(1);
           }
 
+          const caCertificate = process.env.SUPABASE_CA_CERT?.replace(/\\n/g, "\n").trim();
+          if (!caCertificate) {
+            console.error("Missing staging environment secret SUPABASE_CA_CERT. Add the Supabase project CA certificate as a PEM secret; TLS verification will remain enabled.");
+            process.exit(1);
+          }
+          if (!caCertificate.startsWith("-----BEGIN CERTIFICATE-----") ||
+              !caCertificate.endsWith("-----END CERTIFICATE-----")) {
+            console.error("SUPABASE_CA_CERT must contain a PEM-encoded certificate.");
+            process.exit(1);
+          }
+
           const pool = new pg.Pool({
             connectionString,
             max: 1,
             connectionTimeoutMillis: 10000,
-            ssl: { rejectUnauthorized: true },
+            ssl: { ca: caCertificate, rejectUnauthorized: true },
           });
 
           try {
