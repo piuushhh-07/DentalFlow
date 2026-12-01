@@ -83,7 +83,7 @@ jobs:
           for (const [prefix, label] of users) {
             const email = `${label}@example.com`;
             const password = randomBytes(24).toString("base64url");
-            appendFileSync(process.env.GITHUB_ENV, `::add-mask::${password}\n`);
+            process.stdout.write(`::add-mask::${password}\n`);
             const response = await fetch(`${baseUrl}/auth/v1/admin/users`, {
               method: "POST",
               headers: {
