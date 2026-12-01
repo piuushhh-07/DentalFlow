@@ -262,8 +262,6 @@ export async function createDigitalPrescription(
                     .join(" ")
                 : medicine.medicineName;
               return {
-                clinicId,
-                patientId,
                 catalogueItemId: catalogueItem?.id ?? null,
                 position,
                 medicineName: name,
