@@ -1,0 +1,106 @@
+name: Staging Prisma Runtime Role Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_read_only_check:
+        description: "Type yes to run a read-only identity and billing-privilege check against DentalFlow staging"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dentalflow-staging-runtime-role-check
+  cancel-in-progress: false
+
+jobs:
+  inspect-runtime-role:
+    if: ${{ inputs.confirm_read_only_check == 'yes' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    env:
+      STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify actual staging connection role (read-only)
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+
+          const connectionString = process.env.STAGING_DATABASE_URL;
+          if (!connectionString) {
+            console.error("Missing staging environment secret STAGING_DATABASE_URL.");
+            process.exit(1);
+          }
+
+          let url;
+          try {
+            url = new URL(connectionString);
+          } catch {
+            console.error("STAGING_DATABASE_URL is not a valid PostgreSQL URL.");
+            process.exit(1);
+          }
+
+          const expectedRef = "zlloccntplmjtmqpntiy";
+          const username = decodeURIComponent(url.username);
+          const validHost =
+            (url.hostname === `db.${expectedRef}.supabase.co` && username === "postgres") ||
+            (url.hostname.endsWith(".pooler.supabase.com") &&
+              username === `postgres.${expectedRef}`);
+
+          if (!["postgres:", "postgresql:"].includes(url.protocol) ||
+              !validHost || url.port !== "5432") {
+            console.error("Refusing connection: URL does not match the approved staging project and supported port 5432.");
+            process.exit(1);
+          }
+
+          const pool = new pg.Pool({
+            connectionString,
+            max: 1,
+            connectionTimeoutMillis: 10000,
+            ssl: { rejectUnauthorized: true },
+          });
+
+          try {
+            const result = await pool.query(`
+              SELECT
+                current_user AS current_role,
+                session_user AS session_role,
+                r.rolcanlogin,
+                r.rolsuper,
+                r.rolbypassrls,
+                has_table_privilege(current_user, 'public.billing_plan_versions', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') AS billing_plan_versions_access,
+                has_table_privilege(current_user, 'public.clinic_subscriptions', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') AS clinic_subscriptions_access,
+                has_table_privilege(current_user, 'public.billing_payments', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') AS billing_payments_access
+              FROM pg_roles r
+              WHERE r.rolname = current_user
+            `);
+
+            if (result.rowCount !== 1) {
+              throw new Error("Could not resolve exactly one active PostgreSQL role.");
+            }
+
+            console.log("Read-only staging connection identity and billing privileges:");
+            console.log(JSON.stringify(result.rows[0], null, 2));
+          } finally {
+            await pool.end();
+          }
+          NODE
