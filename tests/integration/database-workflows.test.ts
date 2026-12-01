@@ -3091,6 +3091,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
       const measuredRefundInput = treatmentFinancialEntrySchema.parse({
         entryType: "REFUND",
+        paymentMethod: PaymentMethod.CASH,
         amount: "250.00",
         paidAt: reproductionPaidAt,
         notes: "Synthetic controlled reproduction refund.",
