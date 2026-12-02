@@ -96,6 +96,7 @@ No SQL, migrations, database roles, grants, policies, secrets, or environment va
 The repository's `prisma/migrations` directory contained 57 migration directories at the scanned `master` baseline. All 57 corresponding `migration.sql` files were fetched and scanned. The following are **statement-occurrence counts**, not counts of unique live database objects; an object can be created, replaced, altered, or dropped across multiple migrations.
 
 | SQL statement pattern                            | Occurrences  |
+| ------------------------------------------------- | ----------: |
 | `CREATE TABLE`                                   |           68 |
 | `ALTER TABLE`                                    |          203 |
 | `CREATE [UNIQUE] INDEX`                          |          335 |
