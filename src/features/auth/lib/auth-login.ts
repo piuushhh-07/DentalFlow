@@ -61,3 +61,25 @@ export function getSafeAuthErrorMetadata(error: unknown) {
     status: "none",
   };
 }
+
+export function getSafeDatabaseErrorMetadata(error: unknown) {
+  if (typeof error !== "object" || error === null) {
+    return { name: "UnknownError", code: "none", target: [] as string[] };
+  }
+
+  const candidate = error as {
+    code?: unknown;
+    meta?: { target?: unknown };
+  };
+  const target = Array.isArray(candidate.meta?.target)
+    ? candidate.meta.target.filter(
+        (value): value is string => typeof value === "string",
+      )
+    : [];
+
+  return {
+    name: error instanceof Error ? error.name : "UnknownError",
+    code: typeof candidate.code === "string" ? candidate.code : "none",
+    target,
+  };
+}
