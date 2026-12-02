@@ -64,7 +64,17 @@ function mockDentistTransaction(
     "$transaction",
   );
   const transaction = {
-    clinicSubscription: { findFirst: async () => null },
+    clinicSubscription: {
+      findFirst: async () => ({
+        status: "ACTIVE",
+        currentPeriodEnd: null,
+        trialEndsAt: null,
+        graceUntil: null,
+        planVersion: {
+          entitlements: { maxDentists: 10, features: {} },
+        },
+      }),
+    },
     clinicDentist: {
       ...delegate,
       count: async () => 0,
