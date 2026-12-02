@@ -236,9 +236,7 @@ export function canUsePaidEntitlements(
 
   switch (subscription.status) {
     case BillingSubscriptionStatus.TRIALING:
-      return Boolean(
-        subscription.trialEndsAt && subscription.trialEndsAt > now,
-      );
+      return false;
     case BillingSubscriptionStatus.ACTIVE:
     case BillingSubscriptionStatus.CANCEL_AT_PERIOD_END:
       return (
