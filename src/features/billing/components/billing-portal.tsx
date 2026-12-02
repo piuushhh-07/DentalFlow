@@ -62,6 +62,7 @@ type BillingUsage = Readonly<{
 
 type BillingPortalProps = Readonly<{
   clinicId: string;
+  canManageBilling: boolean;
   plans: readonly BillingPlan[];
   subscription: BillingPortalData | null;
   usage: BillingUsage;
@@ -269,6 +270,7 @@ function humanizeStatus(status: string): string {
 
 export function BillingPortal({
   clinicId,
+  canManageBilling,
   plans,
   subscription,
   usage,
@@ -322,6 +324,7 @@ export function BillingPortal({
   }
 
   const canRequestCancellation = Boolean(
+    canManageBilling &&
     subscription?.checkoutUrl &&
     !subscription.cancelAtPeriodEnd &&
     !["CANCELLED", "EXPIRED", "FAILED"].includes(subscription.status),
@@ -341,6 +344,12 @@ export function BillingPortal({
         >
           {error ?? notice}
         </div>
+      )}
+
+      {!canManageBilling && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Your clinic subscription is managed by the clinic owner. Ask the owner to complete or update payment to restore workspace access.
+        </p>
       )}
 
       <UsageSummary usage={usage} subscription={subscription} />
@@ -415,7 +424,7 @@ export function BillingPortal({
           )}
           <PlanEntitlementSummary entitlements={subscription.planVersion.entitlements} />
 
-          {subscription.checkoutUrl &&
+          {canManageBilling && subscription.checkoutUrl &&
             !subscription.checkoutExpired &&
             [
               "CHECKOUT_PENDING",
@@ -549,20 +558,19 @@ export function BillingPortal({
                       {plan.intervalCount > 1 ? "s" : ""}
                     </span>
                   </p>
-                  {plan.trialDays > 0 && (
-                    <p className="mt-1 text-sm text-slate-600">
-                      {plan.trialDays}-day trial if this clinic is eligible.
-                    </p>
-                  )}
                   <PlanEntitlementSummary entitlements={plan.entitlements} />
-                  <button
-                    className="mt-5 inline-flex min-h-10 w-full items-center justify-center rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
-                    disabled={isPending}
-                    onClick={() => void beginCheckout(plan.id)}
-                    type="button"
-                  >
-                    {isPending ? "Preparing checkout…" : "Start subscription"}
-                  </button>
+                  {canManageBilling ? (
+                    <button
+                      className="mt-5 inline-flex min-h-10 w-full items-center justify-center rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      disabled={isPending}
+                      onClick={() => void beginCheckout(plan.id)}
+                      type="button"
+                    >
+                      {isPending ? "Preparing checkout…" : "Pay and start subscription"}
+                    </button>
+                  ) : (
+                    <p className="mt-5 text-sm text-slate-500">Only the clinic owner can activate a subscription.</p>
+                  )}
                 </article>
               ))}
             </div>
@@ -583,7 +591,7 @@ export function BillingPortal({
             <p className="mt-2 text-sm text-slate-600">
               {["PAST_DUE", "GRACE_PERIOD"].includes(subscription.status)
                 ? "The payment grace period has ended. Start a new subscription to restore paid access. Existing clinical records remain available."
-                : "The previous provider subscription cannot be restarted. A new checkout will use this clinic&apos;s remaining trial eligibility."}
+                : "The previous provider subscription cannot be restarted. A new checkout requires immediate payment."}
             </p>
             {plans.length === 0 ? (
               <p className="mt-4 text-sm text-slate-500">
@@ -603,16 +611,18 @@ export function BillingPortal({
                       {plan.intervalCount > 1 ? "s" : ""}
                     </p>
                     <PlanEntitlementSummary entitlements={plan.entitlements} />
-                    <button
-                      className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
-                      disabled={isPending}
-                      onClick={() => void beginCheckout(plan.id)}
-                      type="button"
-                    >
-                      {isPending
-                        ? "Preparing checkout…"
-                        : `Choose ${plan.displayName}`}
-                    </button>
+                    {canManageBilling && (
+                      <button
+                        className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                        disabled={isPending}
+                        onClick={() => void beginCheckout(plan.id)}
+                        type="button"
+                      >
+                        {isPending
+                          ? "Preparing checkout…"
+                          : `Choose ${plan.displayName}`}
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -659,7 +669,7 @@ export function BillingPortal({
                   </span>
                 </p>
                 <PlanEntitlementSummary entitlements={plan.entitlements} />
-                {subscription.status === "ACTIVE" && !subscription.cancelAtPeriodEnd && !subscription.pendingPlanVersion && plan.code !== subscription.planVersion.code && (
+                {canManageBilling && subscription.status === "ACTIVE" && !subscription.cancelAtPeriodEnd && !subscription.pendingPlanVersion && plan.code !== subscription.planVersion.code && (
                   <button className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-md border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-60" disabled={isPending} onClick={() => void schedulePlanChange(plan.id)} type="button">
                     {isPending ? "Scheduling…" : "Schedule plan change"}
                   </button>
