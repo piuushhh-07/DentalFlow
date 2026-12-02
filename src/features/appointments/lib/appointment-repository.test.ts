@@ -123,7 +123,18 @@ function createTransactionClient(state: {
       findFirst: async () => ({ id: chairId, label: "Chair 1" }),
     },
     clinicSubscription: {
-      findFirst: async () => null,
+      findFirst: async () => ({
+        status: "ACTIVE",
+        currentPeriodEnd: null,
+        trialEndsAt: null,
+        graceUntil: null,
+        planVersion: {
+          entitlements: {
+            maxMonthlyAppointments: 500,
+            features: {},
+          },
+        },
+      }),
     },
   };
 
