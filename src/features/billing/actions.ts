@@ -35,7 +35,11 @@ export async function startBillingCheckoutAction(
     return { error: "Select a valid subscription plan." };
   }
 
-  const membership = await requireClinicRole(clinicId.data, [ClinicRole.OWNER], { allowUnpaid: true });
+  const membership = await requireClinicRole(
+    clinicId.data,
+    [ClinicRole.OWNER],
+    { allowUnpaid: true },
+  );
 
   try {
     const { checkoutUrl } = await startClinicSubscriptionCheckout(
@@ -78,7 +82,11 @@ export async function cancelBillingSubscriptionAction(
     return { error: "Select a valid clinic and try again." };
   }
 
-  const membership = await requireClinicRole(clinicId.data, [ClinicRole.OWNER], { allowUnpaid: true });
+  const membership = await requireClinicRole(
+    clinicId.data,
+    [ClinicRole.OWNER],
+    { allowUnpaid: true },
+  );
 
   try {
     await cancelClinicSubscriptionAtPeriodEnd(membership.clinicId);
@@ -99,19 +107,42 @@ export async function cancelBillingSubscriptionAction(
   }
 }
 
-export async function scheduleBillingPlanChangeAction(clinicIdInput: string, planVersionIdInput: string): Promise<BillingActionResult> {
+export async function scheduleBillingPlanChangeAction(
+  clinicIdInput: string,
+  planVersionIdInput: string,
+): Promise<BillingActionResult> {
   const clinicId = uuidSchema.safeParse(clinicIdInput);
   const planVersionId = uuidSchema.safeParse(planVersionIdInput);
-  if (!clinicId.success || !planVersionId.success) return { error: "Select a valid subscription plan." };
-  const membership = await requireClinicRole(clinicId.data, [ClinicRole.OWNER], { allowUnpaid: true });
+  if (!clinicId.success || !planVersionId.success)
+    return { error: "Select a valid subscription plan." };
+  const membership = await requireClinicRole(
+    clinicId.data,
+    [ClinicRole.OWNER],
+    { allowUnpaid: true },
+  );
   try {
-    const result = await scheduleClinicPlanChange(membership.clinicId, planVersionId.data);
+    const result = await scheduleClinicPlanChange(
+      membership.clinicId,
+      planVersionId.data,
+    );
     revalidatePath(`/clinic/${membership.clinicId}/billing`);
-    return { success: `Plan change scheduled for ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(result.effectiveAt)}. Your current access remains unchanged until then.` };
+    return {
+      success: `Plan change scheduled for ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(result.effectiveAt)}. Your current access remains unchanged until then.`,
+    };
   } catch (error) {
-    if (error instanceof BillingPlanChangeAlreadyScheduledError) return { error: "A plan change is already scheduled for this clinic." };
-    if (error instanceof BillingPlanChangeUnavailableError) return { error: "This subscription or plan is not eligible for an in-place plan change." };
-    console.error("Billing plan change failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
-    return { error: "We couldn't schedule this plan change. Your current plan remains unchanged." };
+    if (error instanceof BillingPlanChangeAlreadyScheduledError)
+      return { error: "A plan change is already scheduled for this clinic." };
+    if (error instanceof BillingPlanChangeUnavailableError)
+      return {
+        error:
+          "This subscription or plan is not eligible for an in-place plan change.",
+      };
+    console.error("Billing plan change failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return {
+      error:
+        "We couldn't schedule this plan change. Your current plan remains unchanged.",
+    };
   }
 }

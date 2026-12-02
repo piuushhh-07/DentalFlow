@@ -13,7 +13,9 @@ const signInSchema = z.object({
 function getSafeDatabaseTarget() {
   try {
     const url = new URL(process.env.DATABASE_URL ?? "");
-    const directProjectRef = url.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/i)?.[1];
+    const directProjectRef = url.hostname.match(
+      /^db\.([a-z0-9]+)\.supabase\.co$/i,
+    )?.[1];
     const poolerProjectRef = url.username.split(".").at(-1);
     return {
       databaseHost: url.hostname,

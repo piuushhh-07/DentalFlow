@@ -97,6 +97,7 @@ function createTransactionClient(state: {
   const transaction = {
     $queryRaw: async () => [],
     appointment: {
+      count: async () => state.createdAppointments.length,
       findFirst: async () => ({ id: appointmentId, status: "SCHEDULED" }),
       findMany: async () => [],
       updateMany: async () => ({ count: 1 }),

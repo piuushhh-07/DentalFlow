@@ -27,7 +27,9 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
 
   let membership;
   try {
-    membership = await requireClinicMembership(clinicId.data, { allowUnpaid: true });
+    membership = await requireClinicMembership(clinicId.data, {
+      allowUnpaid: true,
+    });
   } catch (error) {
     if (error instanceof ClinicAccessDeniedError) {
       notFound();
@@ -56,7 +58,11 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
     : null;
 
   return (
-    <AppShell clinicId={membership.clinicId} activeSection="billing" allowUnpaid>
+    <AppShell
+      clinicId={membership.clinicId}
+      activeSection="billing"
+      allowUnpaid
+    >
       <div className="mx-auto max-w-4xl">
         <Link
           className="inline-flex min-h-9 items-center gap-2 rounded-md text-sm font-medium text-slate-600 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

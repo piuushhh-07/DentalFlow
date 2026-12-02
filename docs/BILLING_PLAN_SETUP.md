@@ -6,11 +6,11 @@ billing tables or require a database migration.
 
 ## Commercial catalogue
 
-| Plan | Monthly | Annual | Dentists | Staff seats | Patient records |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Starter | ₹499 | ₹4,999 | 1 | 2 | 300 |
-| Professional | ₹999 | ₹9,999 | 3 | 5 | 1,500 |
-| Clinic Plus | ₹1,499 | ₹14,999 | 10 | 15 | 5,000 |
+| Plan         | Monthly |  Annual | Dentists | Staff seats | Patient records |
+| ------------ | ------: | ------: | -------: | ----------: | --------------: |
+| Starter      |    ₹499 |  ₹4,999 |        1 |           2 |             300 |
+| Professional |    ₹999 |  ₹9,999 |        3 |           5 |           1,500 |
+| Clinic Plus  |  ₹1,499 | ₹14,999 |       10 |          15 |           5,000 |
 
 Annual prices are the proposed launch prices and should be confirmed before
 publishing. All plans currently allow one clinic location. Multi-location
@@ -35,14 +35,14 @@ redirected to Billing until paid access is verified.
 
 Create six plans in the Razorpay Dashboard (Subscriptions → Plans), using INR:
 
-| Environment variable | Frequency | Amount |
-| --- | --- | ---: |
-| `RAZORPAY_PLAN_STARTER_MONTHLY_ID` | Monthly | ₹499 |
-| `RAZORPAY_PLAN_STARTER_ANNUAL_ID` | Yearly | ₹4,999 |
-| `RAZORPAY_PLAN_PROFESSIONAL_MONTHLY_ID` | Monthly | ₹999 |
-| `RAZORPAY_PLAN_PROFESSIONAL_ANNUAL_ID` | Yearly | ₹9,999 |
-| `RAZORPAY_PLAN_CLINIC_PLUS_MONTHLY_ID` | Monthly | ₹1,499 |
-| `RAZORPAY_PLAN_CLINIC_PLUS_ANNUAL_ID` | Yearly | ₹14,999 |
+| Environment variable                    | Frequency |  Amount |
+| --------------------------------------- | --------- | ------: |
+| `RAZORPAY_PLAN_STARTER_MONTHLY_ID`      | Monthly   |    ₹499 |
+| `RAZORPAY_PLAN_STARTER_ANNUAL_ID`       | Yearly    |  ₹4,999 |
+| `RAZORPAY_PLAN_PROFESSIONAL_MONTHLY_ID` | Monthly   |    ₹999 |
+| `RAZORPAY_PLAN_PROFESSIONAL_ANNUAL_ID`  | Yearly    |  ₹9,999 |
+| `RAZORPAY_PLAN_CLINIC_PLUS_MONTHLY_ID`  | Monthly   |  ₹1,499 |
+| `RAZORPAY_PLAN_CLINIC_PLUS_ANNUAL_ID`   | Yearly    | ₹14,999 |
 
 Use the exact corresponding amount and frequency. Add the returned `plan_...`
 ID to the matching environment variable for the database environment being

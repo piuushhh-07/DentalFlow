@@ -86,9 +86,7 @@ function mockDentistTransaction(
       if (typeof callback !== "function") {
         throw new Error("Expected an interactive Prisma transaction callback.");
       }
-      const work = callback as (
-        tx: typeof transaction,
-      ) => Promise<unknown>;
+      const work = callback as (tx: typeof transaction) => Promise<unknown>;
       return work(transaction);
     },
   });
@@ -419,12 +417,7 @@ test("setScheduleResourceActive reports a chair from another clinic as not found
   });
 
   await assert.rejects(
-    repository.setScheduleResourceActive(
-      clinicAId,
-      "chair",
-      chairId,
-      false,
-    ),
+    repository.setScheduleResourceActive(clinicAId, "chair", chairId, false),
     repository.ScheduleResourceNotFoundError,
   );
   assert.deepEqual(updateArgs, {
@@ -432,7 +425,6 @@ test("setScheduleResourceActive reports a chair from another clinic as not found
     data: { active: false },
   });
 });
-
 
 test("renameScheduleResource cannot rename a dentist owned by another clinic", async (t) => {
   let updateArgs: unknown;

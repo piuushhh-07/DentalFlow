@@ -63,7 +63,12 @@ export function getSafeAuthErrorMetadata(error: unknown) {
 }
 
 const safeIdentifierPattern = /^[A-Za-z_][A-Za-z0-9_.$-]{0,127}$/;
-const nestedAdapterKeys = ["driverAdapterError", "cause", "originalError", "meta"];
+const nestedAdapterKeys = [
+  "driverAdapterError",
+  "cause",
+  "originalError",
+  "meta",
+];
 
 function isSafeIdentifier(value: unknown): value is string {
   return typeof value === "string" && safeIdentifierPattern.test(value);
@@ -90,7 +95,9 @@ function findSafeAdapterDetails(
   for (const key of ["fields", "columns", "target"]) {
     const candidate = record[key];
     const fields = Array.isArray(candidate)
-      ? candidate.filter(isSafeIdentifier)
+      ? candidate.every(isSafeIdentifier)
+        ? candidate.filter(isSafeIdentifier)
+        : []
       : isSafeIdentifier(candidate)
         ? [candidate]
         : [];
@@ -121,12 +128,14 @@ export function getSafeDatabaseErrorMetadata(error: unknown) {
 
   const candidate = error as {
     code?: unknown;
-    meta?: { target?: unknown };
+    meta?: { target?: unknown; driverAdapterError?: unknown };
   };
   const target = Array.isArray(candidate.meta?.target)
     ? candidate.meta.target.filter(isSafeIdentifier)
     : [];
-  const adapterDetails = findSafeAdapterDetails(candidate.meta?.driverAdapterError);
+  const adapterDetails = findSafeAdapterDetails(
+    candidate.meta?.driverAdapterError,
+  );
 
   return {
     name: error instanceof Error ? error.name : "UnknownError",
