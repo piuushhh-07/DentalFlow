@@ -18,10 +18,18 @@ features are not included in this launch catalogue. Patient and team limits are
 enforced by server-side billing entitlement checks; monthly appointment limits
 are not configured.
 
-The launch catalogue starts with no free trial. A seven-day payment grace
-period is configured. Existing clinical records remain readable when paid
-entitlements expire; paid creation and module actions follow the existing
-server-side enforcement.
+The launch catalogue starts with no free trial. New checkouts never pass a
+trial period to Razorpay, and a clinic receives workspace access only after a
+verified activation webhook. A pending checkout, authenticated-but-not-charged
+subscription, missing subscription, or expired subscription does not grant
+paid access. A seven-day payment grace period is configured. Existing clinical
+records remain readable when paid entitlements expire; paid creation and
+module actions follow server-side entitlement enforcement.
+
+The clinic owner creates the clinic workspace, selects a plan, and completes
+provider checkout. Staff can view the billing status but only the clinic owner
+can start checkout, change plans, or cancel. All clinic workspace routes are
+redirected to Billing until paid access is verified.
 
 ## Create Razorpay plans
 
