@@ -10,6 +10,59 @@ const signInSchema = z.object({
   password: z.string().min(1).max(256),
 });
 
+function getSafeDatabaseTarget() {
+  try {
+    const url = new URL(process.env.DATABASE_URL ?? "");
+    const directProjectRef = url.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/i)?.[1];
+    const poolerProjectRef = url.username.split(".").at(-1);
+    return {
+      databaseHost: url.hostname,
+      supabaseProjectRef:
+        directProjectRef ??
+        (poolerProjectRef && /^[a-z0-9]{20}$/i.test(poolerProjectRef)
+          ? poolerProjectRef
+          : "unresolved"),
+    };
+  } catch {
+    return { databaseHost: "unresolved", supabaseProjectRef: "unresolved" };
+  }
+}
+
+async function getSafeProfileDatabaseSnapshot(
+  prisma: (typeof import("@/lib/db/prisma"))["prisma"],
+  userId: string,
+  normalizedEmail: string | null,
+) {
+  try {
+    const [snapshot] = await prisma.$queryRaw<
+      Array<{
+        databaseName: string;
+        serverAddress: string | null;
+        profileCount: bigint;
+        normalizedEmailMatchCount: bigint;
+        currentUserEmailMatchCount: bigint;
+      }>
+    >`
+      SELECT
+        current_database() AS "databaseName",
+        inet_server_addr()::text AS "serverAddress",
+        (SELECT count(*) FROM public.user_profiles) AS "profileCount",
+        (SELECT count(*) FROM public.user_profiles WHERE "normalizedEmail" = ${normalizedEmail}) AS "normalizedEmailMatchCount",
+        (SELECT count(*) FROM public.user_profiles WHERE "normalizedEmail" = ${normalizedEmail} AND id = CAST(${userId} AS uuid)) AS "currentUserEmailMatchCount"
+    `;
+    return {
+      status: "available",
+      databaseName: snapshot.databaseName,
+      serverAddress: snapshot.serverAddress,
+      profileCount: Number(snapshot.profileCount),
+      normalizedEmailMatchCount: Number(snapshot.normalizedEmailMatchCount),
+      currentUserEmailMatchCount: Number(snapshot.currentUserEmailMatchCount),
+    };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 export async function signIn(formData: FormData) {
   const result = signInSchema.safeParse({
     email: formData.get("email"),
@@ -62,6 +115,7 @@ export async function signIn(formData: FormData) {
   }
 
   const user = authResult.data.user;
+  const normalizedEmail = user.email?.trim().toLowerCase() ?? null;
   const [{ prisma }, { activatePendingClinicInvitations }] = await Promise.all([
     import("@/lib/db/prisma"),
     import("@/features/auth/lib/invitation-repository"),
@@ -73,18 +127,27 @@ export async function signIn(formData: FormData) {
         create: {
           id: user.id,
           email: user.email ?? null,
-          normalizedEmail: user.email?.trim().toLowerCase() ?? null,
+          normalizedEmail,
         },
         update: {
           email: user.email ?? null,
-          normalizedEmail: user.email?.trim().toLowerCase() ?? null,
+          normalizedEmail,
         },
       }),
     async () => (await supabase.auth.signOut()).error,
   );
   if (profileResult.status === "failed") {
+    const databaseSnapshot = await getSafeProfileDatabaseSnapshot(
+      prisma,
+      user.id,
+      normalizedEmail,
+    );
     console.error("Sign-in profile upsert failed", {
       ...getSafeDatabaseErrorMetadata(profileResult.persistenceError),
+    });
+    console.error("Sign-in profile database context", {
+      ...getSafeDatabaseTarget(),
+      ...databaseSnapshot,
     });
     if (profileResult.cleanupError) {
       console.error("Sign-in session cleanup failed", {
@@ -97,7 +160,6 @@ export async function signIn(formData: FormData) {
     redirect("/login?error=database");
   }
 
-  const normalizedEmail = user.email?.trim().toLowerCase();
   if (normalizedEmail) {
     try {
       await activatePendingClinicInvitations(user.id, normalizedEmail);
