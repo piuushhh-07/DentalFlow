@@ -62,7 +62,7 @@ async function getCurrentEntitlements(
     },
   });
 
-  if (!subscription) return null;
+  if (!subscription) throw new BillingAccessRestrictedError();
   if (!canUsePaidEntitlements(subscription)) {
     throw new BillingAccessRestrictedError();
   }
