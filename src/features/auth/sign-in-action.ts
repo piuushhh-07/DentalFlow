@@ -10,19 +10,14 @@ const signInSchema = z.object({
   password: z.string().min(1).max(256),
 });
 
-function logUserProfilePersistenceFailure(error: unknown): void {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    typeof error.code === "string"
-  ) {
-    console.error("Sign-in profile persistence failed", { code: error.code });
-    return;
-  }
-
-  console.error("Sign-in profile persistence failed", {
-    errorName: error instanceof Error ? error.name : "UnknownError",
+function logUserProfilePersistenceFailure(
+  context: "profile_upsert" | "invitation_activation",
+  error: unknown,
+): void {
+  const { getSafeDatabaseErrorMetadata } = require("@/features/auth/lib/auth-login") as typeof import("@/features/auth/lib/auth-login");
+  console.error("Sign-in database operation failed", {
+    context,
+    ...getSafeDatabaseErrorMetadata(error),
   });
 }
 
@@ -55,6 +50,7 @@ export async function signIn(formData: FormData) {
   const {
     classifySignInResult,
     getSafeAuthErrorMetadata,
+    getSafeDatabaseErrorMetadata,
     persistSignInProfile,
   } = await import("@/features/auth/lib/auth-login");
   const signInOutcome = classifySignInResult(
@@ -88,17 +84,19 @@ export async function signIn(formData: FormData) {
         create: {
           id: user.id,
           email: user.email ?? null,
-          normalizedEmail: user.email?.toLowerCase() ?? null,
+          normalizedEmail: user.email?.trim().toLowerCase() ?? null,
         },
         update: {
           email: user.email ?? null,
-          normalizedEmail: user.email?.toLowerCase() ?? null,
+          normalizedEmail: user.email?.trim().toLowerCase() ?? null,
         },
       }),
     async () => (await supabase.auth.signOut()).error,
   );
   if (profileResult.status === "failed") {
-    logUserProfilePersistenceFailure(profileResult.persistenceError);
+    console.error("Sign-in profile upsert failed", {
+      ...getSafeDatabaseErrorMetadata(profileResult.persistenceError),
+    });
     if (profileResult.cleanupError) {
       console.error("Sign-in session cleanup failed", {
         ...getSafeAuthErrorMetadata(profileResult.cleanupError),
@@ -115,7 +113,9 @@ export async function signIn(formData: FormData) {
     try {
       await activatePendingClinicInvitations(user.id, normalizedEmail);
     } catch (error) {
-      logUserProfilePersistenceFailure(error);
+      console.error("Sign-in invitation activation failed", {
+        ...getSafeDatabaseErrorMetadata(error),
+      });
       throw new Error(
         "Your sign-in succeeded, but clinic invitation access could not be activated. Contact the clinic owner.",
         { cause: error },
