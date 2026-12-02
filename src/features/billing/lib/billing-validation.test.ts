@@ -135,6 +135,17 @@ test("ignores out-of-order subscription notifications without regressing status"
   assert.equal(canApplyRazorpayEvent(lastEvent, lastEvent), false);
 });
 
+test("requires a verified subscription before granting paid access", () => {
+  assert.equal(canUsePaidEntitlements(null, baseTime), false);
+  assert.equal(
+    canUsePaidEntitlements(
+      snapshot({ status: BillingSubscriptionStatus.CHECKOUT_PENDING }),
+      baseTime,
+    ),
+    false,
+  );
+});
+
 test("grants only the configured trial period and lets renewals restore access", () => {
   const trialEndsAt = new Date(baseTime.getTime() + 14 * 24 * 60 * 60 * 1000);
   const trialing = nextBillingSubscriptionState(
