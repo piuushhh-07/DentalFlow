@@ -1,12 +1,16 @@
 import { HeartHandshake } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { AppNavigation } from "@/components/layout/app-navigation";
 import { signOut } from "@/features/auth/sign-out-action";
+import { canUsePaidEntitlements } from "@/features/billing/lib/billing-validation";
+import { prisma } from "@/lib/db/prisma";
 
 type AppShellProps = Readonly<{
   children: React.ReactNode;
   clinicId: string;
+  allowUnpaid?: boolean;
   activeSection?:
     | "dashboard"
     | "appointments"
@@ -29,11 +33,29 @@ type AppShellProps = Readonly<{
     | "branches";
 }>;
 
-export function AppShell({
+export async function AppShell({
   children,
   clinicId,
   activeSection = "dashboard",
+  allowUnpaid = false,
 }: AppShellProps) {
+  if (!allowUnpaid) {
+    const subscription = await prisma.clinicSubscription.findFirst({
+      where: { clinicId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: {
+        status: true,
+        currentPeriodEnd: true,
+        trialEndsAt: true,
+        graceUntil: true,
+      },
+    });
+
+    if (!canUsePaidEntitlements(subscription)) {
+      redirect(`/clinic/${clinicId}/billing?required=1`);
+    }
+  }
+
   return (
     <div className="min-h-svh bg-slate-50 text-slate-900">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] flex-col overflow-hidden border-r border-slate-200 bg-white px-4 py-5 lg:flex print:hidden">
