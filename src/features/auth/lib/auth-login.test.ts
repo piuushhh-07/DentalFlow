@@ -6,6 +6,7 @@ import { AuthApiError, type User } from "@supabase/supabase-js";
 import {
   classifySignInResult,
   getSafeAuthErrorMetadata,
+  getSafeDatabaseErrorMetadata,
   persistSignInProfile,
 } from "@/features/auth/lib/auth-login";
 
@@ -71,6 +72,23 @@ test("exposes only safe auth error metadata for server diagnostics", () => {
     code: "none",
     status: "none",
   });
+});
+
+test("exposes only safe Prisma constraint metadata without values", () => {
+  const error = Object.assign(new Error("do not log this"), {
+    code: "P2002",
+    meta: { target: ["normalizedEmail"] },
+  });
+
+  assert.deepEqual(getSafeDatabaseErrorMetadata(error), {
+    name: "Error",
+    code: "P2002",
+    target: ["normalizedEmail"],
+  });
+  assert.deepEqual(
+    getSafeDatabaseErrorMetadata(new TypeError("sensitive message")),
+    { name: "TypeError", code: "none", target: [] },
+  );
 });
 
 test("clears a newly authenticated session when profile persistence fails", async () => {
