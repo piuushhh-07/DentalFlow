@@ -4,18 +4,14 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { AppShell } from "@/components/layout/app-shell";
-import {
-  ClinicAccessDeniedError,
-  ClinicRoleDeniedError,
-} from "@/features/auth/lib/authorization";
-import { requireClinicRole } from "@/features/auth/lib/server-auth";
+import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
+import { requireClinicMembership } from "@/features/auth/lib/server-auth";
 import { BillingPortal } from "@/features/billing/components/billing-portal";
 import {
   getClinicBillingPortalData,
   getClinicBillingUsage,
   listAvailableBillingPlans,
 } from "@/features/billing/lib/billing-repository";
-import { ClinicRole } from "@prisma/client";
 import { measureServerOperation } from "@/lib/performance/server-timing";
 
 type BillingPageProps = Readonly<{
@@ -31,12 +27,9 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
 
   let membership;
   try {
-    membership = await requireClinicRole(clinicId.data, [ClinicRole.OWNER]);
+    membership = await requireClinicMembership(clinicId.data);
   } catch (error) {
-    if (
-      error instanceof ClinicAccessDeniedError ||
-      error instanceof ClinicRoleDeniedError
-    ) {
+    if (error instanceof ClinicAccessDeniedError) {
       notFound();
     }
     throw error;
@@ -63,7 +56,7 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
     : null;
 
   return (
-    <AppShell clinicId={membership.clinicId}>
+    <AppShell clinicId={membership.clinicId} activeSection="billing" allowUnpaid>
       <div className="mx-auto max-w-4xl">
         <Link
           className="inline-flex min-h-9 items-center gap-2 rounded-md text-sm font-medium text-slate-600 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -85,6 +78,7 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
         </div>
         <BillingPortal
           clinicId={membership.clinicId}
+          canManageBilling={membership.role === "OWNER"}
           usage={usage}
           plans={plans}
           subscription={portalSubscription}
