@@ -10,17 +10,6 @@ const signInSchema = z.object({
   password: z.string().min(1).max(256),
 });
 
-function logUserProfilePersistenceFailure(
-  context: "profile_upsert" | "invitation_activation",
-  error: unknown,
-): void {
-  const { getSafeDatabaseErrorMetadata } = require("@/features/auth/lib/auth-login") as typeof import("@/features/auth/lib/auth-login");
-  console.error("Sign-in database operation failed", {
-    context,
-    ...getSafeDatabaseErrorMetadata(error),
-  });
-}
-
 export async function signIn(formData: FormData) {
   const result = signInSchema.safeParse({
     email: formData.get("email"),
