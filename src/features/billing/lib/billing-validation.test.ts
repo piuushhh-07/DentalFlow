@@ -135,45 +135,41 @@ test("ignores out-of-order subscription notifications without regressing status"
   assert.equal(canApplyRazorpayEvent(lastEvent, lastEvent), false);
 });
 
-test("grants only the configured trial period and lets renewals restore access", () => {
-  const trialEndsAt = new Date(baseTime.getTime() + 14 * 24 * 60 * 60 * 1000);
-  const trialing = nextBillingSubscriptionState(
-    snapshot({ trialEndsAt }),
-    {
-      eventType: "subscription.authenticated",
-      eventCreatedAt: baseTime,
-      providerStatus: "authenticated",
-    },
-    7,
-  );
-  assert.equal(trialing.status, BillingSubscriptionStatus.TRIALING);
-  assert.equal(
-    canUsePaidEntitlements({ ...trialing, currentPeriodEnd: null }, baseTime),
-    true,
-  );
+test("requires a verified subscription before granting paid access", () => {
+  assert.equal(canUsePaidEntitlements(null, baseTime), false);
   assert.equal(
     canUsePaidEntitlements(
-      { ...trialing, currentPeriodEnd: null },
-      trialEndsAt,
+      snapshot({ status: BillingSubscriptionStatus.CHECKOUT_PENDING }),
+      baseTime,
     ),
     false,
   );
+});
+
+test("does not grant trial access and restores access only after activation", () => {
+  const trialEndsAt = new Date(baseTime.getTime() + 14 * 24 * 60 * 60 * 1000);
+  const trialing = snapshot({
+    status: BillingSubscriptionStatus.TRIALING,
+    trialEndsAt,
+  });
+  assert.equal(canUsePaidEntitlements(trialing, baseTime), false);
 
   const active = nextBillingSubscriptionState(
     {
       ...trialing,
-      status: BillingSubscriptionStatus.GRACE_PERIOD,
+      status: BillingSubscriptionStatus.CHECKOUT_PENDING,
+      trialEndsAt: null,
       graceUntil: new Date(baseTime.getTime() + 7 * 24 * 60 * 60 * 1000),
     },
     {
-      eventType: "subscription.charged",
+      eventType: "subscription.activated",
       eventCreatedAt: new Date(baseTime.getTime() + 60_000),
       providerStatus: "active",
     },
     7,
   );
   assert.equal(active.status, BillingSubscriptionStatus.ACTIVE);
-  assert.equal(active.graceUntil, null);
+  assert.equal(canUsePaidEntitlements(active, baseTime), true);
 });
 
 test("payment failures begin a fixed grace window that is not extended by retries", () => {

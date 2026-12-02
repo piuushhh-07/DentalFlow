@@ -97,6 +97,7 @@ function createTransactionClient(state: {
   const transaction = {
     $queryRaw: async () => [],
     appointment: {
+      count: async () => state.createdAppointments.length,
       findFirst: async () => ({ id: appointmentId, status: "SCHEDULED" }),
       findMany: async () => [],
       updateMany: async () => ({ count: 1 }),
@@ -123,7 +124,18 @@ function createTransactionClient(state: {
       findFirst: async () => ({ id: chairId, label: "Chair 1" }),
     },
     clinicSubscription: {
-      findFirst: async () => null,
+      findFirst: async () => ({
+        status: "ACTIVE",
+        currentPeriodEnd: null,
+        trialEndsAt: null,
+        graceUntil: null,
+        planVersion: {
+          entitlements: {
+            maxMonthlyAppointments: 500,
+            features: {},
+          },
+        },
+      }),
     },
   };
 

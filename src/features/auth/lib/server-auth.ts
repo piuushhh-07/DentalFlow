@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
 
+import { canUsePaidEntitlements } from "@/features/billing/lib/billing-validation";
 import { prisma } from "@/lib/db/prisma";
 import { measureServerOperation } from "@/lib/performance/server-timing";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -46,9 +47,14 @@ export const getAuthenticatedUser = cache(
   },
 );
 
+type ClinicMembershipOptions = Readonly<{
+  allowUnpaid?: boolean;
+}>;
+
 export const requireClinicMembership = cache(
   async function requireClinicMembership(
     requestedClinicId: string,
+    options: ClinicMembershipOptions = {},
   ): Promise<VerifiedClinicMembership> {
     const parsedClinicId = clinicIdSchema.safeParse(requestedClinicId);
 
@@ -77,16 +83,40 @@ export const requireClinicMembership = cache(
         }),
     );
 
-    return authorizeClinicMembership(user.id, parsedClinicId.data, membership);
+    const verifiedMembership = authorizeClinicMembership(
+      user.id,
+      parsedClinicId.data,
+      membership,
+    );
+
+    if (!options.allowUnpaid) {
+      const subscription = await prisma.clinicSubscription.findFirst({
+        where: { clinicId: verifiedMembership.clinicId },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: {
+          status: true,
+          currentPeriodEnd: true,
+          trialEndsAt: true,
+          graceUntil: true,
+        },
+      });
+
+      if (!canUsePaidEntitlements(subscription)) {
+        redirect(`/clinic/${verifiedMembership.clinicId}/billing?required=1`);
+      }
+    }
+
+    return verifiedMembership;
   },
 );
 
 export async function requireClinicRole(
   requestedClinicId: string,
   allowedRoles: readonly ClinicRole[],
+  options: ClinicMembershipOptions = {},
 ): Promise<VerifiedClinicMembership> {
   return authorizeClinicRole(
-    await requireClinicMembership(requestedClinicId),
+    await requireClinicMembership(requestedClinicId, options),
     allowedRoles,
   );
 }

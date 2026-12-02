@@ -12,11 +12,7 @@ import {
 export class BillingLimitReachedError extends Error {
   constructor(
     readonly limit:
-      | "patients"
-      | "monthlyAppointments"
-      | "dentists"
-      | "staff"
-      | "branches",
+      "patients" | "monthlyAppointments" | "dentists" | "staff" | "branches",
   ) {
     super("The clinic has reached the limit for its current subscription.");
     this.name = "BillingLimitReachedError";
@@ -62,7 +58,7 @@ async function getCurrentEntitlements(
     },
   });
 
-  if (!subscription) return null;
+  if (!subscription) throw new BillingAccessRestrictedError();
   if (!canUsePaidEntitlements(subscription)) {
     throw new BillingAccessRestrictedError();
   }
