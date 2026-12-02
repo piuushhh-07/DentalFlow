@@ -35,7 +35,7 @@ export async function startBillingCheckoutAction(
     return { error: "Select a valid subscription plan." };
   }
 
-  const membership = await requireClinicRole(clinicId.data, [ClinicRole.OWNER]);
+  const membership = await requireClinicRole(clinicId.data, [ClinicRole.OWNER], { allowUnpaid: true });
 
   try {
     const { checkoutUrl } = await startClinicSubscriptionCheckout(
@@ -78,7 +78,7 @@ export async function cancelBillingSubscriptionAction(
     return { error: "Select a valid clinic and try again." };
   }
 
-  const membership = await requireClinicRole(clinicId.data, [ClinicRole.OWNER]);
+  const membership = await requireClinicRole(clinicId.data, [ClinicRole.OWNER], { allowUnpaid: true });
 
   try {
     await cancelClinicSubscriptionAtPeriodEnd(membership.clinicId);
@@ -103,7 +103,7 @@ export async function scheduleBillingPlanChangeAction(clinicIdInput: string, pla
   const clinicId = uuidSchema.safeParse(clinicIdInput);
   const planVersionId = uuidSchema.safeParse(planVersionIdInput);
   if (!clinicId.success || !planVersionId.success) return { error: "Select a valid subscription plan." };
-  const membership = await requireClinicRole(clinicId.data, [ClinicRole.OWNER]);
+  const membership = await requireClinicRole(clinicId.data, [ClinicRole.OWNER], { allowUnpaid: true });
   try {
     const result = await scheduleClinicPlanChange(membership.clinicId, planVersionId.data);
     revalidatePath(`/clinic/${membership.clinicId}/billing`);
