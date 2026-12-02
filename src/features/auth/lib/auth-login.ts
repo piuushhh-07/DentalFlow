@@ -126,7 +126,7 @@ export function getSafeDatabaseErrorMetadata(error: unknown) {
   const target = Array.isArray(candidate.meta?.target)
     ? candidate.meta.target.filter(isSafeIdentifier)
     : [];
-  const adapterDetails = findSafeAdapterDetails(candidate.meta);
+  const adapterDetails = findSafeAdapterDetails(candidate.meta?.driverAdapterError);
 
   return {
     name: error instanceof Error ? error.name : "UnknownError",
