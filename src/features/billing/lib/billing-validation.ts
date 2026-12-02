@@ -232,7 +232,7 @@ export function canUsePaidEntitlements(
   > | null,
   now = new Date(),
 ): boolean {
-  if (!subscription) return true;
+  if (!subscription) return false;
 
   switch (subscription.status) {
     case BillingSubscriptionStatus.TRIALING:
