@@ -91,6 +91,51 @@ test("exposes only safe Prisma constraint metadata without values", () => {
   );
 });
 
+test("extracts safe nested PostgreSQL adapter constraint metadata", () => {
+  const error = Object.assign(new Error("must not be logged"), {
+    code: "P2002",
+    meta: {
+      driverAdapterError: {
+        cause: {
+          constraint: "user_profiles_normalizedEmail_key",
+          fields: ["normalizedEmail"],
+          message: "contains private row values",
+          detail: "private detail",
+        },
+      },
+    },
+  });
+
+  assert.deepEqual(getSafeDatabaseErrorMetadata(error), {
+    name: "Error",
+    code: "P2002",
+    target: [],
+    constraint: "user_profiles_normalizedEmail_key",
+    fields: ["normalizedEmail"],
+  });
+});
+
+test("ignores unsafe adapter metadata and arbitrary error details", () => {
+  const error = Object.assign(new Error("private message"), {
+    code: "P2002",
+    meta: {
+      driverAdapterError: {
+        cause: {
+          constraint: "email = private@example.com",
+          fields: ["normalizedEmail", "private@example.com"],
+          message: "private message",
+        },
+      },
+    },
+  });
+
+  assert.deepEqual(getSafeDatabaseErrorMetadata(error), {
+    name: "Error",
+    code: "P2002",
+    target: [],
+  });
+});
+
 test("clears a newly authenticated session when profile persistence fails", async () => {
   const persistenceError = new Error("synthetic database outage");
   let cleanupCalls = 0;

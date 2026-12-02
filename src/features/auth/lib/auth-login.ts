@@ -62,6 +62,58 @@ export function getSafeAuthErrorMetadata(error: unknown) {
   };
 }
 
+const safeIdentifierPattern = /^[A-Za-z_][A-Za-z0-9_.$-]{0,127}$/;
+const nestedAdapterKeys = ["driverAdapterError", "cause", "originalError", "meta"];
+
+function isSafeIdentifier(value: unknown): value is string {
+  return typeof value === "string" && safeIdentifierPattern.test(value);
+}
+
+function findSafeAdapterDetails(
+  value: unknown,
+  depth = 0,
+): { constraint?: string; fields?: string[] } {
+  if (depth > 4 || typeof value !== "object" || value === null) {
+    return {};
+  }
+
+  const record = value as Record<string, unknown>;
+  const details: { constraint?: string; fields?: string[] } = {};
+
+  for (const key of ["constraint", "constraint_name", "constraintName"]) {
+    if (isSafeIdentifier(record[key])) {
+      details.constraint = record[key];
+      break;
+    }
+  }
+
+  for (const key of ["fields", "columns", "target"]) {
+    const candidate = record[key];
+    const fields = Array.isArray(candidate)
+      ? candidate.filter(isSafeIdentifier)
+      : isSafeIdentifier(candidate)
+        ? [candidate]
+        : [];
+
+    if (fields.length > 0) {
+      details.fields = fields;
+      break;
+    }
+  }
+
+  for (const key of nestedAdapterKeys) {
+    const nested = findSafeAdapterDetails(record[key], depth + 1);
+    if (!details.constraint && nested.constraint) {
+      details.constraint = nested.constraint;
+    }
+    if (!details.fields && nested.fields) {
+      details.fields = nested.fields;
+    }
+  }
+
+  return details;
+}
+
 export function getSafeDatabaseErrorMetadata(error: unknown) {
   if (typeof error !== "object" || error === null) {
     return { name: "UnknownError", code: "none", target: [] as string[] };
@@ -72,14 +124,14 @@ export function getSafeDatabaseErrorMetadata(error: unknown) {
     meta?: { target?: unknown };
   };
   const target = Array.isArray(candidate.meta?.target)
-    ? candidate.meta.target.filter(
-        (value): value is string => typeof value === "string",
-      )
+    ? candidate.meta.target.filter(isSafeIdentifier)
     : [];
+  const adapterDetails = findSafeAdapterDetails(candidate.meta);
 
   return {
     name: error instanceof Error ? error.name : "UnknownError",
     code: typeof candidate.code === "string" ? candidate.code : "none",
     target,
+    ...adapterDetails,
   };
 }
