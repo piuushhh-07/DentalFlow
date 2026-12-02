@@ -95,25 +95,23 @@ No SQL, migrations, database roles, grants, policies, secrets, or environment va
 
 The repository's `prisma/migrations` directory contained 57 migration directories at the scanned `master` baseline. All 57 corresponding `migration.sql` files were fetched and scanned. The following are **statement-occurrence counts**, not counts of unique live database objects; an object can be created, replaced, altered, or dropped across multiple migrations.
 
-| SQL statement pattern                            | Occurrences  |
-| ------------------------------------------------- | ----------: |
-| `CREATE TABLE`                                   |           68 |
-| `ALTER TABLE`                                    |          203 |
-| `CREATE [UNIQUE] INDEX`                          |          335 |
-| `DROP INDEX`                                     |            1 |
-| `ADD CONSTRAINT`                                 |          123 |
-| `CREATE TYPE`                                    |           53 |
-| `CREATE FUNCTION` / `CREATE OR REPLACE FUNCTION` |           13 |
-| `DROP FUNCTION`                                  |            1 |
-| `CREATE TRIGGER` / `CREATE CONSTRAINT TRIGGER`   |           12 |
-| `CREATE POLICY`                                  |            8 |
-| `DROP POLICY`                                    |            2 |
-| `ALTER POLICY`                                   |            3 |
-| `ENABLE ROW LEVEL SECURITY`                      |           69 |
-| `FORCE ROW LEVEL SECURITY`                       |            0 |
-| `GRANT` statements                               |            6 |
-| `REVOKE` statements                              |           55 |
-| `CREATE SCHEMA`                                  |            2 |
+- `CREATE TABLE`: 68
+- `ALTER TABLE`: 203
+- `CREATE [UNIQUE] INDEX`: 335
+- `DROP INDEX`: 1
+- `ADD CONSTRAINT`: 123
+- `CREATE TYPE`: 53
+- `CREATE FUNCTION` / `CREATE OR REPLACE FUNCTION`: 13
+- `DROP FUNCTION`: 1
+- `CREATE TRIGGER` / `CREATE CONSTRAINT TRIGGER`: 12
+- `CREATE POLICY`: 8
+- `DROP POLICY`: 2
+- `ALTER POLICY`: 3
+- `ENABLE ROW LEVEL SECURITY`: 69
+- `FORCE ROW LEVEL SECURITY`: 0
+- `GRANT` statements: 6
+- `REVOKE` statements: 55
+- `CREATE SCHEMA`: 2
 
 The statement scan found no `CREATE PROCEDURE`, `CREATE VIEW` / `CREATE MATERIALIZED VIEW`, `CREATE SEQUENCE`, or `CREATE EXTENSION` statements in the scanned migration files. This does not rule out objects created outside Prisma migrations, objects inherited from the Supabase platform, or objects created through dynamic SQL that a simple declaration scan cannot recognize.
 
