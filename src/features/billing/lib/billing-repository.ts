@@ -44,7 +44,6 @@ export async function listAvailableBillingPlans() {
       amountMinor: true,
       interval: true,
       intervalCount: true,
-      trialDays: true,
       entitlements: true,
     },
   });
@@ -210,21 +209,15 @@ export async function startClinicSubscriptionCheckout(
         throw new BillingSubscriptionAlreadyExistsError();
       }
 
-      const previousTrial = await transaction.clinicSubscription.findFirst({
-        where: { clinicId, trialStartedAt: { not: null } },
-        select: { id: true },
-      });
-      const isTrialEligible = plan.trialDays > 0 && previousTrial === null;
-      const trialEndsAt = isTrialEligible
-        ? new Date(now.getTime() + plan.trialDays * 24 * 60 * 60 * 1000)
-        : null;
+      // DentalFlow is paid-only: every new subscription starts without a trial.
+      const trialEndsAt = null;
 
       const created = await transaction.clinicSubscription.create({
         data: {
           clinicId,
           planVersionId: plan.id,
           status: BillingSubscriptionStatus.CHECKOUT_PENDING,
-          trialStartedAt: isTrialEligible ? now : null,
+          trialStartedAt: null,
           trialEndsAt,
           checkoutExpiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
         },
