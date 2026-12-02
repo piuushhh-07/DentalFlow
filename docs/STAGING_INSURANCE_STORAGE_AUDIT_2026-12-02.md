@@ -28,11 +28,9 @@ The database currently contains `public.can_access_insurance_storage_object(text
 
 All three policies on `storage.objects` for bucket `dentalflow-insurance-private` still call the public helper:
 
-| Policy | Command | Authorization mode |
-| --- | --- | --- |
-| `insurance_documents_private_read` | SELECT | `read` |
-| `insurance_documents_private_upload` | INSERT | `upload` |
-| `insurance_documents_private_cleanup` | DELETE | `delete` |
+- `insurance_documents_private_read`: SELECT policy using authorization mode `read`.
+- `insurance_documents_private_upload`: INSERT policy using authorization mode `upload`.
+- `insurance_documents_private_cleanup`: DELETE policy using authorization mode `delete`.
 
 The policy expressions constrain the bucket ID and pass the object name to the helper. The helper checks membership, clinic, claim, document, and storage-path relationships.
 
