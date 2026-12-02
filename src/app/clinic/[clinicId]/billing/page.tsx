@@ -27,7 +27,7 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
 
   let membership;
   try {
-    membership = await requireClinicMembership(clinicId.data);
+    membership = await requireClinicMembership(clinicId.data, { allowUnpaid: true });
   } catch (error) {
     if (error instanceof ClinicAccessDeniedError) {
       notFound();
