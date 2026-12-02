@@ -14,12 +14,12 @@ The Prisma model/table inventory does not describe all database objects that the
 
 Source: `prisma/migrations/20261016220000_insurance_management_mvp/migration.sql`
 
-| Function | Trigger(s) / purpose |
-| --- | --- |
-| `public.prevent_insurance_audit_mutation()` | `insurance_activities_immutable`, `insurance_payments_immutable` — prevent mutation of audit/payment history |
-| `public.guard_insurance_payment_amount()` | `insurance_payments_amount_guard` — validate insurance payment amounts |
-| `public.guard_insurance_claim_status()` | `insurance_claim_status_guard` — enforce claim status transitions |
-| `public.can_access_insurance_storage_object(text, text)` | Called by the three insurance Storage policies; `SECURITY DEFINER` helper |
+| Function                                                 | Trigger(s) / purpose                                                                                         |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `public.prevent_insurance_audit_mutation()`              | `insurance_activities_immutable`, `insurance_payments_immutable` — prevent mutation of audit/payment history |
+| `public.guard_insurance_payment_amount()`                | `insurance_payments_amount_guard` — validate insurance payment amounts                                       |
+| `public.guard_insurance_claim_status()`                  | `insurance_claim_status_guard` — enforce claim status transitions                                            |
+| `public.can_access_insurance_storage_object(text, text)` | Called by the three insurance Storage policies; `SECURITY DEFINER` helper                                    |
 
 The initial insurance migration revokes PUBLIC execution on the Storage authorization helper and grants execution to `authenticated`. Its function body uses `SECURITY DEFINER` and an empty search path. Do not assume the other trigger functions have equivalent effective grants; inspect their exact ACLs in each target environment.
 
@@ -33,11 +33,11 @@ Storage policies created by this migration:
 
 Source: `prisma/migrations/20261102010000_digital_prescriptions/migration.sql`
 
-| Function | Trigger(s) / purpose |
-| --- | --- |
-| `public.prevent_digital_prescription_mutation()` | `digital_prescriptions_immutable` |
+| Function                                                 | Trigger(s) / purpose                                                                |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `public.prevent_digital_prescription_mutation()`         | `digital_prescriptions_immutable`                                                   |
 | `public.prevent_finalized_prescription_child_mutation()` | `digital_prescription_medicines_immutable`, `digital_prescription_audits_immutable` |
-| `public.require_complete_digital_prescription()` | Constraint trigger `digital_prescriptions_complete_before_commit` |
+| `public.require_complete_digital_prescription()`         | Constraint trigger `digital_prescriptions_complete_before_commit`                   |
 
 This migration enables RLS on the four prescription tables, revokes table privileges from PUBLIC and the Supabase API roles, and revokes PUBLIC execution on the three trigger functions. It does not establish the privileges required by the Prisma runtime role; those must be checked separately.
 
@@ -45,11 +45,11 @@ This migration enables RLS on the four prescription tables, revokes table privil
 
 Source: `prisma/migrations/20261102020000_treatment_estimates/migration.sql`
 
-| Function | Trigger(s) / purpose |
-| --- | --- |
-| `public.prevent_treatment_estimate_mutation()` | `treatment_estimates_immutable` |
+| Function                                             | Trigger(s) / purpose                                                        |
+| ---------------------------------------------------- | --------------------------------------------------------------------------- |
+| `public.prevent_treatment_estimate_mutation()`       | `treatment_estimates_immutable`                                             |
 | `public.prevent_treatment_estimate_child_mutation()` | `treatment_estimate_lines_immutable`, `treatment_estimate_audits_immutable` |
-| `public.require_complete_treatment_estimate()` | Constraint trigger `treatment_estimates_complete_before_commit` |
+| `public.require_complete_treatment_estimate()`       | Constraint trigger `treatment_estimates_complete_before_commit`             |
 
 This migration enables RLS on the estimate tables, revokes table privileges from PUBLIC and the Supabase API roles, and revokes PUBLIC execution on the trigger functions. Runtime-role compatibility remains unverified.
 
