@@ -304,6 +304,42 @@ async function createClinicFixture(userId: string, name: string) {
     },
     select: { id: true },
   });
+  const planVersion = await prisma.billingPlanVersion.create({
+    data: {
+      code: `integration-fixture-${randomUUID()}`,
+      version: 1,
+      displayName: `${name} integration fixture`,
+      amountMinor: 1,
+      interval: BillingInterval.MONTH,
+      totalBillingCycles: 12,
+      entitlements: {
+        features: {
+          fullInsuranceClaims: true,
+          inventoryManagement: true,
+          dentalLabManagement: true,
+          expenseManagement: true,
+          advancedPermissions: true,
+          publicBooking: true,
+          advancedReports: true,
+          sterilisationTracking: true,
+          equipmentManagement: true,
+          multiBranchManagement: true,
+          consolidatedFinance: true,
+          interBranchTransfers: true,
+        },
+      },
+    },
+    select: { id: true },
+  });
+  await prisma.clinicSubscription.create({
+    data: {
+      clinicId: clinic.id,
+      planVersionId: planVersion.id,
+      status: BillingSubscriptionStatus.ACTIVE,
+      currentPeriodStart: new Date(),
+      currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    },
+  });
   return clinic.id;
 }
 
@@ -389,6 +425,14 @@ async function uploadAndVerifyInsuranceDocument(
   assert.ok(
     anonymousUpload.error,
     "Anonymous clients must not upload private insurance objects.",
+  );
+
+  const anonymousDownload = await supabaseAnonymous.storage
+    .from("dentalflow-insurance-private")
+    .download(storagePath);
+  assert.ok(
+    anonymousDownload.error || !anonymousDownload.data,
+    "Anonymous clients must not download private insurance objects.",
   );
 
   return storagePath;
@@ -5040,6 +5084,19 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         serviceRoleCanExecute: false,
         publicRpcExists: false,
       });
+
+      const directRpc = await supabaseA
+        .schema("private")
+        .rpc("can_access_insurance_storage_object", {
+          object_name:
+            "00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000000.pdf",
+          access_mode: "read",
+        });
+      assert.equal(
+        directRpc.error?.code,
+        "PGRST106",
+        "The private Storage authorizer must not be exposed through the authenticated Data API.",
+      );
     },
   );
 
