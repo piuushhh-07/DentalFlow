@@ -70,9 +70,12 @@ test("rejects malformed or incomplete readiness responses", async () => {
       baseUrl: "https://dentalflow.example",
       fetchImpl: async () => {
         calls += 1;
-        return response(200, calls === 1
-          ? { status: "ok" }
-          : { status: "ok", checks: { database: "unavailable" } });
+        return response(
+          200,
+          calls === 1
+            ? { status: "ok" }
+            : { status: "ok", checks: { database: "unavailable" } },
+        );
       },
       log: () => {},
     }),
