@@ -128,7 +128,7 @@ export async function proxy(request: NextRequest) {
     response.cookies.getAll().forEach((cookie) => {
       redirectResponse.cookies.set(cookie);
     });
-    return response;
+    return redirectResponse;
   }
 
   return response;
