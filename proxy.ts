@@ -7,6 +7,12 @@ import { getSupabasePublicEnvironment } from "@/lib/supabase/config";
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  if (
+    pathname === "/manifest.webmanifest" ||
+    /^\/app-icons\/dentalflow-(180|192|512)\.png$/.test(pathname)
+  ) {
+    return NextResponse.next();
+  }
   const isDemoRoute = pathname === "/demo" || pathname.startsWith("/demo/");
   const isPublicBookingRoute =
     pathname === "/book" || pathname.startsWith("/book/");
