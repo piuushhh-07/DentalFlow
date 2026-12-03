@@ -4,6 +4,16 @@ import { z } from "zod";
 
 import { isRazorpayCheckoutUrl } from "@/features/billing/lib/razorpay-signature";
 
+export class RazorpayRequestError extends Error {
+  constructor(
+    readonly status: number,
+    readonly ambiguous: boolean,
+  ) {
+    super("The billing provider could not complete this request.");
+    this.name = "RazorpayRequestError";
+  }
+}
+
 const razorpaySubscriptionResponseSchema = z.object({
   id: z.string().min(1),
   status: z.string().min(1),
@@ -50,10 +60,13 @@ async function razorpayRequest(
 
   if (!response.ok) {
     console.error("Razorpay API request failed", {
-      operation: path,
+      operation: path.split("?")[0],
       status: response.status,
     });
-    throw new Error("The billing provider could not complete this request.");
+    const ambiguous =
+      response.status >= 500 ||
+      [408, 409, 429].includes(response.status);
+    throw new RazorpayRequestError(response.status, ambiguous);
   }
 
   return response.json();
@@ -108,6 +121,98 @@ export async function createRazorpaySubscription(input: {
     currentPeriodStart: epochDate(result.data.current_start),
     currentPeriodEnd: epochDate(result.data.current_end),
   };
+}
+
+const razorpaySubscriptionListSchema = z.object({
+  items: z.array(
+    razorpaySubscriptionResponseSchema.extend({
+      plan_id: z.string().min(1),
+      notes: z.record(z.string(), z.string()).optional(),
+    }),
+  ),
+});
+
+function mapRazorpaySubscription(
+  subscription: z.infer<typeof razorpaySubscriptionResponseSchema>,
+) {
+  const checkoutUrl = subscription.short_url;
+  if (!checkoutUrl || !isRazorpayCheckoutUrl(checkoutUrl)) {
+    throw new Error(
+      "The billing provider did not return a valid checkout link.",
+    );
+  }
+
+  return {
+    providerSubscriptionId: subscription.id,
+    providerCustomerId: subscription.customer_id ?? null,
+    checkoutUrl,
+    providerStatus: subscription.status,
+    currentPeriodStart: epochDate(subscription.current_start),
+    currentPeriodEnd: epochDate(subscription.current_end),
+  };
+}
+
+/**
+ * Recover a subscription created for a local checkout whose create response or
+ * local persistence was lost. Razorpay has no idempotency key for this create
+ * operation, so the local subscription ID in provider notes is the correlation
+ * key. A missing match is not proof that a timed-out create failed.
+ */
+export async function findRazorpaySubscriptionByLocalId(input: {
+  localSubscriptionId: string;
+  planId: string;
+  createdAt: Date;
+}) {
+  const from = Math.max(
+    0,
+    Math.floor(input.createdAt.getTime() / 1000) - 60,
+  );
+  const to = Math.floor(Date.now() / 1000);
+  const matches: z.infer<typeof razorpaySubscriptionListSchema>["items"] = [];
+
+  for (let skip = 0; skip <= 900; skip += 100) {
+    const query = new URLSearchParams({
+      plan_id: input.planId,
+      from: String(from),
+      to: String(to),
+      count: "100",
+      skip: String(skip),
+    });
+    const parsed = razorpaySubscriptionListSchema.safeParse(
+      await razorpayRequest(`subscriptions?${query.toString()}`, "GET"),
+    );
+    if (!parsed.success) {
+      throw new Error("The billing provider returned an invalid subscription list.");
+    }
+
+    matches.push(
+      ...parsed.data.items.filter(
+        (subscription) =>
+          subscription.notes?.local_subscription_id ===
+          input.localSubscriptionId,
+      ),
+    );
+
+    if (parsed.data.items.length < 100) break;
+    if (skip === 900) {
+      throw new Error(
+        "The provider subscription search reached its safety limit.",
+      );
+    }
+  }
+
+  if (matches.length > 1) {
+    throw new Error(
+      "Multiple provider subscriptions match this local checkout; manual reconciliation is required.",
+    );
+  }
+  if (matches.length === 0) return null;
+
+  const match = matches[0];
+  if (match.plan_id !== input.planId) {
+    throw new Error("The provider subscription plan does not match this checkout.");
+  }
+  return mapRazorpaySubscription(match);
 }
 
 export async function cancelRazorpaySubscription(
