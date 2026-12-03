@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { runProductionHealthChecks } from "./production-health-monitor.mjs";
+
+function response(status, body) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    async json() {
+      return body;
+    },
+  };
+}
+
+test("checks liveness and database readiness with bounded, non-redirecting requests", async () => {
+  const requests = [];
+  const logs = [];
+
+  await runProductionHealthChecks({
+    baseUrl: "https://dentalflow.example",
+    timeoutMs: 250,
+    log: (message) => logs.push(message),
+    fetchImpl: async (url, options) => {
+      requests.push({ url: url.toString(), options });
+      return requests.length === 1
+        ? response(200, { status: "ok" })
+        : response(200, { status: "ok", checks: { database: "ok" } });
+    },
+  });
+
+  assert.deepEqual(
+    requests.map(({ url }) => url),
+    [
+      "https://dentalflow.example/api/health/live",
+      "https://dentalflow.example/api/health",
+    ],
+  );
+  for (const { options } of requests) {
+    assert.equal(options.redirect, "error");
+    assert.equal(options.headers.accept, "application/json");
+    assert.ok(options.signal instanceof AbortSignal);
+    assert.equal(options.signal.aborted, false);
+  }
+  assert.equal(logs.length, 2);
+});
+
+test("rejects a non-success HTTP response without probing further endpoints", async () => {
+  let calls = 0;
+
+  await assert.rejects(
+    runProductionHealthChecks({
+      baseUrl: "https://dentalflow.example",
+      fetchImpl: async () => {
+        calls += 1;
+        return response(503, { status: "degraded" });
+      },
+      log: () => {},
+    }),
+    /\/api\/health\/live failed its health contract \(HTTP 503\)/,
+  );
+  assert.equal(calls, 1);
+});
+
+test("rejects malformed or incomplete readiness responses", async () => {
+  let calls = 0;
+
+  await assert.rejects(
+    runProductionHealthChecks({
+      baseUrl: "https://dentalflow.example",
+      fetchImpl: async () => {
+        calls += 1;
+        return response(200, calls === 1
+          ? { status: "ok" }
+          : { status: "ok", checks: { database: "unavailable" } });
+      },
+      log: () => {},
+    }),
+    /\/api\/health failed its health contract \(HTTP 200\)/,
+  );
+  assert.equal(calls, 2);
+});
+
+test("does not follow redirects", async () => {
+  let redirectMode;
+
+  await assert.rejects(
+    runProductionHealthChecks({
+      baseUrl: "https://dentalflow.example",
+      fetchImpl: async (_url, options) => {
+        redirectMode = options.redirect;
+        throw new TypeError("redirect rejected");
+      },
+      log: () => {},
+    }),
+    /redirect rejected/,
+  );
+  assert.equal(redirectMode, "error");
+});
+
+test("aborts a health request that exceeds its timeout", async () => {
+  await assert.rejects(
+    runProductionHealthChecks({
+      baseUrl: "https://dentalflow.example",
+      timeoutMs: 5,
+      fetchImpl: (_url, { signal }) =>
+        new Promise((_, reject) => {
+          signal.addEventListener(
+            "abort",
+            () => reject(new Error("request aborted")),
+            { once: true },
+          );
+        }),
+      log: () => {},
+    }),
+    /request aborted/,
+  );
+});
+
+test("requires an explicit production base URL", async () => {
+  await assert.rejects(
+    runProductionHealthChecks({ baseUrl: "" }),
+    /PRODUCTION_BASE_URL is required/,
+  );
+});
