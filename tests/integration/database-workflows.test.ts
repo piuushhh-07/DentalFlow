@@ -175,6 +175,7 @@ const freshReader = createPrismaClient();
 const marker = `DentalFlow integration ${randomUUID()}`;
 const uploadedStoragePaths: string[] = [];
 const uploadedStoragePathsB: string[] = [];
+const fixturePlanVersionIds = new Map<string, string>();
 let userAId: string;
 let userBId: string;
 let clinicAId: string;
@@ -182,6 +183,21 @@ let clinicBId: string;
 let supabaseA: SupabaseClient;
 let supabaseB: SupabaseClient;
 let supabaseAnonymous: SupabaseClient;
+
+async function createEntitledFixtureSubscription(
+  clinicId: string,
+  planVersionId: string,
+) {
+  await prisma.clinicSubscription.create({
+    data: {
+      clinicId,
+      planVersionId,
+      status: BillingSubscriptionStatus.ACTIVE,
+      currentPeriodStart: new Date(),
+      currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    },
+  });
+}
 
 function env(name: string): string {
   const value = process.env[name]?.trim();
@@ -304,6 +320,35 @@ async function createClinicFixture(userId: string, name: string) {
     },
     select: { id: true },
   });
+  const planVersion = await prisma.billingPlanVersion.create({
+    data: {
+      code: `integration-fixture-${randomUUID()}`,
+      version: 1,
+      displayName: `${name} integration fixture`,
+      amountMinor: 1,
+      interval: BillingInterval.MONTH,
+      totalBillingCycles: 12,
+      entitlements: {
+        features: {
+          fullInsuranceClaims: true,
+          inventoryManagement: true,
+          dentalLabManagement: true,
+          expenseManagement: true,
+          advancedPermissions: true,
+          publicBooking: true,
+          advancedReports: true,
+          sterilisationTracking: true,
+          equipmentManagement: true,
+          multiBranchManagement: true,
+          consolidatedFinance: true,
+          interBranchTransfers: true,
+        },
+      },
+    },
+    select: { id: true },
+  });
+  fixturePlanVersionIds.set(clinic.id, planVersion.id);
+  await createEntitledFixtureSubscription(clinic.id, planVersion.id);
   return clinic.id;
 }
 
@@ -389,6 +434,14 @@ async function uploadAndVerifyInsuranceDocument(
   assert.ok(
     anonymousUpload.error,
     "Anonymous clients must not upload private insurance objects.",
+  );
+
+  const anonymousDownload = await supabaseAnonymous.storage
+    .from("dentalflow-insurance-private")
+    .download(storagePath);
+  assert.ok(
+    anonymousDownload.error || !anonymousDownload.data,
+    "Anonymous clients must not download private insurance objects.",
   );
 
   return storagePath;
@@ -1202,6 +1255,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       const trialEndsAt = new Date(
         trialStartedAt.getTime() + 14 * 24 * 60 * 60 * 1000,
       );
+      await prisma.clinicSubscription.deleteMany({
+        where: { clinicId: { in: [clinicAId, clinicBId] } },
+      });
       const subscriptionA = await prisma.clinicSubscription.create({
         data: {
           clinicId: clinicAId,
@@ -1845,6 +1901,11 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         await prisma.billingPlanVersion.delete({
           where: { id: billingPlan.id },
         });
+        for (const clinicId of [clinicAId, clinicBId]) {
+          const planVersionId = fixturePlanVersionIds.get(clinicId);
+          assert.ok(planVersionId);
+          await createEntitledFixtureSubscription(clinicId, planVersionId);
+        }
       }
     },
   );
@@ -5040,6 +5101,19 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         serviceRoleCanExecute: false,
         publicRpcExists: false,
       });
+
+      const directRpc = await supabaseA
+        .schema("private")
+        .rpc("can_access_insurance_storage_object", {
+          object_name:
+            "00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000000.pdf",
+          access_mode: "read",
+        });
+      assert.equal(
+        directRpc.error?.code,
+        "PGRST106",
+        "The private Storage authorizer must not be exposed through the authenticated Data API.",
+      );
     },
   );
 

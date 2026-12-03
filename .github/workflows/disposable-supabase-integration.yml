@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   integration:
-    if: ${{ inputs.confirm_disposable_target == 'yes' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/security/keep-insurance-storage-authorizer-private' || github.ref == 'refs/heads/ci/local-supabase-integration' || github.ref == 'refs/heads/fix/local-supabase-no-tls') }}
+    if: ${{ inputs.confirm_disposable_target == 'yes' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/security/keep-insurance-storage-authorizer-private' || github.ref == 'refs/heads/ci/local-supabase-integration' || github.ref == 'refs/heads/fix/local-supabase-no-tls' || github.ref == 'refs/heads/test/insurance-storage-rpc-exposure') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
