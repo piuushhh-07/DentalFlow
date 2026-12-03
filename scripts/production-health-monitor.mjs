@@ -1,0 +1,55 @@
+const HEALTH_CHECKS = [
+  {
+    path: "/api/health/live",
+    expected: (body) => body?.status === "ok",
+  },
+  {
+    path: "/api/health",
+    expected: (body) =>
+      body?.status === "ok" && body?.checks?.database === "ok",
+  },
+];
+
+export async function runProductionHealthChecks({
+  baseUrl,
+  fetchImpl = fetch,
+  timeoutMs = 10_000,
+  log = console.log,
+}) {
+  if (!baseUrl) {
+    throw new Error("PRODUCTION_BASE_URL is required.");
+  }
+
+  for (const check of HEALTH_CHECKS) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetchImpl(new URL(check.path, baseUrl), {
+        headers: { accept: "application/json" },
+        redirect: "error",
+        signal: controller.signal,
+      });
+      const body = await response.json().catch(() => null);
+
+      if (!response.ok || !check.expected(body)) {
+        throw new Error(
+          `${check.path} failed its health contract (HTTP ${response.status}).`,
+        );
+      }
+
+      log(`PASS ${check.path} (HTTP ${response.status})`);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+}
+
+if (process.argv[1] && new URL(import.meta.url).pathname === new URL(`file://${process.argv[1]}`).pathname) {
+  runProductionHealthChecks({ baseUrl: process.env.PRODUCTION_BASE_URL }).catch(
+    (error) => {
+      process.stderr.write(`Production health check failed: ${error.message}\n`);
+      process.exitCode = 1;
+    },
+  );
+}
