@@ -45,7 +45,6 @@ Do not point these commands at a hosted database. In particular, `db:migrate:dep
 
 **Interim result:** a successful local rehearsal is evidence of migration reproducibility and application test coverage only. The P0 recovery gate remains open until an authorized owner supplies dated evidence of an actual off-site database export/backup, Storage object recovery is separately demonstrated, recovery objectives/owners are approved, and an isolated hosted restore drill passes. The local rehearsal must never be reported as a completed disaster-recovery restore.
 
-
 ## 2. Record the recovery objectives before the drill
 
 Complete this table with the business owner and technical recovery owner. Do not publish unapproved targets as commitments.
