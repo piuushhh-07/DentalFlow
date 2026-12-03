@@ -19,6 +19,7 @@ This count comes from both GitHub PR-list pages, not the numeric range length, n
 
 ### Latest verified changes
 
+- **PR #336 — Supabase Auth hardening evidence refresh:** merged at `63e15a849a8ac9d589792b40cdc298ac2b9782e1`; CI [47078994767](https://github.com/piuushhh-07/DentalFlow/actions/runs/47078994767) passed. Read-only evidence records leaked-password protection disabled in production and staging; changing the provider-side setting remains owner-approved work.
 - **PR #332 — paid-only integration fixture and insurance Storage authorization denial coverage:** merged at `86db589c4b9869d150d48f5f295112a2280020b0`. Guarded disposable Supabase integration run [47066204631](https://github.com/piuushhh-07/DentalFlow/actions/runs/47066204631) and post-merge master CI [47067277865](https://github.com/piuushhh-07/DentalFlow/actions/runs/47067277865) passed. The integration fixture explicitly replaces the clinic's current synthetic subscription to respect the one-current-subscription constraint. These tests do not establish hosted production Storage migration completion.
 - **PR #333 — bounded PostgreSQL readiness probe:** merged at `ae642961d4849d769b204a0328cacf599a5b45e0`. CI [47067377509](https://github.com/piuushhh-07/DentalFlow/actions/runs/47067377509) and post-merge master CI [47076311177](https://github.com/piuushhh-07/DentalFlow/actions/runs/47076311177) passed. PostgreSQL acquisition, transaction execution, and public response have explicit time bounds.
 - **PR #334 — production monitoring evidence refresh:** merged at `e4b1390418f8cae6fbb28288d6289e410575fa3e`; documentation-only. PR CI [47077157446](https://github.com/piuushhh-07/DentalFlow/actions/runs/47077157446) passed. The monitoring workflow is configured for a 15-minute schedule, but repository run history at the evidence check showed only one successful manual run and no scheduled execution. Alert delivery, responder acknowledgement, dependency-specific signals, and tabletop rehearsal remain unverified.
@@ -157,15 +158,16 @@ Remaining work:
 
 **Exit evidence:** approved policy and vendor records; synthetic export/retention/erasure tests; incident and request-handling procedures. No legal-compliance claim from code alone.
 
-### P0.4 Backup, restore, and disaster recovery — **UNVERIFIED**
+### P0.4 Backup, restore, and disaster recovery — **UNVERIFIED / FREE-PLAN BACKUP GAP EVIDENCED**
 
-- Select Supabase backup/PITR tier and retention appropriate to clinic data.
-- Define recovery point objective (RPO), recovery time objective (RTO), owners, and escalation.
-- Verify database backup coverage and separately assess private Storage object recovery.
-- Run a restore drill only into an isolated project; verify schema, data relationships, RLS, Storage metadata/objects, and application access.
-- Record actual achieved restore duration and data-loss window.
+- A read-only Supabase organization check on 2026-12-03 reports the Airnoxae Technologies organization on the **Free** plan. Supabase's current [backup documentation](https://supabase.com/docs/guides/platform/backups) says automated daily backups are included on Pro, Team, and Enterprise, while Free projects should create regular off-site `supabase db dump` exports. Actual production export existence/freshness has not been verified.
+- Supabase documents that database backups exclude Storage API object bytes. Private Storage metadata may be restored with the database, but deleted object bytes are not; a separate object backup/recovery path is required and remains unverified.
+- PITR is a paid add-on on eligible paid plans and requires at least Small compute. No PITR setting, retention, or recovery window has been evidenced. Do not upgrade or enable add-ons without explicit cost approval.
+- Define database and Storage RPO/RTO, retention, recovery owner, escalation, and incident communication with the business owner. All remain **TBD**.
+- Run a restore drill only into an explicitly approved isolated project; the known integration project is inactive and must not be reactivated or reused without separate approval.
+- Verify schema, relationships, RLS, Storage metadata **and object bytes**, and synthetic application access. Record actual restore duration and data-loss window.
 
-**Exit evidence:** recoverable backup confirmed and a documented isolated restore drill completed. Never run restore tests against production.
+**Exit evidence:** dated evidence of an available off-site database backup/export and separately recoverable private Storage objects; approved RPO/RTO and operational ownership; and a passing isolated restore drill. Never run restore tests against production or staging.
 
 ### P0.5 Production operations and release controls — **PARTIAL / DEPLOYMENT EVIDENCE REQUIRED**
 
