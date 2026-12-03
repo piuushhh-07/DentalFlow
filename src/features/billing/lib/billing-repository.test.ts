@@ -204,7 +204,9 @@ function installCheckoutMocks(
   };
 }
 
-test("reconciles provider success after local persistence fails without creating a duplicate", async (context) => {
+test(
+  "reconciles provider success after local persistence fails without creating a duplicate",
+  async (context) => {
   const state = installCheckoutMocks(context, { failFirstPersistence: true });
 
   await assert.rejects(
@@ -219,10 +221,13 @@ test("reconciles provider success after local persistence fails without creating
 
   assert.equal(result.checkoutUrl, providerSubscription.short_url);
   assert.equal(state.postCount, 1);
-  assert.equal(state.listCount, 1);
-});
+    assert.equal(state.listCount, 1);
+  },
+);
 
-test("keeps timed-out provider creates pending and reconciles them on a later retry", async (context) => {
+test(
+  "keeps timed-out provider creates pending and reconciles them on a later retry",
+  async (context) => {
   const state = installCheckoutMocks(context);
   const originalFetch = globalThis.fetch;
   let timedOut = false;
@@ -231,7 +236,8 @@ test("keeps timed-out provider creates pending and reconciles them on a later re
       const response = await originalFetch(input, init);
       if (!timedOut) {
         timedOut = true;
-        // Simulate Razorpay creating the subscription while the response is lost.
+        // Simulate Razorpay creating the subscription while the response is
+        // lost.
         throw new TypeError("simulated provider timeout after create");
       }
       return response;
@@ -260,5 +266,6 @@ test("keeps timed-out provider creates pending and reconciles them on a later re
 
   assert.equal(result.checkoutUrl, providerSubscription.short_url);
   assert.equal(state.postCount, 1);
-  assert.equal(state.listCount, 2);
-});
+    assert.equal(state.listCount, 2);
+  },
+);
