@@ -175,6 +175,7 @@ const freshReader = createPrismaClient();
 const marker = `DentalFlow integration ${randomUUID()}`;
 const uploadedStoragePaths: string[] = [];
 const uploadedStoragePathsB: string[] = [];
+const fixturePlanVersionIds = new Map<string, string>();
 let userAId: string;
 let userBId: string;
 let clinicAId: string;
@@ -182,6 +183,21 @@ let clinicBId: string;
 let supabaseA: SupabaseClient;
 let supabaseB: SupabaseClient;
 let supabaseAnonymous: SupabaseClient;
+
+async function createEntitledFixtureSubscription(
+  clinicId: string,
+  planVersionId: string,
+) {
+  await prisma.clinicSubscription.create({
+    data: {
+      clinicId,
+      planVersionId,
+      status: BillingSubscriptionStatus.ACTIVE,
+      currentPeriodStart: new Date(),
+      currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    },
+  });
+}
 
 function env(name: string): string {
   const value = process.env[name]?.trim();
@@ -331,15 +347,8 @@ async function createClinicFixture(userId: string, name: string) {
     },
     select: { id: true },
   });
-  await prisma.clinicSubscription.create({
-    data: {
-      clinicId: clinic.id,
-      planVersionId: planVersion.id,
-      status: BillingSubscriptionStatus.ACTIVE,
-      currentPeriodStart: new Date(),
-      currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-    },
-  });
+  fixturePlanVersionIds.set(clinic.id, planVersion.id);
+  await createEntitledFixtureSubscription(clinic.id, planVersion.id);
   return clinic.id;
 }
 
@@ -1246,6 +1255,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       const trialEndsAt = new Date(
         trialStartedAt.getTime() + 14 * 24 * 60 * 60 * 1000,
       );
+      await prisma.clinicSubscription.deleteMany({
+        where: { clinicId: { in: [clinicAId, clinicBId] } },
+      });
       const subscriptionA = await prisma.clinicSubscription.create({
         data: {
           clinicId: clinicAId,
@@ -1889,6 +1901,11 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         await prisma.billingPlanVersion.delete({
           where: { id: billingPlan.id },
         });
+        for (const clinicId of [clinicAId, clinicBId]) {
+          const planVersionId = fixturePlanVersionIds.get(clinicId);
+          assert.ok(planVersionId);
+          await createEntitledFixtureSubscription(clinicId, planVersionId);
+        }
       }
     },
   );
