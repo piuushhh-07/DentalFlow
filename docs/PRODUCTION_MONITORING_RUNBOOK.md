@@ -37,12 +37,12 @@ These are source counts only; log contents were not exported. Counts do not esta
 
 ## 2. Health endpoints
 
-| Endpoint               | Purpose                                                                      | Dependency coverage    |
-| ---------------------- | ---------------------------------------------------------------------------- | ---------------------- |
-| `GET /api/health/live` | Process liveness; returns a minimal `ok` response when the route can execute | No external dependency |
-| `GET /api/health`      | Existing readiness probe                                                     | PostgreSQL query only  |
+| Endpoint               | Purpose                                                                      | Dependency coverage                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `GET /api/health/live` | Process liveness; returns a minimal `ok` response when the route can execute | No external dependency                                                                         |
+| `GET /api/health`      | Existing readiness probe                                                     | PostgreSQL query only; 1-second acquisition, 4-second transaction and 5-second response limits |
 
-The liveness endpoint deliberately does not query the database, Supabase Auth, Storage, Razorpay, or email. It must not be used as a dependency-health signal. The readiness endpoint currently checks only PostgreSQL and returns a generic degraded response without exposing database error details.
+The liveness endpoint deliberately does not query the database, Supabase Auth, Storage, Razorpay, or email. It must not be used as a dependency-health signal. The readiness endpoint currently checks only PostgreSQL. It limits transaction acquisition to one second, the database transaction to four seconds, and the public response to five seconds; failures return a generic degraded response without exposing database error details.
 
 Do not add secrets, project references, connection details, patient identifiers, or raw provider payloads to either response. Liveness is intentionally public and returns no internal diagnostics.
 

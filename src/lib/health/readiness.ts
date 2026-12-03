@@ -6,11 +6,23 @@ export type ReadinessResult = Readonly<{
   }>;
 }>;
 
+const defaultDatabaseTimeoutMs = 5_000;
+
 export async function evaluateReadiness(
   checkDatabase: () => Promise<unknown>,
+  timeoutMs = defaultDatabaseTimeoutMs,
 ): Promise<ReadinessResult> {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    await checkDatabase();
+    await Promise.race([
+      checkDatabase(),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(
+          () => reject(new Error("Database readiness probe timed out.")),
+          timeoutMs,
+        );
+      }),
+    ]);
     return {
       status: 200,
       body: { status: "ok", checks: { database: "ok" } },
@@ -21,5 +33,7 @@ export async function evaluateReadiness(
       status: 503,
       body: { status: "degraded", checks: { database: "unavailable" } },
     };
+  } finally {
+    if (timeout) clearTimeout(timeout);
   }
 }
