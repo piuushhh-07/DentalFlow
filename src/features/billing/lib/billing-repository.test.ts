@@ -248,8 +248,7 @@ test("keeps timed-out provider creates pending and reconciles them on a later re
   await assert.rejects(
     repository.startClinicSubscriptionCheckout(clinicId, planVersionId),
     (error: unknown) =>
-      error instanceof Error &&
-      error.name === "BillingCheckoutConflictError",
+      error instanceof repository.BillingCheckoutConflictError,
   );
   assert.equal(state.postCount, 1);
 
