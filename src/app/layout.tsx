@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -13,6 +13,8 @@ const geistMono = localFont({
   weight: "100 900",
 });
 
+export const viewport: Viewport = { themeColor: "#167d76" };
+
 export const metadata: Metadata = {
   title: {
     default: "DentalFlow",
@@ -22,7 +24,13 @@ export const metadata: Metadata = {
     "A calmer way for Indian dental clinics to manage treatment follow-ups and preventive recalls.",
   applicationName: "DentalFlow",
   keywords: ["dental clinic", "patient follow-up", "clinic workspace"],
+  appleWebApp: {
+    capable: true,
+    title: "DentalFlow",
+    statusBarStyle: "default",
+  },
   icons: {
+    apple: "/app-icons/dentalflow-180.png",
     icon: "/icon.svg",
   },
 };
