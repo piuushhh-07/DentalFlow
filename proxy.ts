@@ -14,7 +14,8 @@ export async function proxy(request: NextRequest) {
     pathname === "/portal" || pathname.startsWith("/portal/");
   const isAuthCallbackRoute = pathname === "/auth/callback";
   const isWhatsAppReminderJob = pathname === "/api/cron/whatsapp-reminders";
-  const isHealthCheck = pathname === "/api/health";
+  const isHealthCheck =
+    pathname === "/api/health" || pathname === "/api/health/live";
 
   if (isDemoRoute) {
     if (
@@ -127,7 +128,7 @@ export async function proxy(request: NextRequest) {
     response.cookies.getAll().forEach((cookie) => {
       redirectResponse.cookies.set(cookie);
     });
-    return redirectResponse;
+    return response;
   }
 
   return response;
