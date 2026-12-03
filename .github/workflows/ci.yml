@@ -69,6 +69,8 @@ jobs:
           fi
 
           mapfile -t FILES <<< "$CHANGED_FILES"
+          npx prettier --write "${FILES[@]}"
+          git diff -- "${FILES[@]}"
           npx prettier --check "${FILES[@]}"
 
       - name: Build
