@@ -63,7 +63,7 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
       activeSection="billing"
       allowUnpaid
     >
-      <div className="mx-auto max-w-4xl">
+      <div className="mx-auto max-w-6xl">
         <Link
           className="inline-flex min-h-9 items-center gap-2 rounded-md text-sm font-medium text-slate-600 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           href={`/clinic/${membership.clinicId}`}
