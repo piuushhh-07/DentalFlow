@@ -46,6 +46,8 @@ The liveness endpoint deliberately does not query the database, Supabase Auth, S
 
 Do not add secrets, project references, connection details, patient identifiers, or raw provider payloads to either response. Liveness is intentionally public and returns no internal diagnostics.
 
+A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, is included as a no-cost synthetic monitor. After it is merged to the default branch, it will check the public liveness and PostgreSQL readiness contracts every 15 minutes and can also be started manually. A failed check produces a failed GitHub Actions run. This is not equivalent to a verified paging system: email/push delivery depends on repository notification settings and has not been tested. The workflow does not send patient data or secrets.
+
 ## 3. Dependency inventory and required signals
 
 | Dependency | Current evidence | Required monitoring signal | Owner |
