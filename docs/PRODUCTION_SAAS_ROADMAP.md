@@ -259,12 +259,14 @@ Use synthetic data only. CI currently does not establish that browser E2E or hos
 
 ### P1.7 Authentication and Supabase security configuration — **PARTIAL**
 
-- The 2026-11-28 Supabase Security Advisor snapshot reports leaked-password protection disabled in staging; production did not return this finding in the same snapshot.
-- Verify the Auth password policy, leaked-password protection, email confirmation, redirect allowlists, session lifetime, MFA/admin access, and recovery flows in both environments.
+- The 2026-12-03 Supabase Security Advisor read-only audit reports `auth_leaked_password_protection` in both production (`paelfcdieccydwvtcyeq`) and staging (`zlloccntplmjtmqpntiy`): compromised-password checks against HaveIBeenPwned.org are disabled. This supersedes the narrower 2026-11-28 snapshot, which recorded the warning only in staging.
+- Supabase Auth configuration changes are provider-side operations, not application-code fixes. Confirm current plan eligibility and the current dashboard/API behavior before attempting the setting change; the available evidence indicates this capability requires a paid Supabase plan. Do not upgrade a project or organization, change billing, or alter Auth configuration without explicit owner approval.
+- After approval, enable leaked-password protection in staging first and verify signup and password-change rejection behavior with synthetic accounts only. Confirm existing synthetic clinic access and recovery flows remain functional. Obtain separate explicit approval before any production Auth setting change.
+- Verify the Auth password policy, email confirmation, redirect allowlists, session lifetime, MFA/admin access, and recovery flows in both environments. Never test with real clinic credentials or expose password values in logs.
 - The authenticated-executable `SECURITY DEFINER` insurance Storage RPC is intentional in the current design: direct privilege checks show EXECUTE for `authenticated` only, not `anon` or `service_role`; PR #224 adds authorization assertions. Continue reviewing its function body and policies, and require the hosted disposable integration run before sign-off.
 - Do not change Supabase Auth settings or function grants without reviewing impact and explicitly approving production configuration changes.
 
-**Exit evidence:** staged Auth hardening verified, production settings independently checked, and the Storage RPC's intended privilege boundary exercised in the hosted disposable environment.
+**Exit evidence:** plan eligibility and setting state evidenced for both projects; staging Auth hardening verified with synthetic accounts; production setting independently verified after separate approval; and the Storage RPC's intended privilege boundary exercised in the hosted disposable environment.
 
 ## 5. P2 — professional product maturity and scale
 
