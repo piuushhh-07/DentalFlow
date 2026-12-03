@@ -398,6 +398,23 @@ async function uploadAndVerifyInsuranceDocument(
     "A different clinic's authenticated member must not download the document.",
   );
 
+  const crossClinicDelete = await supabaseB.storage
+    .from("dentalflow-insurance-private")
+    .remove([storagePath]);
+  assert.ok(
+    crossClinicDelete.error || !crossClinicDelete.data?.length,
+    "A different clinic's authenticated member must not delete the document.",
+  );
+  const readAfterCrossClinicDelete = await supabaseA.storage
+    .from("dentalflow-insurance-private")
+    .download(storagePath);
+  assert.equal(
+    readAfterCrossClinicDelete.error,
+    null,
+    "A denied cross-clinic delete must leave the owning clinic's document intact.",
+  );
+  assert.ok(readAfterCrossClinicDelete.data);
+
   const malformedPath = `${clinicAId}/not-a-claim/not-a-document/${randomUUID()}.pdf`;
   const malformedUpload = await supabaseA.storage
     .from("dentalflow-insurance-private")
