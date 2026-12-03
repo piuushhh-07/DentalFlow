@@ -25,6 +25,7 @@ A healthy project status does **not** establish backup coverage, PITR retention,
 - No plan upgrade, PITR add-on, export, restore, project activation, or Storage change was performed. Do not incur costs or change provider configuration without explicit owner approval.
 
 **Evidence boundary:** organization plan and provider documentation are verified; the existence, freshness, completeness, and recoverability of any actual production backup/export remain **UNVERIFIED** until dashboard/export evidence is attached.
+
 ### No-cost local rehearsal while hosted capacity is unavailable
 
 The organization currently has two active Free-plan projects (production and staging) and one inactive integration project. Do not create another hosted project, reactivate the inactive project, or pause production/staging to make room for a drill. A local rehearsal is the safe interim option and requires no Supabase hosted-project slot.
