@@ -16,6 +16,16 @@ The connected Supabase project inventory was checked on 2026-12-03:
 
 A healthy project status does **not** establish backup coverage, PITR retention, or restoreability. The connected Supabase project tools do not expose the account's backup configuration or perform a point-in-time restore. Those facts must be captured from the Supabase Dashboard by an authorized project owner.
 
+### 2026-12-03 read-only plan and provider-documentation check
+
+- The connected Supabase organization **Airnoxae Technologies** reports plan **Free**. The production project remains `ACTIVE_HEALTHY` in `ap-south-1` on PostgreSQL 17.12.0.000. Project health is not backup evidence.
+- Supabase's current [Database Backups documentation](https://supabase.com/docs/guides/platform/backups) says automatic daily backups are provided on Pro, Team, and Enterprise projects; Free projects are advised to create regular off-site exports using `supabase db dump`. Therefore, do not assume managed daily backups are available to this Free organization.
+- The same documentation says database backups **do not include Storage API object bytes**. They preserve Storage metadata only; deleted object bytes are not restored by restoring an older database backup. Private Storage therefore needs a separate, tested object-recovery path.
+- Supabase documents PITR as a paid add-on for Pro, Team, and Enterprise, with a minimum Small compute add-on. No PITR enablement, retention window, backup listing, or off-site export was verified by this read-only check.
+- No plan upgrade, PITR add-on, export, restore, project activation, or Storage change was performed. Do not incur costs or change provider configuration without explicit owner approval.
+
+**Evidence boundary:** organization plan and provider documentation are verified; the existence, freshness, completeness, and recoverability of any actual production backup/export remain **UNVERIFIED** until dashboard/export evidence is attached.
+
 ## 2. Record the recovery objectives before the drill
 
 Complete this table with the business owner and technical recovery owner. Do not publish unapproved targets as commitments.
