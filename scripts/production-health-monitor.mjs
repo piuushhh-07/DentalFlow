@@ -55,9 +55,7 @@ if (
   runProductionHealthChecks({
     baseUrl: process.env.PRODUCTION_BASE_URL,
   }).catch((error) => {
-    process.stderr.write(
-      `Production health check failed: ${error.message}\n`,
-    );
+    process.stderr.write(`Production health check failed: ${error.message}\n`);
     process.exitCode = 1;
   });
 }
