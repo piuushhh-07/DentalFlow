@@ -14,7 +14,8 @@ export async function proxy(request: NextRequest) {
     pathname === "/portal" || pathname.startsWith("/portal/");
   const isAuthCallbackRoute = pathname === "/auth/callback";
   const isWhatsAppReminderJob = pathname === "/api/cron/whatsapp-reminders";
-  const isHealthCheck = pathname === "/api/health";
+  const isHealthCheck =
+    pathname === "/api/health" || pathname === "/api/health/live";
 
   if (isDemoRoute) {
     if (
