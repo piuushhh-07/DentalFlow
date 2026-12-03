@@ -8,11 +8,11 @@
 
 The connected Supabase project inventory was checked on 2026-12-03:
 
-| Environment | Project ref | Region | Reported status |
-| --- | --- | --- | --- |
-| Production | `paelfcdieccydwvtcyeq` | ap-south-1 | ACTIVE_HEALTHY |
-| Staging | `zlloccntplmjtmqpntiy` | ap-northeast-2 | ACTIVE_HEALTHY |
-| Integration test | `pblfnciayttdfpzkjutj` | ap-northeast-1 | INACTIVE |
+| Environment      | Project ref            | Region         | Reported status |
+| ---------------- | ---------------------- | -------------- | --------------- |
+| Production       | `paelfcdieccydwvtcyeq` | ap-south-1     | ACTIVE_HEALTHY  |
+| Staging          | `zlloccntplmjtmqpntiy` | ap-northeast-2 | ACTIVE_HEALTHY  |
+| Integration test | `pblfnciayttdfpzkjutj` | ap-northeast-1 | INACTIVE        |
 
 A healthy project status does **not** establish backup coverage, PITR retention, or restoreability. The connected Supabase project tools do not expose the account's backup configuration or perform a point-in-time restore. Those facts must be captured from the Supabase Dashboard by an authorized project owner.
 
@@ -20,17 +20,17 @@ A healthy project status does **not** establish backup coverage, PITR retention,
 
 Complete this table with the business owner and technical recovery owner. Do not publish unapproved targets as commitments.
 
-| Item | Required recorded value |
-| --- | --- |
-| Database RPO (maximum acceptable data loss) | **TBD — owner approval required** |
-| Database RTO (maximum acceptable restoration time) | **TBD — owner approval required** |
-| Storage-object RPO / RTO | **TBD — verify separately** |
-| Backup retention requirement | **TBD — confirm clinic/legal requirements and plan limits** |
-| Technical recovery owner | **TBD — name and contact** |
-| Business decision / escalation owner | **TBD — name and contact** |
-| Incident communication channel | **TBD** |
-| Last verified backup timestamp | **TBD — attach dashboard evidence** |
-| PITR enabled and earliest/latest recoverable time | **TBD — attach dashboard evidence** |
+| Item                                               | Required recorded value                                     |
+| -------------------------------------------------- | ----------------------------------------------------------- |
+| Database RPO (maximum acceptable data loss)        | **TBD — owner approval required**                           |
+| Database RTO (maximum acceptable restoration time) | **TBD — owner approval required**                           |
+| Storage-object RPO / RTO                           | **TBD — verify separately**                                 |
+| Backup retention requirement                       | **TBD — confirm clinic/legal requirements and plan limits** |
+| Technical recovery owner                           | **TBD — name and contact**                                  |
+| Business decision / escalation owner               | **TBD — name and contact**                                  |
+| Incident communication channel                     | **TBD**                                                     |
+| Last verified backup timestamp                     | **TBD — attach dashboard evidence**                         |
+| PITR enabled and earliest/latest recoverable time  | **TBD — attach dashboard evidence**                         |
 
 ## 3. Verify database backup and PITR configuration
 
@@ -111,8 +111,8 @@ Any missing evidence, failed relationship check, RLS regression, missing object 
 
 ## 9. Evidence log
 
-| Drill / verification date | Source backup / recovery point | Target project ref | Restore duration | Observed data-loss window | Storage result | Outcome | Evidence |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Not run | — | — | — | — | Not verified | **PENDING** | — |
+| Drill / verification date | Source backup / recovery point | Target project ref | Restore duration | Observed data-loss window | Storage result | Outcome     | Evidence |
+| ------------------------- | ------------------------------ | ------------------ | ---------------- | ------------------------- | -------------- | ----------- | -------- |
+| Not run                   | —                              | —                  | —                | —                         | Not verified   | **PENDING** | —        |
 
 **Current conclusion:** This runbook makes the recovery procedure actionable, but DentalFlow disaster recovery remains **UNVERIFIED** until the Supabase Dashboard configuration is evidenced and an approved isolated restore drill passes.
