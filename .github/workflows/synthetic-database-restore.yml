@@ -1,0 +1,30 @@
+name: Synthetic database restore
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - "scripts/rehearse-database-restore.sh"
+      - ".github/workflows/synthetic-database-restore.yml"
+  push:
+    branches: [master]
+    paths:
+      - "scripts/rehearse-database-restore.sh"
+      - ".github/workflows/synthetic-database-restore.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: bash scripts/rehearse-database-restore.sh

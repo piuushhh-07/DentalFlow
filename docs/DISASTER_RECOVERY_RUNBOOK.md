@@ -45,6 +45,12 @@ Do not point these commands at a hosted database. In particular, `db:migrate:dep
 
 **Interim result:** a successful local rehearsal is evidence of migration reproducibility and application test coverage only. The P0 recovery gate remains open until an authorized owner supplies dated evidence of an actual off-site database export/backup, Storage object recovery is separately demonstrated, recovery objectives/owners are approved, and an isolated hosted restore drill passes. The local rehearsal must never be reported as a completed disaster-recovery restore.
 
+### Synthetic archive restore
+
+Run `bash scripts/rehearse-database-restore.sh` from the repository root after installing the locked dependencies. The script starts PostgreSQL 17 inside a temporary Docker container with external networking disabled. It creates two synthetic clinics from the application schema, writes a custom-format archive, restores into an empty database, and compares patient identities, clinic ownership and trial claims against the source. The GitHub Actions **Synthetic database restore** workflow runs this check when the drill changes and supports manual runs.
+
+This measures recovery of a small PostgreSQL dataset. Hosted migrations, Supabase Auth, private object bytes, production retention and recovery time at production volume require separate drills.
+
 ## 2. Record the recovery objectives before the drill
 
 Complete this table with the business owner and technical recovery owner. Do not publish unapproved targets as commitments.
@@ -60,6 +66,8 @@ Complete this table with the business owner and technical recovery owner. Do not
 | Incident communication channel                     | **TBD**                                                     |
 | Last verified backup timestamp                     | **TBD — attach dashboard evidence**                         |
 | PITR enabled and earliest/latest recoverable time  | **TBD — attach dashboard evidence**                         |
+
+Proposed paid-launch targets are a one-hour maximum data-loss window, service restoration within eight hours, and 30 days of recoverable history. Evaluate database and private-document backups separately against those targets. Supabase Pro’s seven daily database backups alone do not cover the proposed window or retention. Agree on ownership, cost and backup design and verify a timed restore before publishing a customer commitment.
 
 ## 3. Verify database backup and PITR configuration
 
