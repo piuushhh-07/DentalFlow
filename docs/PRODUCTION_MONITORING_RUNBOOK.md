@@ -24,14 +24,14 @@ A read-only Supabase production unified-log aggregation for the preceding 24 hou
 
 | Source     | Records |
 | ---------- | ------: |
-| Supavisor  |      94 |
-| PgBouncer  |      79 |
-| Auth       |      46 |
-| Edge       |      44 |
-| Postgres   |      38 |
-| Auth audit |      20 |
-| Realtime   |       4 |
-| Storage    |       2 |
+| Supavisor  | 94      |
+| PgBouncer  | 79      |
+| Auth       | 46      |
+| Edge       | 44      |
+| Postgres   | 38      |
+| Auth audit | 20      |
+| Realtime   | 4       |
+| Storage    | 2       |
 
 These are source counts only; log contents were not exported. Counts do not establish service health, alert coverage, or successful delivery to an on-call responder.
 
@@ -106,17 +106,17 @@ The response targets above are severity guidance, not staffed service-level comm
 
 Use the following minimum fields in the approved support system. Do not use public issue titles, chat channels, or monitoring labels to store patient details.
 
-| Field | Required content |
-| --- | --- |
-| Case reference | Random support ticket reference; no patient or clinic name |
-| Received | Timestamp with timezone and intake channel |
-| Reporter | Authorized clinic contact reference held in the restricted support system |
-| Scope | Affected module and whether one clinic or multiple clinics are impacted |
-| Severity | P1, P2, or P3 with a short operational reason |
-| Evidence | Deployment ID, request/correlation ID, sanitized error class, and time window |
-| Owner | Incident lead and technical responder; explicitly record if unassigned |
-| Next update | Timestamp and communication owner |
-| Resolution | Recovery action, verification performed, and follow-up issue |
+| Field          | Required content                                                              |
+| -------------- | ----------------------------------------------------------------------------- |
+| Case reference | Random support ticket reference; no patient or clinic name                    |
+| Received       | Timestamp with timezone and intake channel                                    |
+| Reporter       | Authorized clinic contact reference held in the restricted support system     |
+| Scope          | Affected module and whether one clinic or multiple clinics are impacted       |
+| Severity       | P1, P2, or P3 with a short operational reason                                 |
+| Evidence       | Deployment ID, request/correlation ID, sanitized error class, and time window |
+| Owner          | Incident lead and technical responder; explicitly record if unassigned        |
+| Next update    | Timestamp and communication owner                                             |
+| Resolution     | Recovery action, verification performed, and follow-up issue                  |
 
 **Intake workflow (proposed; not yet staffed):**
 
@@ -160,17 +160,17 @@ This is a **paper exercise only**. It must use a synthetic scenario, fabricated 
 
 ### Rehearsal record
 
-| Field | Record |
-| --- | --- |
-| Date and timezone | NOT RUN |
-| Facilitator / participants | NOT ASSIGNED |
-| Environment | Paper exercise only; no environment execution evidenced |
-| Synthetic scenario | Two failed liveness checks and a fabricated deployment regression |
-| Alert receipt / acknowledgement | NOT VERIFIED |
-| Rollback versus forward-fix decision | NOT REHEARSED |
-| Recovery checks and results | NOT RUN |
-| Clinic communication review | NOT RUN |
-| Gaps, owners, due dates | NOT RECORDED |
+| Field                                | Record                                                            |
+| ------------------------------------ | ----------------------------------------------------------------- |
+| Date and timezone                    | NOT RUN                                                           |
+| Facilitator / participants           | NOT ASSIGNED                                                      |
+| Environment                          | Paper exercise only; no environment execution evidenced           |
+| Synthetic scenario                   | Two failed liveness checks and a fabricated deployment regression |
+| Alert receipt / acknowledgement      | NOT VERIFIED                                                      |
+| Rollback versus forward-fix decision | NOT REHEARSED                                                     |
+| Recovery checks and results          | NOT RUN                                                           |
+| Clinic communication review          | NOT RUN                                                           |
+| Gaps, owners, due dates              | NOT RECORDED                                                      |
 
 **Rehearsal result:** NOT RUN. No production traffic was intentionally disrupted and no rollback was initiated during this audit.
 
