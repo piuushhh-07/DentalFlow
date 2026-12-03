@@ -228,17 +228,20 @@ test("keeps timed-out provider creates pending and reconciles them on a later re
   let timedOut = false;
   globalThis.fetch = async (input, init) => {
     if (init?.method === "POST" && String(input).endsWith("/subscriptions")) {
+      const response = await originalFetch(input, init);
       if (!timedOut) {
         timedOut = true;
-        throw new TypeError("simulated provider timeout");
+        // Simulate Razorpay creating the subscription while the response is lost.
+        throw new TypeError("simulated provider timeout after create");
       }
+      return response;
     }
     return originalFetch(input, init);
   };
 
   await assert.rejects(
     repository.startClinicSubscriptionCheckout(clinicId, planVersionId),
-    /simulated provider timeout/,
+    /simulated provider timeout after create/,
   );
 
   state.listItems = [];
