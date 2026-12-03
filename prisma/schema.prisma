@@ -518,6 +518,7 @@ model ClinicSubscription {
   providerCustomerId         String?                   @db.VarChar(64)
   checkoutUrl                String?                   @db.VarChar(500)
   checkoutExpiresAt          DateTime?                 @db.Timestamptz(6)
+  providerCheckoutAttemptedAt DateTime?                 @db.Timestamptz(6)
   trialStartedAt             DateTime?                 @db.Timestamptz(6)
   trialEndsAt                DateTime?                 @db.Timestamptz(6)
   currentPeriodStart         DateTime?                 @db.Timestamptz(6)

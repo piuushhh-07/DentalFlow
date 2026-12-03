@@ -7,6 +7,8 @@ import { hasBillingGracePeriodExpired } from "@/features/billing/lib/billing-val
 import {
   cancelRazorpaySubscription,
   createRazorpaySubscription,
+  findRazorpaySubscriptionByLocalId,
+  RazorpayRequestError,
   scheduleRazorpayPlanChange,
 } from "@/features/billing/lib/razorpay-client";
 
@@ -131,6 +133,8 @@ export async function startClinicSubscriptionCheckout(
     subscriptionId: string | null;
     checkoutUrl: string | null;
     trialEndsAt: Date | null;
+    providerAttempted: boolean;
+    createdAt: Date;
   };
 
   try {
@@ -151,6 +155,9 @@ export async function startClinicSubscriptionCheckout(
             checkoutUrl: true,
             checkoutExpiresAt: true,
             graceUntil: true,
+            providerSubscriptionId: true,
+            providerCheckoutAttemptedAt: true,
+            createdAt: true,
           },
         },
       );
@@ -158,7 +165,8 @@ export async function startClinicSubscriptionCheckout(
         activeSubscription?.status ===
           BillingSubscriptionStatus.CHECKOUT_PENDING &&
         activeSubscription.checkoutExpiresAt !== null &&
-        activeSubscription.checkoutExpiresAt <= now;
+        activeSubscription.checkoutExpiresAt <= now &&
+        activeSubscription.providerCheckoutAttemptedAt === null;
       const gracePeriodExpired = activeSubscription
         ? hasBillingGracePeriodExpired(
             {
@@ -195,17 +203,33 @@ export async function startClinicSubscriptionCheckout(
           },
           data: { status: BillingSubscriptionStatus.FAILED },
         });
-      } else if (activeSubscription) {
-        if (
-          activeSubscription.planVersionId === plan.id &&
-          activeSubscription.checkoutUrl
-        ) {
+      } else if (
+        activeSubscription?.status ===
+          BillingSubscriptionStatus.CHECKOUT_PENDING &&
+        activeSubscription.planVersionId === plan.id
+      ) {
+        if (activeSubscription.checkoutUrl) {
           return {
             subscriptionId: null,
             checkoutUrl: activeSubscription.checkoutUrl,
             trialEndsAt: null,
+            providerAttempted: false,
+            createdAt: activeSubscription.createdAt,
           };
         }
+        // Reuse the same local checkout. Once a provider create attempt has
+        // started, retries may only reconcile by local_subscription_id notes;
+        // they must never issue a second create request.
+        return {
+          subscriptionId: activeSubscription.id,
+          checkoutUrl: null,
+          trialEndsAt: null,
+          providerAttempted:
+            activeSubscription.providerCheckoutAttemptedAt !== null ||
+            activeSubscription.providerSubscriptionId !== null,
+          createdAt: activeSubscription.createdAt,
+        };
+      } else if (activeSubscription) {
         throw new BillingSubscriptionAlreadyExistsError();
       }
 
@@ -221,13 +245,15 @@ export async function startClinicSubscriptionCheckout(
           trialEndsAt,
           checkoutExpiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
         },
-        select: { id: true },
+        select: { id: true, createdAt: true },
       });
 
       return {
         subscriptionId: created.id,
         checkoutUrl: null,
         trialEndsAt,
+        providerAttempted: false,
+        createdAt: created.createdAt,
       };
     });
   } catch (error) {
@@ -249,22 +275,50 @@ export async function startClinicSubscriptionCheckout(
   const subscriptionId = reservation.subscriptionId;
   const trialEndsAt = reservation.trialEndsAt;
 
-  try {
-    const providerSubscription = await createRazorpaySubscription({
-      planId: plan.providerPlanId,
-      totalBillingCycles: plan.totalBillingCycles,
-      trialEndsAt,
-      localSubscriptionId: subscriptionId,
-      clinicId,
-      planCode: plan.code,
-      planVersion: plan.version,
+  let ownsProviderAttempt = false;
+  if (!reservation.providerAttempted) {
+    const claimed = await prisma.clinicSubscription.updateMany({
+      where: {
+        id: subscriptionId,
+        clinicId,
+        status: BillingSubscriptionStatus.CHECKOUT_PENDING,
+        providerCheckoutAttemptedAt: null,
+        providerSubscriptionId: null,
+      },
+      data: { providerCheckoutAttemptedAt: new Date() },
     });
+    ownsProviderAttempt = claimed.count === 1;
+  }
+
+  try {
+    const providerSubscription = ownsProviderAttempt
+      ? await createRazorpaySubscription({
+          planId: plan.providerPlanId,
+          totalBillingCycles: plan.totalBillingCycles,
+          trialEndsAt,
+          localSubscriptionId: subscriptionId,
+          clinicId,
+          planCode: plan.code,
+          planVersion: plan.version,
+        })
+      : await findRazorpaySubscriptionByLocalId({
+          localSubscriptionId: subscriptionId,
+          planId: plan.providerPlanId,
+          createdAt: reservation.createdAt,
+        });
+
+    if (!providerSubscription) {
+      // A missing list result is not proof that a timed-out create failed.
+      // Keep the reservation and attempt marker so a later retry can reconcile.
+      throw new BillingCheckoutConflictError();
+    }
 
     const updated = await prisma.clinicSubscription.updateMany({
       where: {
         id: subscriptionId,
         clinicId,
         status: BillingSubscriptionStatus.CHECKOUT_PENDING,
+        providerCheckoutAttemptedAt: { not: null },
       },
       data: {
         providerSubscriptionId: providerSubscription.providerSubscriptionId,
@@ -275,18 +329,28 @@ export async function startClinicSubscriptionCheckout(
       },
     });
     if (updated.count !== 1) {
-      throw new Error("The clinic subscription changed during checkout setup.");
+      throw new BillingCheckoutConflictError();
     }
     return { checkoutUrl: providerSubscription.checkoutUrl };
   } catch (error) {
-    await prisma.clinicSubscription.updateMany({
-      where: { id: subscriptionId, clinicId },
-      data: {
-        status: BillingSubscriptionStatus.FAILED,
-        trialStartedAt: null,
-        trialEndsAt: null,
-      },
-    });
+    if (
+      ownsProviderAttempt &&
+      error instanceof RazorpayRequestError &&
+      !error.ambiguous
+    ) {
+      // A definitive provider rejection means no subscription was created.
+      // Ambiguous network/5xx/timeout outcomes remain pending for reconciliation.
+      await prisma.clinicSubscription.updateMany({
+        where: {
+          id: subscriptionId,
+          clinicId,
+          status: BillingSubscriptionStatus.CHECKOUT_PENDING,
+          providerCheckoutAttemptedAt: { not: null },
+          providerSubscriptionId: null,
+        },
+        data: { status: BillingSubscriptionStatus.FAILED },
+      });
+    }
     throw error;
   }
 }
