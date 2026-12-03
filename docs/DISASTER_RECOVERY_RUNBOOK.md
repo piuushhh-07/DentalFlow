@@ -25,6 +25,25 @@ A healthy project status does **not** establish backup coverage, PITR retention,
 - No plan upgrade, PITR add-on, export, restore, project activation, or Storage change was performed. Do not incur costs or change provider configuration without explicit owner approval.
 
 **Evidence boundary:** organization plan and provider documentation are verified; the existence, freshness, completeness, and recoverability of any actual production backup/export remain **UNVERIFIED** until dashboard/export evidence is attached.
+### No-cost local rehearsal while hosted capacity is unavailable
+
+The organization currently has two active Free-plan projects (production and staging) and one inactive integration project. Do not create another hosted project, reactivate the inactive project, or pause production/staging to make room for a drill. A local rehearsal is the safe interim option and requires no Supabase hosted-project slot.
+
+This rehearsal validates the repository's ability to rebuild its schema from committed Prisma migrations and run its automated synthetic-data tests. It is **not** a restore of a Supabase-managed production backup, does not establish production backup freshness, and does not prove recovery of production Storage object bytes.
+
+Run only from a clean checkout on a developer workstation with Docker available and no production/staging credentials loaded:
+
+1. Confirm the shell is not configured with production or staging DATABASE_URL, DIRECT_URL, Supabase service-role keys, or Storage credentials. Use a newly created local-only PostgreSQL database/container and a local-only connection string.
+2. Install the locked dependencies with `npm ci`.
+3. Validate the committed Prisma schema with `npm run db:validate`.
+4. Apply the committed migrations to the empty local database using `npm run db:migrate:deploy` with the local-only database URL.
+5. Run the repository suite with `npm test`. This covers automated application/unit contracts and does not, by itself, prove a hosted backup restore.
+6. Record the local Postgres version, migration head, test run, and any failures. Destroy only the disposable local database/container after retaining non-sensitive logs.
+
+Do not point these commands at a hosted database. In particular, `db:migrate:deploy` is a schema-changing operation: the local-only URL must be checked before execution. Do not invent or use production-derived fixtures; use only repository-owned synthetic fixtures.
+
+**Interim result:** a successful local rehearsal is evidence of migration reproducibility and application test coverage only. The P0 recovery gate remains open until an authorized owner supplies dated evidence of an actual off-site database export/backup, Storage object recovery is separately demonstrated, recovery objectives/owners are approved, and an isolated hosted restore drill passes. The local rehearsal must never be reported as a completed disaster-recovery restore.
+
 
 ## 2. Record the recovery objectives before the drill
 
