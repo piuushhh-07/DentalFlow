@@ -46,7 +46,15 @@ The liveness endpoint deliberately does not query the database, Supabase Auth, S
 
 Do not add secrets, project references, connection details, patient identifiers, or raw provider payloads to either response. Liveness is intentionally public and returns no internal diagnostics.
 
-A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, is included as a no-cost synthetic monitor. After it is merged to the default branch, it will check the public liveness and PostgreSQL readiness contracts every 15 minutes and can also be started manually. A failed check produces a failed GitHub Actions run. This is not equivalent to a verified paging system: email/push delivery depends on repository notification settings and has not been tested. The workflow does not send patient data or secrets.
+A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, is included as a no-cost synthetic monitor. It is merged to the default branch and is configured to check the public liveness and PostgreSQL readiness contracts every 15 minutes; it can also be started manually. Repository run history currently proves one successful manual execution, but no scheduled execution was found in the latest 100 runs at the time of this check. A failed check produces a failed GitHub Actions run. This is not equivalent to a verified paging system: email/push delivery depends on repository notification settings and has not been tested. The workflow does not send patient data or secrets.
+
+### Latest repository verification — 2026-12-03
+
+- PR #333 is merged at `ae642961d4849d769b204a0328cacf599a5b45e0`. Its readiness endpoint now bounds PostgreSQL acquisition (1 second), transaction execution (4 seconds), and the public response (5 seconds).
+- PR validation run [47067377509](https://github.com/piuushhh-07/DentalFlow/actions/runs/47067377509) completed successfully, including unit tests, typecheck, lint, Prisma validation, formatting, and build.
+- Post-merge master CI run [47076311177](https://github.com/piuushhh-07/DentalFlow/actions/runs/47076311177) completed successfully.
+- The production health monitor has one verified manual run: [47062506669](https://github.com/piuushhh-07/DentalFlow/actions/runs/47062506669), successful. No scheduled execution was present in the repository's latest 100 workflow runs at the time of this check.
+- Alert routing, responder acknowledgement, dependency-specific Auth/Storage/payment/job signals, and tabletop rehearsal remain unverified. A successful GitHub Actions run is not proof of alert delivery.
 
 ## 3. Dependency inventory and required signals
 
