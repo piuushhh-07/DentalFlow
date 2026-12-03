@@ -2,7 +2,7 @@
 
 **Repository:** `piuushhh-07/DentalFlow`  
 **Tracking baseline:** `master` at the time this document is merged  
-**Last evidence review:** 2026-11-30  
+**Last evidence review:** 2026-12-03  
 **Purpose:** Living engineering, launch-readiness, and long-term product roadmap. This tracker records repository and GitHub evidence; it is not a production certification.
 
 ## 1. Current progress snapshot
@@ -18,6 +18,11 @@ The actual PRs in the tracked range ` #140–#283` total **144 PR-sized changes*
 This count comes from both GitHub PR-list pages, not the numeric range length, not all product tasks, and not a percentage of production readiness. It includes PRs #269–#280, which were reopened from branch heads already merged by #254–#265; their merge commits are tree-identical to their first parents and introduced no additional source-tree changes. Counts checked against all 144 PR records on 2026-11-29.
 
 ### Latest verified changes
+
+- **PR #332 — paid-only integration fixture and insurance Storage authorization denial coverage:** merged at `86db589c4b9869d150d48f5f295112a2280020b0`. Guarded disposable Supabase integration run [47066204631](https://github.com/piuushhh-07/DentalFlow/actions/runs/47066204631) and post-merge master CI [47067277865](https://github.com/piuushhh-07/DentalFlow/actions/runs/47067277865) passed. The integration fixture explicitly replaces the clinic's current synthetic subscription to respect the one-current-subscription constraint. These tests do not establish hosted production Storage migration completion.
+- **PR #333 — bounded PostgreSQL readiness probe:** merged at `ae642961d4849d769b204a0328cacf599a5b45e0`. CI [47067377509](https://github.com/piuushhh-07/DentalFlow/actions/runs/47067377509) and post-merge master CI [47076311177](https://github.com/piuushhh-07/DentalFlow/actions/runs/47076311177) passed. PostgreSQL acquisition, transaction execution, and public response have explicit time bounds.
+- **PR #334 — production monitoring evidence refresh:** merged at `e4b1390418f8cae6fbb28288d6289e410575fa3e`; documentation-only. PR CI [47077157446](https://github.com/piuushhh-07/DentalFlow/actions/runs/47077157446) passed. The monitoring workflow is configured for a 15-minute schedule, but repository run history at the evidence check showed only one successful manual run and no scheduled execution. Alert delivery, responder acknowledgement, dependency-specific signals, and tabletop rehearsal remain unverified.
+- **Current P0/P1 operational issues:** #324 backup/restore, #326 monitoring/incident response, #329 private Storage authorization migration, and #331 leaked-password protection remain open. Their cloud-side acceptance criteria require owner approval and/or provider-side verification; repository CI alone does not close them.
 
 - **PR #213 — Supabase Data API grant audit:** merged; GitHub Actions passed. It covers 28 clinic-data tables and asserts RLS enabled plus no table-level SELECT/INSERT/UPDATE/DELETE privileges for `anon`, `authenticated`, and `service_role`. This is completed test coverage only—not complete tenant-isolation verification.
 - **PR #214 — production SaaS roadmap:** merged; GitHub Actions run `46164224050` passed, including build.
