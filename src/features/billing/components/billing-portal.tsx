@@ -8,6 +8,8 @@ import {
   scheduleBillingPlanChangeAction,
 } from "@/features/billing/actions";
 
+import { selectBillingInterval } from "@/features/billing/lib/plan-selection";
+
 type BillingPlan = Readonly<{
   id: string;
   code: string;
@@ -140,7 +142,7 @@ function PlanEntitlementSummary({ entitlements }: { entitlements: unknown }) {
           <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
             Plan limits
           </h4>
-          <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+          <dl className="mt-2 grid gap-y-2 text-sm">
             {limits.map(([label, value]) => (
               <div className="flex justify-between gap-2" key={String(label)}>
                 <dt className="text-slate-600">{label}</dt>
@@ -156,7 +158,7 @@ function PlanEntitlementSummary({ entitlements }: { entitlements: unknown }) {
         <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
           Additional modules
         </h4>
-        <ul className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+        <ul className="mt-2 grid gap-2 text-sm">
           {featureRows.map((feature) => (
             <li
               className={
@@ -278,6 +280,11 @@ export function BillingPortal({
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const [confirmCancellation, setConfirmCancellation] = useState(false);
 
+  const [interval, setInterval] = useState<BillingPlan["interval"]>(
+    subscription?.planVersion.interval ?? "MONTH",
+  );
+  const selection = selectBillingInterval(plans, interval);
+
   async function beginCheckout(planVersionId: string) {
     setIsPending(true);
     setNotice(null);
@@ -336,6 +343,19 @@ export function BillingPortal({
     !["CANCELLED", "EXPIRED", "FAILED"].includes(subscription.status),
   );
 
+  const canStart =
+    !subscription ||
+    ["CANCELLED", "EXPIRED", "FAILED"].includes(subscription.status) ||
+    (subscription.status === "CHECKOUT_PENDING" &&
+      subscription.checkoutExpired) ||
+    (["PAST_DUE", "GRACE_PERIOD"].includes(subscription.status) &&
+      subscription.graceUntil !== null &&
+      subscription.graceUntil.getTime() <= Date.now());
+  const canChange =
+    subscription?.status === "ACTIVE" &&
+    !subscription.cancelAtPeriodEnd &&
+    !subscription.pendingPlanVersion;
+
   return (
     <div className="space-y-6">
       {(error || notice) && (
@@ -361,7 +381,7 @@ export function BillingPortal({
 
       <UsageSummary usage={usage} subscription={subscription} />
 
-      {subscription ? (
+      {subscription && (
         <section
           aria-labelledby="current-subscription-heading"
           className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
@@ -532,179 +552,100 @@ export function BillingPortal({
             </ul>
           )}
         </section>
-      ) : (
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-          <h2 className="text-xl font-semibold text-slate-900">
-            Choose a subscription
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            Subscription access is confirmed only by a verified provider
-            notification. A return from checkout does not mark a payment as
-            successful.
-          </p>
+      )}
+      {(canStart || plans.length > 0) && (
+        <section
+          aria-labelledby="available-plans-heading"
+          className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-7"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2
+                id="available-plans-heading"
+                className="text-2xl font-semibold tracking-tight text-slate-900"
+              >
+                {canStart ? "Choose your clinic plan" : "Compare clinic plans"}
+              </h2>
+              <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600">
+                {canStart
+                  ? "Payment is due at checkout. Clinic access starts when Razorpay confirms your subscription."
+                  : "Plan changes take effect at the end of the current billing period."}
+              </p>
+            </div>
+            {selection.intervals.length > 1 && (
+              <div
+                role="group"
+                aria-label="Billing frequency"
+                className="inline-flex rounded-full border border-slate-200 bg-white p-1"
+              >
+                {selection.intervals.map((value) => (
+                  <button
+                    type="button"
+                    key={value}
+                    aria-pressed={selection.selected === value}
+                    disabled={isPending}
+                    onClick={() => setInterval(value)}
+                    className="min-h-10 rounded-full px-5 text-sm font-semibold text-slate-600 aria-pressed:bg-slate-900 aria-pressed:text-white"
+                  >
+                    {value === "MONTH" ? "Monthly" : "Yearly"}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           {plans.length === 0 ? (
             <p className="mt-5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
               No purchasable plans are configured yet. Please contact support.
             </p>
           ) : (
-            <div className="mt-5 grid gap-4 lg:grid-cols-2">
-              {plans.map((plan) => (
+            <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {selection.plans.map((plan) => (
                 <article
-                  className="rounded-lg border border-slate-200 p-5"
                   key={plan.id}
+                  className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
                 >
-                  <p className="text-xs font-semibold uppercase tracking-wide text-teal-800">
-                    {plan.code} · version {plan.version}
-                  </p>
-                  <h3 className="mt-1 text-lg font-semibold text-slate-900">
+                  <h3 className="text-xl font-semibold text-slate-900">
                     {plan.displayName}
                   </h3>
+                  <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-900">
+                    {formatPrice(plan.amountMinor, plan.currency)}
+                    <span className="ml-1 text-sm font-normal tracking-normal text-slate-600">
+                      / {plan.intervalCount > 1 && plan.intervalCount + " "}
+                      {plan.interval.toLowerCase()}
+                      {plan.intervalCount > 1 && "s"}
+                    </span>
+                  </p>
                   {plan.description && (
                     <p className="mt-2 text-sm leading-6 text-slate-600">
                       {plan.description}
                     </p>
                   )}
-                  <p className="mt-4 text-lg font-semibold text-slate-900">
-                    {formatPrice(plan.amountMinor, plan.currency)}
-                    <span className="ml-1 text-sm font-normal text-slate-500">
-                      / {plan.intervalCount} {plan.interval.toLowerCase()}
-                      {plan.intervalCount > 1 ? "s" : ""}
-                    </span>
-                  </p>
+                  {canManageBilling &&
+                    (canStart ||
+                      (canChange &&
+                        plan.code !== subscription?.planVersion.code)) && (
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() =>
+                          void (canStart
+                            ? beginCheckout(plan.id)
+                            : schedulePlanChange(plan.id))
+                        }
+                        className="mt-4 min-h-11 w-full rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                      >
+                        {isPending
+                          ? "Please wait…"
+                          : canStart
+                            ? "Continue to checkout"
+                            : "Schedule plan change"}
+                      </button>
+                    )}
                   <PlanEntitlementSummary entitlements={plan.entitlements} />
-                  {canManageBilling ? (
-                    <button
-                      className="mt-5 inline-flex min-h-10 w-full items-center justify-center rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
-                      disabled={isPending}
-                      onClick={() => void beginCheckout(plan.id)}
-                      type="button"
-                    >
-                      {isPending
-                        ? "Preparing checkout…"
-                        : "Pay and start subscription"}
-                    </button>
-                  ) : (
-                    <p className="mt-5 text-sm text-slate-500">
-                      Only the clinic owner can activate a subscription.
-                    </p>
-                  )}
                 </article>
               ))}
             </div>
           )}
-        </section>
-      )}
-      {subscription &&
-        (["CANCELLED", "EXPIRED", "FAILED"].includes(subscription.status) ||
-          (subscription.status === "CHECKOUT_PENDING" &&
-            subscription.checkoutExpired) ||
-          (["PAST_DUE", "GRACE_PERIOD"].includes(subscription.status) &&
-            subscription.graceUntil !== null &&
-            subscription.graceUntil.getTime() <= Date.now())) && (
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-            <h2 className="text-xl font-semibold text-slate-900">
-              Start a new subscription
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              {["PAST_DUE", "GRACE_PERIOD"].includes(subscription.status)
-                ? "The payment grace period has ended. Start a new subscription to restore paid access. Existing clinical records remain available."
-                : "The previous provider subscription cannot be restarted. A new checkout requires immediate payment."}
-            </p>
-            {plans.length === 0 ? (
-              <p className="mt-4 text-sm text-slate-500">
-                No purchasable plans are configured yet.
-              </p>
-            ) : (
-              <div className="mt-4 flex flex-wrap gap-3">
-                {plans.map((plan) => (
-                  <div
-                    className="w-full rounded-lg border border-slate-200 p-4 sm:w-[calc(50%-0.5rem)]"
-                    key={plan.id}
-                  >
-                    <p className="font-semibold text-slate-900">
-                      {plan.displayName}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {formatPrice(plan.amountMinor, plan.currency)} /{" "}
-                      {plan.intervalCount} {plan.interval.toLowerCase()}
-                      {plan.intervalCount > 1 ? "s" : ""}
-                    </p>
-                    <PlanEntitlementSummary entitlements={plan.entitlements} />
-                    {canManageBilling && (
-                      <button
-                        className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
-                        disabled={isPending}
-                        onClick={() => void beginCheckout(plan.id)}
-                        type="button"
-                      >
-                        {isPending
-                          ? "Preparing checkout…"
-                          : `Choose ${plan.displayName}`}
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-      {subscription && plans.length > 0 && (
-        <section
-          aria-labelledby="available-plans-heading"
-          className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
-        >
-          <h2
-            id="available-plans-heading"
-            className="text-xl font-semibold text-slate-900"
-          >
-            Compare available plans
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            Compare the limits and modules configured for sale. Eligible plan
-            changes are scheduled for the end of the current billing period.
-          </p>
-          <div className="mt-5 grid gap-4 lg:grid-cols-2">
-            {plans.map((plan) => (
-              <article
-                className="rounded-lg border border-slate-200 p-5"
-                key={plan.id}
-              >
-                <p className="text-xs font-semibold uppercase tracking-wide text-teal-800">
-                  {plan.code} · version {plan.version}
-                </p>
-                <h3 className="mt-1 text-lg font-semibold text-slate-900">
-                  {plan.displayName}
-                </h3>
-                {plan.description && (
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
-                    {plan.description}
-                  </p>
-                )}
-                <p className="mt-4 text-lg font-semibold text-slate-900">
-                  {formatPrice(plan.amountMinor, plan.currency)}
-                  <span className="ml-1 text-sm font-normal text-slate-500">
-                    / {plan.intervalCount} {plan.interval.toLowerCase()}
-                    {plan.intervalCount > 1 ? "s" : ""}
-                  </span>
-                </p>
-                <PlanEntitlementSummary entitlements={plan.entitlements} />
-                {canManageBilling &&
-                  subscription.status === "ACTIVE" &&
-                  !subscription.cancelAtPeriodEnd &&
-                  !subscription.pendingPlanVersion &&
-                  plan.code !== subscription.planVersion.code && (
-                    <button
-                      className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-md border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-60"
-                      disabled={isPending}
-                      onClick={() => void schedulePlanChange(plan.id)}
-                      type="button"
-                    >
-                      {isPending ? "Scheduling…" : "Schedule plan change"}
-                    </button>
-                  )}
-              </article>
-            ))}
-          </div>
         </section>
       )}
       {checkoutUrl && (
