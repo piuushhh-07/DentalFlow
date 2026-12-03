@@ -37,6 +37,7 @@ Complete this table with the business owner and technical recovery owner. Do not
 An authorized owner should open the **production** project in Supabase Dashboard and inspect the project's database backup settings.
 
 Record, with a timestamp:
+
 - Current Supabase plan and whether automated backups are included.
 - Automated backup frequency and retention window.
 - Whether Point-in-Time Recovery (PITR) is enabled.
@@ -51,6 +52,7 @@ If the current plan does not meet the approved RPO/retention target, record the 
 Database backups do not, by themselves, prove that private Storage object bytes are recoverable.
 
 Inventory the buckets used by DentalFlow (including insurance documents and other patient/clinic attachments) and record:
+
 - Bucket name, private/public status, object count/size where available.
 - Object lifecycle and deletion behavior.
 - Whether object bytes are covered by a supported backup/export/versioning mechanism.
@@ -89,6 +91,7 @@ The existing integration-test project was reported INACTIVE during the 2026-12-0
 ## 7. Pass/fail criteria
 
 The drill passes only when:
+
 - Database backup/PITR coverage and retention are evidenced against the approved objectives.
 - Restore completes into the isolated target without production/staging changes.
 - Schema, migrations, relationships, and representative RLS boundaries validate.
