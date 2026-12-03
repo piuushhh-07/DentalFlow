@@ -182,7 +182,9 @@ export async function findRazorpaySubscriptionByLocalId(input: {
       await razorpayRequest(`subscriptions?${query.toString()}`, "GET"),
     );
     if (!parsed.success) {
-      throw new Error("The billing provider returned an invalid subscription list.");
+      throw new Error(
+        "The billing provider returned an invalid subscription list.",
+      );
     }
 
     matches.push(
@@ -237,7 +239,6 @@ export async function cancelRazorpaySubscription(
   };
 }
 
-
 const razorpaySubscriptionUpdateSchema = z.object({
   id: z.string().min(1),
   status: z.string().min(1),
@@ -257,12 +258,18 @@ export async function scheduleRazorpayPlanChange(input: {
       "GET",
     ),
   );
-  if (!fetched.success) throw new Error("The billing provider returned an invalid subscription.");
+  if (!fetched.success) {
+    throw new Error("The billing provider returned an invalid subscription.");
+  }
   if (!["authenticated", "active"].includes(fetched.data.status)) {
-    throw new Error("This provider subscription cannot be changed in its current state.");
+    throw new Error(
+      "This provider subscription cannot be changed in its current state.",
+    );
   }
   if (fetched.data.payment_method !== "card") {
-    throw new Error("In-place plan changes are currently supported only for eligible card subscriptions.");
+    throw new Error(
+      "In-place plan changes are currently supported only for eligible card subscriptions.",
+    );
   }
   const updated = razorpaySubscriptionUpdateSchema.safeParse(
     await razorpayRequest(
@@ -271,10 +278,19 @@ export async function scheduleRazorpayPlanChange(input: {
       { plan_id: input.planId, schedule_change_at: "cycle_end", customer_notify: false },
     ),
   );
-  if (!updated.success || updated.data.id !== input.providerSubscriptionId || updated.data.plan_id !== input.planId) {
-    throw new Error("The billing provider could not confirm the scheduled plan change.");
+  if (
+    !updated.success ||
+    updated.data.id !== input.providerSubscriptionId ||
+    updated.data.plan_id !== input.planId
+  ) {
+    throw new Error(
+      "The billing provider could not confirm the scheduled plan change.",
+    );
   }
-  return { providerPlanId: updated.data.plan_id, currentPeriodEnd: epochDate(updated.data.current_end) };
+  return {
+    providerPlanId: updated.data.plan_id,
+    currentPeriodEnd: epochDate(updated.data.current_end),
+  };
 }
 
 function epochDate(value: number | null | undefined): Date | null {
