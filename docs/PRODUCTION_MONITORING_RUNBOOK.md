@@ -35,6 +35,8 @@ A read-only Supabase production unified-log aggregation for the preceding 24 hou
 
 These are source counts only; log contents were not exported. Counts do not establish service health, alert coverage, or successful delivery to an on-call responder.
 
+The deployment details above are from the initial read-only inventory. The Vercel deployment serving the later `master` commit `ae642961d4849d769b204a0328cacf599a5b45e0` was not independently verified; public health responses do not identify their source commit.
+
 ## 2. Health endpoints
 
 | Endpoint               | Purpose                                                                      | Dependency coverage                                                                            |
@@ -46,7 +48,9 @@ The liveness endpoint deliberately does not query the database, Supabase Auth, S
 
 Do not add secrets, project references, connection details, patient identifiers, or raw provider payloads to either response. Liveness is intentionally public and returns no internal diagnostics.
 
-A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, is included as a no-cost synthetic monitor. After it is merged to the default branch, it will check the public liveness and PostgreSQL readiness contracts every 15 minutes and can also be started manually. A failed check produces a failed GitHub Actions run. This is not equivalent to a verified paging system: email/push delivery depends on repository notification settings and has not been tested. The workflow does not send patient data or secrets.
+A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, checks the public liveness and PostgreSQL readiness contracts every 15 minutes on the default branch and can also be started manually. The only successful run currently evidenced is manual run [47062506669](https://github.com/piuushhh-07/DentalFlow/actions/runs/47062506669); no schedule-triggered run was found during this verification. A failed check produces a failed GitHub Actions run. This is not equivalent to a verified paging system: email/push delivery depends on repository notification settings and has not been tested. The workflow does not send patient data or secrets.
+
+A read-only public probe on 2026-12-03 returned HTTP 200 from `/api/health/live` at 09:29:22 UTC. `/api/health` returned the generic degraded response with HTTP 503 at 09:29:23, then HTTP 200 with database readiness `ok` at 09:29:39. This was one transient failure followed by a successful retry; it is not an alert test or proof of continuous readiness, and the serving deployment was not independently identified.
 
 ## 3. Dependency inventory and required signals
 
