@@ -2276,3 +2276,12 @@ model VendorBillPayment {
   @@unique([clinicId, idempotencyKey])
   @@map("vendor_bill_payments")
 }
+
+// Retain the claim across clinic removal so a new clinic cannot reset a trial.
+model BillingTrialClaim {
+  ownerId String @id @db.Uuid
+  clinicId String @unique @db.Uuid
+  claimedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("billing_trial_claims")
+}

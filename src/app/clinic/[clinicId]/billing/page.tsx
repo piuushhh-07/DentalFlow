@@ -8,6 +8,7 @@ import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
 import { requireClinicMembership } from "@/features/auth/lib/server-auth";
 import { BillingPortal } from "@/features/billing/components/billing-portal";
 import {
+  canOfferClinicTrial,
   getClinicBillingPortalData,
   getClinicBillingUsage,
   listAvailableBillingPlans,
@@ -48,9 +49,20 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
       getClinicBillingUsage(membership.clinicId),
     ),
   ]);
+  const offerTrial =
+    membership.role === "OWNER" &&
+    !subscription &&
+    (await canOfferClinicTrial(membership.userId, membership.clinicId));
   const portalSubscription = subscription
     ? {
         ...subscription,
+        status:
+          subscription.status === "TRIALING" &&
+          subscription.providerSubscriptionId === null &&
+          subscription.trialEndsAt &&
+          subscription.trialEndsAt <= new Date()
+            ? "EXPIRED"
+            : subscription.status,
         checkoutExpired:
           subscription.checkoutExpiresAt !== null &&
           subscription.checkoutExpiresAt <= new Date(),
@@ -87,6 +99,7 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
           canManageBilling={membership.role === "OWNER"}
           usage={usage}
           plans={plans}
+          offerTrial={offerTrial}
           subscription={portalSubscription}
         />
       </div>

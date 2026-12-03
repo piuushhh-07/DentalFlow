@@ -1,3 +1,4 @@
+import { remainingTrialDays } from "@/features/billing/lib/trial-window";
 import { HeartHandshake } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -39,6 +40,7 @@ export async function AppShell({
   activeSection = "dashboard",
   allowUnpaid = false,
 }: AppShellProps) {
+  let trialDays = 0;
   if (!allowUnpaid) {
     const subscription = await prisma.clinicSubscription.findFirst({
       where: { clinicId },
@@ -47,10 +49,13 @@ export async function AppShell({
         status: true,
         currentPeriodEnd: true,
         trialEndsAt: true,
+        trialStartedAt: true,
+        providerSubscriptionId: true,
         graceUntil: true,
       },
     });
 
+    trialDays = subscription ? remainingTrialDays(subscription) : 0;
     if (!canUsePaidEntitlements(subscription)) {
       redirect(`/clinic/${clinicId}/billing?required=1`);
     }
@@ -114,6 +119,18 @@ export async function AppShell({
         </header>
 
         <main className="mx-auto min-h-[calc(100svh-68px)] max-w-[1440px] px-5 pb-28 pt-8 sm:px-8 sm:pt-10 lg:px-10 lg:pb-12">
+          {trialDays > 0 && activeSection === "dashboard" && (
+            <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+              {trialDays} {trialDays === 1 ? "day" : "days"} left in your free
+              trial. Your trial ends without a charge.{" "}
+              <Link
+                className="font-semibold underline"
+                href={`/clinic/${clinicId}/billing`}
+              >
+                View billing
+              </Link>
+            </p>
+          )}
           {children}
         </main>
       </div>

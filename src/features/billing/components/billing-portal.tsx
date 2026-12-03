@@ -1,8 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { DENTALFLOW_COMMERCIAL_PLANS } from "@/features/billing/lib/billing-commercial-plans";
 import { useState } from "react";
 
 import {
+  startBillingTrialAction,
   cancelBillingSubscriptionAction,
   startBillingCheckoutAction,
   scheduleBillingPlanChangeAction,
@@ -63,6 +66,7 @@ type BillingUsage = Readonly<{
 
 type BillingPortalProps = Readonly<{
   clinicId: string;
+  offerTrial: boolean;
   canManageBilling: boolean;
   plans: readonly BillingPlan[];
   subscription: BillingPortalData | null;
@@ -270,6 +274,7 @@ function humanizeStatus(status: string): string {
 export function BillingPortal({
   clinicId,
   canManageBilling,
+  offerTrial,
   plans,
   subscription,
   usage,
@@ -283,7 +288,45 @@ export function BillingPortal({
   const [interval, setInterval] = useState<BillingPlan["interval"]>(
     subscription?.planVersion.interval ?? "MONTH",
   );
-  const selection = selectBillingInterval(plans, interval);
+  const router = useRouter();
+  const cards = plans.map((plan) => ({
+    ...plan,
+    purchasable: true,
+    trial:
+      offerTrial &&
+      DENTALFLOW_COMMERCIAL_PLANS.some((entry) => entry.code === plan.code),
+  }));
+  if (offerTrial) {
+    for (const plan of DENTALFLOW_COMMERCIAL_PLANS) {
+      if (!plans.some((entry) => entry.code === plan.code)) {
+        cards.push({
+          ...plan,
+          currency: "INR",
+          id: plan.code,
+          version: 1,
+          purchasable: false,
+          trial: true,
+        });
+      }
+    }
+  }
+  const selection = selectBillingInterval(cards, interval);
+
+  async function beginTrial(code: string) {
+    setIsPending(true);
+    setError(null);
+    try {
+      const result = await startBillingTrialAction(clinicId, code);
+      if (result.error) setError(result.error);
+      else router.push(`/clinic/${clinicId}`);
+    } catch {
+      setError(
+        "We couldn’t connect to billing. Refresh the page and try again.",
+      );
+    } finally {
+      setIsPending(false);
+    }
+  }
 
   async function beginCheckout(planVersionId: string) {
     setIsPending(true);
@@ -567,9 +610,11 @@ export function BillingPortal({
                 {canStart ? "Choose your clinic plan" : "Compare clinic plans"}
               </h2>
               <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600">
-                {canStart
-                  ? "Payment is due at checkout. Clinic access starts when Razorpay confirms your subscription."
-                  : "Plan changes take effect at the end of the current billing period."}
+                {offerTrial
+                  ? "Try any plan free for seven days. No payment details are required. Your trial ends without a charge."
+                  : canStart
+                    ? "Payment is due at checkout. Clinic access starts when Razorpay confirms your subscription."
+                    : "Plan changes take effect at the end of the current billing period."}
               </p>
             </div>
             {selection.intervals.length > 1 && (
@@ -593,7 +638,7 @@ export function BillingPortal({
               </div>
             )}
           </div>
-          {plans.length === 0 ? (
+          {cards.length === 0 ? (
             <p className="mt-5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
               No purchasable plans are configured yet. Please contact support.
             </p>
@@ -620,7 +665,18 @@ export function BillingPortal({
                       {plan.description}
                     </p>
                   )}
-                  {canManageBilling &&
+                  {plan.trial && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => void beginTrial(plan.code)}
+                      className="mt-4 min-h-11 w-full rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-60"
+                    >
+                      Start 7-day free trial
+                    </button>
+                  )}
+                  {plan.purchasable &&
+                    canManageBilling &&
                     (canStart ||
                       (canChange &&
                         plan.code !== subscription?.planVersion.code)) && (

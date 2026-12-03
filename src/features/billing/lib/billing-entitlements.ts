@@ -53,6 +53,8 @@ async function getCurrentEntitlements(
       status: true,
       currentPeriodEnd: true,
       trialEndsAt: true,
+      trialStartedAt: true,
+      providerSubscriptionId: true,
       graceUntil: true,
       planVersion: { select: { entitlements: true } },
     },

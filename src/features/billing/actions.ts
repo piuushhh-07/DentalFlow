@@ -7,6 +7,8 @@ import { requireClinicRole } from "@/features/auth/lib/server-auth";
 import { ClinicRole } from "@prisma/client";
 import {
   BillingCheckoutConflictError,
+  BillingTrialUnavailableError,
+  startClinicTrial,
   BillingPlanUnavailableError,
   BillingSubscriptionAlreadyExistsError,
   BillingSubscriptionNotFoundError,
@@ -143,6 +145,34 @@ export async function scheduleBillingPlanChangeAction(
     return {
       error:
         "We couldn't schedule this plan change. Your current plan remains unchanged.",
+    };
+  }
+}
+
+export async function startBillingTrialAction(
+  clinicIdInput: string,
+  planCode: string,
+): Promise<BillingActionResult> {
+  const clinicId = uuidSchema.safeParse(clinicIdInput);
+  if (!clinicId.success) return { error: "Select a valid clinic." };
+  const membership = await requireClinicRole(
+    clinicId.data,
+    [ClinicRole.OWNER],
+    { allowUnpaid: true },
+  );
+  try {
+    await startClinicTrial(membership.userId, membership.clinicId, planCode);
+    revalidatePath(`/clinic/${membership.clinicId}`);
+    revalidatePath(`/clinic/${membership.clinicId}/billing`);
+    return { success: "Trial started." };
+  } catch (error) {
+    if (error instanceof BillingTrialUnavailableError)
+      return { error: "This owner or clinic is ineligible for a new trial." };
+    console.error("Billing trial creation failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return {
+      error: "We couldn’t start the trial. Refresh billing and try again.",
     };
   }
 }
