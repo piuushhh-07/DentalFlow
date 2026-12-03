@@ -1,5 +1,5 @@
-import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const HEALTH_CHECKS = [
   {
@@ -48,11 +48,16 @@ export async function runProductionHealthChecks({
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  runProductionHealthChecks({ baseUrl: process.env.PRODUCTION_BASE_URL }).catch(
-    (error) => {
-      process.stderr.write(`Production health check failed: ${error.message}\n`);
-      process.exitCode = 1;
-    },
-  );
+if (
+  process.argv[1] &&
+  fileURLToPath(import.meta.url) === resolve(process.argv[1])
+) {
+  runProductionHealthChecks({
+    baseUrl: process.env.PRODUCTION_BASE_URL,
+  }).catch((error) => {
+    process.stderr.write(
+      `Production health check failed: ${error.message}\n`,
+    );
+    process.exitCode = 1;
+  });
 }
