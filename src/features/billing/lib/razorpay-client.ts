@@ -64,8 +64,7 @@ async function razorpayRequest(
       status: response.status,
     });
     const ambiguous =
-      response.status >= 500 ||
-      [408, 409, 429].includes(response.status);
+      response.status >= 500 || [408, 409, 429].includes(response.status);
     throw new RazorpayRequestError(response.status, ambiguous);
   }
 
@@ -163,10 +162,7 @@ export async function findRazorpaySubscriptionByLocalId(input: {
   planId: string;
   createdAt: Date;
 }) {
-  const from = Math.max(
-    0,
-    Math.floor(input.createdAt.getTime() / 1000) - 60,
-  );
+  const from = Math.max(0, Math.floor(input.createdAt.getTime() / 1000) - 60);
   const to = Math.floor(Date.now() / 1000);
   const matches: z.infer<typeof razorpaySubscriptionListSchema>["items"] = [];
 
@@ -212,7 +208,9 @@ export async function findRazorpaySubscriptionByLocalId(input: {
 
   const match = matches[0];
   if (match.plan_id !== input.planId) {
-    throw new Error("The provider subscription plan does not match this checkout.");
+    throw new Error(
+      "The provider subscription plan does not match this checkout.",
+    );
   }
   return mapRazorpaySubscription(match);
 }
@@ -275,7 +273,11 @@ export async function scheduleRazorpayPlanChange(input: {
     await razorpayRequest(
       `subscriptions/${encodeURIComponent(input.providerSubscriptionId)}`,
       "PATCH",
-      { plan_id: input.planId, schedule_change_at: "cycle_end", customer_notify: false },
+      {
+        plan_id: input.planId,
+        schedule_change_at: "cycle_end",
+        customer_notify: false,
+      },
     ),
   );
   if (
