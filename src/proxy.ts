@@ -42,6 +42,7 @@ export async function proxy(request: NextRequest) {
     isPatientPortalRoute ||
     isAuthCallbackRoute ||
     isWhatsAppReminderJob ||
+    pathname === "/api/webhooks/razorpay" ||
     isHealthCheck
   ) {
     return NextResponse.next();
@@ -100,44 +101,25 @@ export async function proxy(request: NextRequest) {
 
   const isLoginPage = pathname === "/login";
 
-  if (error) {
-    if (isLoginPage) {
-      return response;
-    }
-
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("error", "verification");
-    const redirectResponse = NextResponse.redirect(loginUrl);
-    response.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie);
-    });
-    return redirectResponse;
+  const destination = request.nextUrl.clone();
+  destination.search = "";
+  if (error && !isLoginPage) {
+    destination.pathname = "/login";
+    destination.searchParams.set("error", "verification");
+  } else if (!hasVerifiedSession && !isLoginPage) {
+    destination.pathname = "/login";
+  } else if (hasVerifiedSession && isLoginPage) {
+    destination.pathname = "/";
+  } else {
+    return response;
   }
 
-  if (!hasVerifiedSession && !isLoginPage) {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.search = "";
-    const redirectResponse = NextResponse.redirect(loginUrl);
-    response.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie);
-    });
-    return redirectResponse;
+  const redirectResponse = NextResponse.redirect(destination);
+  redirectResponse.headers.set("Cache-Control", "private, no-store");
+  for (const cookie of response.cookies.getAll()) {
+    redirectResponse.cookies.set(cookie);
   }
-
-  if (hasVerifiedSession && isLoginPage) {
-    const homeUrl = request.nextUrl.clone();
-    homeUrl.pathname = "/";
-    homeUrl.search = "";
-    const redirectResponse = NextResponse.redirect(homeUrl);
-    response.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie);
-    });
-    return redirectResponse;
-  }
-
-  return response;
+  return redirectResponse;
 }
 
 export const config = {
