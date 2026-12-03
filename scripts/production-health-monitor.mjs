@@ -1,3 +1,6 @@
+import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+
 const HEALTH_CHECKS = [
   {
     path: "/api/health/live",
@@ -45,7 +48,7 @@ export async function runProductionHealthChecks({
   }
 }
 
-if (process.argv[1] && new URL(import.meta.url).pathname === new URL(`file://${process.argv[1]}`).pathname) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   runProductionHealthChecks({ baseUrl: process.env.PRODUCTION_BASE_URL }).catch(
     (error) => {
       process.stderr.write(`Production health check failed: ${error.message}\n`);
