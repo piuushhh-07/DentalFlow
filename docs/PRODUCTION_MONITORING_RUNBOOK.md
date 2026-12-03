@@ -22,25 +22,25 @@ A grouped Vercel production runtime-log query for the most recent 50 minutes ret
 
 A read-only Supabase production unified-log aggregation for the preceding 24 hours returned these counts:
 
-| Source | Records |
-| --- | ---: |
-| Supavisor | 94 |
-| PgBouncer | 79 |
-| Auth | 46 |
-| Edge | 44 |
-| Postgres | 38 |
-| Auth audit | 20 |
-| Realtime | 4 |
-| Storage | 2 |
+| Source     | Records |
+| ---------- | ------: |
+| Supavisor  |      94 |
+| PgBouncer  |      79 |
+| Auth       |      46 |
+| Edge       |      44 |
+| Postgres   |      38 |
+| Auth audit |      20 |
+| Realtime   |       4 |
+| Storage    |       2 |
 
 These are source counts only; log contents were not exported. Counts do not establish service health, alert coverage, or successful delivery to an on-call responder.
 
 ## 2. Health endpoints
 
-| Endpoint | Purpose | Dependency coverage |
-| --- | --- | --- |
+| Endpoint               | Purpose                                                                      | Dependency coverage    |
+| ---------------------- | ---------------------------------------------------------------------------- | ---------------------- |
 | `GET /api/health/live` | Process liveness; returns a minimal `ok` response when the route can execute | No external dependency |
-| `GET /api/health` | Existing readiness probe | PostgreSQL query only |
+| `GET /api/health`      | Existing readiness probe                                                     | PostgreSQL query only  |
 
 The liveness endpoint deliberately does not query the database, Supabase Auth, Storage, Razorpay, or email. It must not be used as a dependency-health signal. The readiness endpoint currently checks only PostgreSQL and returns a generic degraded response without exposing database error details.
 
@@ -50,15 +50,15 @@ A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, is
 
 ## 3. Dependency inventory and required signals
 
-| Dependency | Current evidence | Required monitoring signal | Owner |
-| --- | --- | --- | --- |
-| Next.js application / Vercel | Latest production deployment is READY; runtime error summaries are queryable | External HTTP availability, 5xx rate, latency, deployment failure | TBD |
-| Supabase Auth | Auth and auth-audit log sources exist | Auth error rate, elevated sign-in failures, provider availability | TBD |
-| Supabase Postgres / pooler | Database-only readiness probe; Supavisor, PgBouncer, and Postgres log sources exist | Connection saturation, query failures, pool wait/timeout trend | TBD |
-| Supabase Storage | Storage log source exists; no object-level synthetic check evidenced | Upload/download failure rate and private-object access smoke test | TBD |
-| Razorpay checkout/webhooks | Webhook route exists; no live transaction or alert rehearsal evidenced | Signature/processing failures, webhook delivery lag, reconciliation backlog | TBD |
-| Scheduled jobs | WhatsApp reminder route exists; `vercel.json` currently declares no cron schedule | Last-success timestamp, execution failures, overdue-job alert | TBD |
-| Email delivery | No production email provider or delivery workflow verified in this audit | Provider rejection/bounce/failure rate, if email is enabled | TBD |
+| Dependency                   | Current evidence                                                                    | Required monitoring signal                                                  | Owner |
+| ---------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----- |
+| Next.js application / Vercel | Latest production deployment is READY; runtime error summaries are queryable        | External HTTP availability, 5xx rate, latency, deployment failure           | TBD   |
+| Supabase Auth                | Auth and auth-audit log sources exist                                               | Auth error rate, elevated sign-in failures, provider availability           | TBD   |
+| Supabase Postgres / pooler   | Database-only readiness probe; Supavisor, PgBouncer, and Postgres log sources exist | Connection saturation, query failures, pool wait/timeout trend              | TBD   |
+| Supabase Storage             | Storage log source exists; no object-level synthetic check evidenced                | Upload/download failure rate and private-object access smoke test           | TBD   |
+| Razorpay checkout/webhooks   | Webhook route exists; no live transaction or alert rehearsal evidenced              | Signature/processing failures, webhook delivery lag, reconciliation backlog | TBD   |
+| Scheduled jobs               | WhatsApp reminder route exists; `vercel.json` currently declares no cron schedule   | Last-success timestamp, execution failures, overdue-job alert               | TBD   |
+| Email delivery               | No production email provider or delivery workflow verified in this audit            | Provider rejection/bounce/failure rate, if email is enabled                 | TBD   |
 
 WhatsApp reminders remain deferred. Do not enable the existing cron route or add a schedule as part of this task.
 
@@ -66,17 +66,17 @@ WhatsApp reminders remain deferred. Do not enable the existing cron route or add
 
 Use the following as starting thresholds for an approved monitoring provider. Tune them against real traffic before treating them as service-level objectives.
 
-| Signal | Initial trigger | Severity |
-| --- | --- | --- |
-| Public application availability | Two consecutive failed probes over five minutes | P1 |
-| HTTP 5xx rate | Above 5% for five minutes with a minimum request volume | P1 |
-| Application latency | p95 above 2 seconds for ten minutes | P2 |
-| Database connectivity | Readiness probe fails for two consecutive checks | P1 |
-| Database pool saturation | Above 80% for five minutes, if a trustworthy metric is available | P2 |
-| Auth failures | Sustained unexpected failure increase, excluding expected invalid credentials | P2 |
-| Storage operations | Sustained server-side upload/download failures | P2 |
-| Razorpay webhook processing | Repeated 5xx responses or a growing unprocessed-event backlog | P1 |
-| Scheduled job | Missed expected run or repeated failed executions | P2 |
+| Signal                          | Initial trigger                                                               | Severity |
+| ------------------------------- | ----------------------------------------------------------------------------- | -------- |
+| Public application availability | Two consecutive failed probes over five minutes                               | P1       |
+| HTTP 5xx rate                   | Above 5% for five minutes with a minimum request volume                       | P1       |
+| Application latency             | p95 above 2 seconds for ten minutes                                           | P2       |
+| Database connectivity           | Readiness probe fails for two consecutive checks                              | P1       |
+| Database pool saturation        | Above 80% for five minutes, if a trustworthy metric is available              | P2       |
+| Auth failures                   | Sustained unexpected failure increase, excluding expected invalid credentials | P2       |
+| Storage operations              | Sustained server-side upload/download failures                                | P2       |
+| Razorpay webhook processing     | Repeated 5xx responses or a growing unprocessed-event backlog                 | P1       |
+| Scheduled job                   | Missed expected run or repeated failed executions                             | P2       |
 
 Alert only on aggregated, low-cardinality signals. Never include email addresses, patient or clinic IDs, document paths, authorization headers, payment identifiers, request bodies, or full exception payloads in notification text.
 
@@ -84,11 +84,11 @@ Alert only on aggregated, low-cardinality signals. Never include email addresses
 
 ## 5. Incident severity and response
 
-| Severity | Example | Initial response |
-| --- | --- | --- |
+| Severity      | Example                                                                                                                            | Initial response                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | P1 — Critical | Application unavailable, broad sign-in outage, database unavailable, suspected data exposure, or payment processing broadly broken | Acknowledge immediately; incident lead coordinates technical response and clinic communication |
-| P2 — High | Major feature degraded, Storage failures, repeated webhook/job failures, or sustained latency | Acknowledge within the agreed support window; assign an owner and workaround |
-| P3 — Normal | Isolated non-critical defect with a safe workaround | Track in the issue queue and communicate in the normal support window |
+| P2 — High     | Major feature degraded, Storage failures, repeated webhook/job failures, or sustained latency                                      | Acknowledge within the agreed support window; assign an owner and workaround                   |
+| P3 — Normal   | Isolated non-critical defect with a safe workaround                                                                                | Track in the issue queue and communicate in the normal support window                          |
 
 ### Response checklist
 
