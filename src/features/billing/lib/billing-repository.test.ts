@@ -207,20 +207,22 @@ function installCheckoutMocks(
 test(
   "reconciles provider success after local persistence fails without creating a duplicate",
   async (context) => {
-  const state = installCheckoutMocks(context, { failFirstPersistence: true });
+    const state = installCheckoutMocks(context, {
+      failFirstPersistence: true,
+    });
 
-  await assert.rejects(
-    repository.startClinicSubscriptionCheckout(clinicId, planVersionId),
-    /simulated database persistence failure/,
-  );
+    await assert.rejects(
+      repository.startClinicSubscriptionCheckout(clinicId, planVersionId),
+      /simulated database persistence failure/,
+    );
 
-  const result = await repository.startClinicSubscriptionCheckout(
-    clinicId,
-    planVersionId,
-  );
+    const result = await repository.startClinicSubscriptionCheckout(
+      clinicId,
+      planVersionId,
+    );
 
-  assert.equal(result.checkoutUrl, providerSubscription.short_url);
-  assert.equal(state.postCount, 1);
+    assert.equal(result.checkoutUrl, providerSubscription.short_url);
+    assert.equal(state.postCount, 1);
     assert.equal(state.listCount, 1);
   },
 );
@@ -228,44 +230,47 @@ test(
 test(
   "keeps timed-out provider creates pending and reconciles them on a later retry",
   async (context) => {
-  const state = installCheckoutMocks(context);
-  const originalFetch = globalThis.fetch;
-  let timedOut = false;
-  globalThis.fetch = async (input, init) => {
-    if (init?.method === "POST" && String(input).endsWith("/subscriptions")) {
-      const response = await originalFetch(input, init);
-      if (!timedOut) {
-        timedOut = true;
-        // Simulate Razorpay creating the subscription while the response is
-        // lost.
-        throw new TypeError("simulated provider timeout after create");
+    const state = installCheckoutMocks(context);
+    const originalFetch = globalThis.fetch;
+    let timedOut = false;
+    globalThis.fetch = async (input, init) => {
+      if (
+        init?.method === "POST" &&
+        String(input).endsWith("/subscriptions")
+      ) {
+        const response = await originalFetch(input, init);
+        if (!timedOut) {
+          timedOut = true;
+          // Simulate Razorpay creating the subscription while the response is
+          // lost.
+          throw new TypeError("simulated provider timeout after create");
+        }
+        return response;
       }
-      return response;
-    }
-    return originalFetch(input, init);
-  };
+      return originalFetch(input, init);
+    };
 
-  await assert.rejects(
-    repository.startClinicSubscriptionCheckout(clinicId, planVersionId),
-    /simulated provider timeout after create/,
-  );
+    await assert.rejects(
+      repository.startClinicSubscriptionCheckout(clinicId, planVersionId),
+      /simulated provider timeout after create/,
+    );
 
-  state.listItems = [];
-  await assert.rejects(
-    repository.startClinicSubscriptionCheckout(clinicId, planVersionId),
-    (error: unknown) =>
-      error instanceof repository.BillingCheckoutConflictError,
-  );
-  assert.equal(state.postCount, 1);
+    state.listItems = [];
+    await assert.rejects(
+      repository.startClinicSubscriptionCheckout(clinicId, planVersionId),
+      (error: unknown) =>
+        error instanceof repository.BillingCheckoutConflictError,
+    );
+    assert.equal(state.postCount, 1);
 
-  state.listItems = [providerSubscription];
-  const result = await repository.startClinicSubscriptionCheckout(
-    clinicId,
-    planVersionId,
-  );
+    state.listItems = [providerSubscription];
+    const result = await repository.startClinicSubscriptionCheckout(
+      clinicId,
+      planVersionId,
+    );
 
-  assert.equal(result.checkoutUrl, providerSubscription.short_url);
-  assert.equal(state.postCount, 1);
+    assert.equal(result.checkoutUrl, providerSubscription.short_url);
+    assert.equal(state.postCount, 1);
     assert.equal(state.listCount, 2);
   },
 );
