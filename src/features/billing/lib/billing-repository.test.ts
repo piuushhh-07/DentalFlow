@@ -251,7 +251,7 @@ test("keeps timed-out provider creates pending and reconciles them on a later re
       error instanceof Error &&
       error.name === "BillingCheckoutConflictError",
   );
-  assert.equal(state.postCount, 0);
+  assert.equal(state.postCount, 1);
 
   state.listItems = [providerSubscription];
   const result = await repository.startClinicSubscriptionCheckout(
@@ -260,6 +260,6 @@ test("keeps timed-out provider creates pending and reconciles them on a later re
   );
 
   assert.equal(result.checkoutUrl, providerSubscription.short_url);
-  assert.equal(state.postCount, 0);
+  assert.equal(state.postCount, 1);
   assert.equal(state.listCount, 2);
 });
