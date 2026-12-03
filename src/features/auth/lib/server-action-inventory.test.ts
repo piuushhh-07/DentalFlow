@@ -26,6 +26,7 @@ const actionInventory = {
   "src/features/auth/sign-out-action.ts": ["signOut"],
   "src/features/billing/actions.ts": [
     "startBillingCheckoutAction",
+    "startBillingTrialAction",
     "cancelBillingSubscriptionAction",
     "scheduleBillingPlanChangeAction",
   ],
@@ -252,7 +253,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
     actionCount += actualNames.length;
   }
 
-  assert.equal(actionCount, 105);
+  assert.equal(actionCount, 106);
 });
 
 test("each Server Action has a guard or explicit access exception", () => {

@@ -1,3 +1,4 @@
+import { remainingTrialDays } from "./trial-window";
 import {
   BillingSubscriptionStatus,
   BillingWebhookStatus,
@@ -226,17 +227,22 @@ export function hasBillingGracePeriodExpired(
 }
 
 export function canUsePaidEntitlements(
-  subscription: Pick<
-    BillingStateSnapshot,
-    "status" | "currentPeriodEnd" | "trialEndsAt" | "graceUntil"
-  > | null,
+  subscription:
+    | (Pick<
+        BillingStateSnapshot,
+        "status" | "currentPeriodEnd" | "trialEndsAt" | "graceUntil"
+      > & {
+        trialStartedAt?: Date | null;
+        providerSubscriptionId?: string | null;
+      })
+    | null,
   now = new Date(),
 ): boolean {
   if (!subscription) return false;
 
   switch (subscription.status) {
     case BillingSubscriptionStatus.TRIALING:
-      return false;
+      return remainingTrialDays(subscription, now) > 0;
     case BillingSubscriptionStatus.ACTIVE:
     case BillingSubscriptionStatus.CANCEL_AT_PERIOD_END:
       return (

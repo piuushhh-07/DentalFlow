@@ -97,6 +97,8 @@ export const requireClinicMembership = cache(
           status: true,
           currentPeriodEnd: true,
           trialEndsAt: true,
+          trialStartedAt: true,
+          providerSubscriptionId: true,
           graceUntil: true,
         },
       });

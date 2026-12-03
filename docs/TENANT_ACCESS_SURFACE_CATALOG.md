@@ -40,7 +40,7 @@ The export list below was extracted from the checked-in files. Guard markers wer
 ### Insurance, finance, and business operations
 
 - `src/features/insurance/actions.ts` — 17 exports: `createInsuranceProviderAction`, `updateInsuranceProviderAction`, `archiveInsuranceProviderAction`, `createInsurancePolicyAction`, `createInsuranceClaimAction`, `updateInsuranceClaimDetailsAction`, `updateInsuranceClaimStatusAction`, `scheduleInsuranceFollowUpAction`, `createInsurancePaymentAction`, `createInsurancePreAuthorizationAction`, `updateInsurancePreAuthorizationStatusAction`, `createInsuranceDocumentRequirementAction`, `registerInsuranceDocumentUploadAction`, `authorizeInsuranceDocumentUploadAction`, `completeInsuranceDocumentStorageCleanupAction`, `updateInsuranceDocumentStatusAction`, `getInsuranceDocumentPathAction`. Static guard markers: `requireClinicMembership`, `requireClinicRole`; document path and Storage operations require independent object-level review.
-- `src/features/billing/actions.ts` — 3 exports: `startBillingCheckoutAction`, `cancelBillingSubscriptionAction`, `scheduleBillingPlanChangeAction`. Static guard marker: `requireClinicRole`.
+- `src/features/billing/actions.ts` — 4 exports: `startBillingTrialAction`, `startBillingCheckoutAction`, `cancelBillingSubscriptionAction`, `scheduleBillingPlanChangeAction`. Static guard marker: `requireClinicRole`.
 - `src/features/finance/actions.ts` — 1 export: `closeCashRegister`. Static guard marker: `requireClinicRole`.
 - `src/features/expenses/actions.ts` — 1 export: `createClinicExpense`. Static guard marker: `requireClinicRole`.
 - `src/features/inventory/actions.ts` — 2 exports: `createInventoryItem`, `recordInventoryMovement`. Static guard marker: `requireClinicRole`.
@@ -101,7 +101,7 @@ Reviewed source files:
 
 ## Required audit work — not yet completed by this catalog
 
-For **each of the 105 Server Action exports across all 30 modules**:
+For **each of the current Server Action exports**:
 
 1. Record the authenticated identity source and how the selected clinic ID is derived.
 2. Record the exact guard and allowed role; distinguish authentication-only actions, public actions, and clinic-member actions.

@@ -1,3 +1,4 @@
+import { exerciseCardFreeTrial } from "./card-free-trial";
 import assert from "node:assert/strict";
 import { randomInt, randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
@@ -544,6 +545,10 @@ after(async () => {
 });
 
 test("existing clinic workflows persist and enforce tenant boundaries", async (t) => {
+  await t.test(
+    "card-free enrollment, cross-clinic retries, expiry and data retention",
+    () => exerciseCardFreeTrial(userAId, userBId),
+  );
   const patientInput = patientInputSchema.parse({
     fullName: `${marker} Patient A`,
     phoneNumber: syntheticPhone(),
