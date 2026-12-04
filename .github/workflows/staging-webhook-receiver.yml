@@ -1,0 +1,47 @@
+name: Staging webhook receiver
+on:
+  pull_request:
+    paths:
+      - "staging-webhook/**"
+      - "src/features/billing/lib/**"
+      - "src/app/api/webhooks/razorpay/**"
+      - ".github/workflows/staging-webhook-receiver.yml"
+  push:
+    branches: [master]
+    paths:
+      - "staging-webhook/**"
+      - "src/features/billing/lib/**"
+      - "src/app/api/webhooks/razorpay/**"
+      - ".github/workflows/staging-webhook-receiver.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node_modules/.bin/next build staging-webhook --webpack
+      - name: Verify isolated routes and signature enforcement
+        env:
+          DATABASE_URL: postgresql://fixture.zlloccntplmjtmqpntiy@invalid-region.pooler.supabase.com:6543/postgres
+          RAZORPAY_KEY_ID: rzp_test_ci
+          RAZORPAY_WEBHOOK_SECRET: synthetic-receiver-test
+        run: |
+          node_modules/.bin/next start staging-webhook -H 127.0.0.1 -p 3198 > "$RUNNER_TEMP/receiver.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          url=http://127.0.0.1:3198
+          curl -sS --retry 15 --retry-connrefused --retry-delay 1 "$url/" -o /dev/null
+          for path in / /login /onboarding /api/health /clinic/demo; do
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "$url$path")" = 404
+          done
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$url/api/webhooks/razorpay")" = 405
+          test "$(curl -sS -o "$RUNNER_TEMP/invalid.json" -w '%{http_code}' -d '{}' "$url/api/webhooks/razorpay")" = 400
+          node -e 'require("node:assert/strict").equal(require(process.argv[1]).error,"Invalid webhook signature.")' "$RUNNER_TEMP/invalid.json"

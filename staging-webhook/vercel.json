@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "cd .. && npm ci",
+  "buildCommand": "cd .. && npm run db:generate && node_modules/.bin/next build staging-webhook --webpack",
+  "git": { "deploymentEnabled": { "master": true, "*": false, "**": false } }
+}
