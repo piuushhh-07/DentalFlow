@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { runProductionHealthChecks } from "./production-health-monitor.mjs";
@@ -125,4 +126,19 @@ test("requires an explicit production base URL", async () => {
     runProductionHealthChecks({ baseUrl: "" }),
     /PRODUCTION_BASE_URL is required/,
   );
+});
+
+test("monitor workflow checks out the script before running it", () => {
+  const workflow = readFileSync(
+    new URL(
+      "../.github/workflows/production-health-monitor.yml",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const checkout = workflow.search(/uses: actions\/checkout@/);
+  const invoke = workflow.indexOf(
+    "run: node scripts/production-health-monitor.mjs",
+  );
+  assert.ok(checkout >= 0 && invoke > checkout);
 });
