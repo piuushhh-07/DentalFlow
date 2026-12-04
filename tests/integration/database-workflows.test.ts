@@ -1497,6 +1497,16 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           assert.equal(invalidEvent.status, "FAILED");
         }
 
+        await prisma.clinicSubscription.update({
+          where: { id: subscriptionA.id },
+          data: {
+            status: BillingSubscriptionStatus.CHECKOUT_PENDING,
+            trialEndsAt: null,
+            trialStartedAt: null,
+          },
+        });
+        // Clinic B has a successful payment. Its receipt cannot activate Clinic A.
+        await submit("subscription.activated", "active", 3_000);
         const authenticatedEventId = `evt_${randomUUID().replaceAll("-", "")}`;
         assert.equal(
           await submit(
@@ -1514,7 +1524,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
               where: { id: subscriptionA.id },
             })
           ).status,
-          BillingSubscriptionStatus.TRIALING,
+          BillingSubscriptionStatus.CHECKOUT_PENDING,
         );
 
         const missingPaymentEventId = `evt_${randomUUID().replaceAll("-", "")}`;
@@ -1558,6 +1568,15 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           "duplicate",
         );
 
+        assert.equal(
+          (
+            await freshReader.clinicSubscription.findUniqueOrThrow({
+              where: { id: subscriptionA.id },
+            })
+          ).status,
+          BillingSubscriptionStatus.ACTIVE,
+          "The earlier captured charge must activate the checkout exactly once.",
+        );
         const failedPayment = `pay_${randomUUID().replaceAll("-", "")}`;
         await submit("subscription.pending", "pending", 2_000, {
           id: failedPayment,

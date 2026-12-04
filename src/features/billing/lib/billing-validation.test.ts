@@ -129,6 +129,7 @@ test("ignores out-of-order subscription notifications without regressing status"
       providerStatus: "active",
     },
     7,
+    true,
   );
 
   assert.deepEqual(next, current);
@@ -168,6 +169,7 @@ test("does not grant trial access and restores access only after activation", ()
       providerStatus: "active",
     },
     7,
+    true,
   );
   assert.equal(active.status, BillingSubscriptionStatus.ACTIVE);
   assert.equal(canUsePaidEntitlements(active, baseTime), true);
@@ -183,6 +185,7 @@ test("payment failures begin a fixed grace window that is not extended by retrie
       providerStatus: "pending",
     },
     7,
+    true,
   );
   assert.equal(firstFailure.status, BillingSubscriptionStatus.PAST_DUE);
   assert.equal(
@@ -198,6 +201,7 @@ test("payment failures begin a fixed grace window that is not extended by retrie
       providerStatus: "halted",
     },
     7,
+    true,
   );
   assert.equal(retry.status, BillingSubscriptionStatus.GRACE_PERIOD);
   assert.equal(retry.graceUntil, firstFailure.graceUntil);
@@ -265,6 +269,7 @@ test("cancellation preserves scheduled-period access but ends access when final"
       providerStatus: "active",
     },
     7,
+    true,
   );
   assert.equal(
     renewedButScheduled.status,
@@ -280,6 +285,7 @@ test("cancellation preserves scheduled-period access but ends access when final"
       providerStatus: "cancelled",
     },
     7,
+    true,
   );
   assert.equal(cancelled.status, BillingSubscriptionStatus.CANCELLED);
   assert.equal(canUsePaidEntitlements(cancelled, baseTime), false);
@@ -415,4 +421,44 @@ test("renewal uses the scheduled upgrade or downgrade price only at the provider
       null,
     );
   }
+});
+
+test("an unpaid checkout waits for a captured charge before granting paid or grace access", () => {
+  const initial = snapshot();
+  for (const [eventType, providerStatus] of [
+    ["subscription.authenticated", "authenticated"],
+    ["subscription.activated", "active"],
+    ["subscription.updated", "active"],
+    ["subscription.pending", "pending"],
+    ["subscription.halted", "halted"],
+    ["subscription.resumed", "active"],
+  ]) {
+    const event = { eventType, providerStatus, eventCreatedAt: baseTime };
+    assert.equal(
+      nextBillingSubscriptionState(initial, event, 7, false),
+      initial,
+    );
+  }
+  const next = nextBillingSubscriptionState(
+    initial,
+    {
+      eventType: "subscription.charged",
+      providerStatus: "active",
+      eventCreatedAt: baseTime,
+    },
+    7,
+    true,
+  );
+  assert.equal(next.status, BillingSubscriptionStatus.ACTIVE);
+  const cancelled = nextBillingSubscriptionState(
+    initial,
+    {
+      eventType: "subscription.cancelled",
+      providerStatus: "cancelled",
+      eventCreatedAt: baseTime,
+    },
+    7,
+    false,
+  );
+  assert.equal(cancelled.status, BillingSubscriptionStatus.CANCELLED);
 });

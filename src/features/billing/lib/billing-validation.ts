@@ -79,6 +79,7 @@ export function nextBillingSubscriptionState(
   current: BillingStateSnapshot,
   event: RazorpaySubscriptionEvent,
   graceDays: number,
+  hasCapturedPayment: boolean,
 ): BillingStateSnapshot {
   if (
     !canApplyRazorpayEvent(
@@ -89,6 +90,27 @@ export function nextBillingSubscriptionState(
     return current;
   }
 
+  const next = providerSubscriptionState(current, event, graceDays);
+  // Leave the event watermark available for an out-of-order first charge.
+  if (
+    !hasCapturedPayment &&
+    (next.status === BillingSubscriptionStatus.ACTIVE ||
+      next.status === BillingSubscriptionStatus.CANCEL_AT_PERIOD_END ||
+      next.status === BillingSubscriptionStatus.GRACE_PERIOD ||
+      next.status === BillingSubscriptionStatus.PAST_DUE ||
+      (current.status === BillingSubscriptionStatus.CHECKOUT_PENDING &&
+        (next.status === BillingSubscriptionStatus.CHECKOUT_PENDING ||
+          next.status === BillingSubscriptionStatus.TRIALING)))
+  )
+    return current;
+  return next;
+}
+
+function providerSubscriptionState(
+  current: BillingStateSnapshot,
+  event: RazorpaySubscriptionEvent,
+  graceDays: number,
+): BillingStateSnapshot {
   const result: BillingStateSnapshot = {
     ...current,
     lastProviderEventCreatedAt: event.eventCreatedAt,
