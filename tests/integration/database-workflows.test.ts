@@ -139,7 +139,10 @@ import {
 } from "@/features/reports/lib/report-repository";
 import { getClinicReportDateRange } from "@/features/reports/lib/report-validation";
 import { createSupabaseTestClient } from "./test-supabase-client";
-import { getClinicBillingPortalData } from "@/features/billing/lib/billing-repository";
+import {
+  getClinicBillingPortalData,
+  cancelClinicSubscriptionAtPeriodEnd,
+} from "@/features/billing/lib/billing-repository";
 import { processRazorpayWebhook } from "@/features/billing/lib/razorpay-webhook";
 import { BillingLimitReachedError } from "@/features/billing/lib/billing-entitlements";
 import {
@@ -1254,7 +1257,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
   await t.test(
     "billing webhooks are idempotent, ordered, and scoped to their clinic",
-    async () => {
+    async (billingTest) => {
       const billingPlan = await prisma.billingPlanVersion.create({
         data: {
           code: `integration-${randomUUID()}`,
@@ -1357,6 +1360,51 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             }),
           ),
           BillingLimitReachedError,
+        );
+
+        await billingTest.test(
+          "a scheduled cancellation preserves unpaid checkout restrictions",
+          async (context) => {
+            const originalId = process.env.RAZORPAY_KEY_ID;
+            const originalSecret = process.env.RAZORPAY_KEY_SECRET;
+            context.after(() => {
+              if (originalId === undefined) delete process.env.RAZORPAY_KEY_ID;
+              else process.env.RAZORPAY_KEY_ID = originalId;
+              if (originalSecret === undefined)
+                delete process.env.RAZORPAY_KEY_SECRET;
+              else process.env.RAZORPAY_KEY_SECRET = originalSecret;
+            });
+            process.env.RAZORPAY_KEY_ID = "rzp_test_fixture";
+            process.env.RAZORPAY_KEY_SECRET = "fixture";
+            context.mock.method(
+              globalThis,
+              "fetch",
+              async (url: string, options: RequestInit) => {
+                assert.equal(
+                  url,
+                  "https://api.razorpay.com/v1/subscriptions/" +
+                    providerSubscriptionB +
+                    "/cancel",
+                );
+                assert.equal(options.method, "POST");
+                return Response.json({
+                  id: providerSubscriptionB,
+                  status: "created",
+                  current_end: null,
+                });
+              },
+            );
+            await cancelClinicSubscriptionAtPeriodEnd(clinicBId);
+            const stored =
+              await freshReader.clinicSubscription.findUniqueOrThrow({
+                where: { id: subscriptionB.id },
+              });
+            assert.equal(stored.cancelAtPeriodEnd, true);
+            assert.equal(
+              stored.status,
+              BillingSubscriptionStatus.CHECKOUT_PENDING,
+            );
+          },
         );
 
         await prisma.billingPayment.create({
