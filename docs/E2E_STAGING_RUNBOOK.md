@@ -47,3 +47,17 @@ The workflow maps the resource test clinic and host to the same validated E2E cl
 - It does not perform real payment transactions, Razorpay production calls, WhatsApp sends, migrations, or production data changes.
 - The test suite is only as reliable as its dedicated environment, accounts, and synthetic data.
 - A skipped test is not a pass. Review the report for passed, failed, and skipped test counts.
+
+## Paid billing walkthrough
+
+Run `node --import tsx scripts/staging-billing-walkthrough.ts` in a trusted interactive environment with Chromium installed (`npx playwright install chromium`). The walkthrough targets the immutable billing preview named in the script. Confirm that its Vercel Preview variables point to staging Supabase and Razorpay Test Mode, and that the test webhook is registered for its reachable `/api/webhooks/razorpay` endpoint. A deployment-protection login, if required, must be resolved before running.
+
+Supply these values through the runner's secret environment:
+
+- `STAGING_DATABASE_URL` and `SUPABASE_CA_CERT` for the staging pooler and its TLS certificate.
+- `STAGING_SUPABASE_ANON_KEY`, `BILLING_TEST_OWNER_EMAIL`, and `BILLING_TEST_OWNER_PASSWORD` for a fresh confirmed synthetic staging user with no clinic or prior trial.
+- `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` for the staging merchant's test account.
+
+The browser registers a new clinic, verifies six prices and enrolls in Starter. The runner creates a synthetic patient and advances only its own trial dates to exercise expiry immediately. When the separate Razorpay window opens, complete the **test** payment. The runner checks the processed webhook and payment record, schedules a Professional upgrade, and requests period-end cancellation. This verifies scheduling; actual renewal and period-end termination require a later provider event.
+
+Each run consumes the synthetic owner's trial. Preserve the clinic for inspection. If a run stops after checkout, inspect the test subscription in Razorpay and cancel it before retrying with a new synthetic owner. Keep credentials and checkout links out of GitHub logs.
