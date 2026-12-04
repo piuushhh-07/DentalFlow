@@ -69,7 +69,7 @@ export async function exerciseCardFreeTrial(ownerId: string, staffId: string) {
         clinicId,
         fullName: "Synthetic trial patient",
         phoneNumber: "9990000123",
-        normalizedPhone: "9990000123",
+        normalizedPhone: "+919990000123",
       },
     });
     const end = new Date(Date.now() - 1);

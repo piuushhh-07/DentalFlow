@@ -1,3 +1,4 @@
+import { rehearsePrivateDocumentRestore } from "./private-document-restore";
 import { exerciseCardFreeTrial } from "./card-free-trial";
 import assert from "node:assert/strict";
 import { randomInt, randomUUID } from "node:crypto";
@@ -3927,6 +3928,18 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       for (const document of storedClaim.documents) {
         verifiedStoragePaths.push(
           await uploadAndVerifyInsuranceDocument(claim.id, document.id),
+        );
+      }
+
+      if (process.env.DENTALFLOW_TEST_LOCAL === "true") {
+        await rehearsePrivateDocumentRestore(
+          clinicAId,
+          claim.id,
+          storedClaim.documents[0].id,
+          verifiedStoragePaths[0],
+          supabaseA,
+          supabaseB,
+          supabaseAnonymous,
         );
       }
 

@@ -1,6 +1,12 @@
 name: Guarded Disposable Supabase Integration
 
 on:
+  pull_request:
+    branches: [master]
+    paths: ["tests/integration/private-document-restore.ts"]
+  push:
+    branches: [master]
+    paths: ["tests/integration/private-document-restore.ts"]
   workflow_dispatch:
     inputs:
       confirm_disposable_target:
@@ -20,7 +26,7 @@ concurrency:
 
 jobs:
   integration:
-    if: ${{ inputs.confirm_disposable_target == 'yes' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/security/keep-insurance-storage-authorizer-private' || github.ref == 'refs/heads/ci/local-supabase-integration' || github.ref == 'refs/heads/fix/local-supabase-no-tls' || github.ref == 'refs/heads/test/insurance-storage-rpc-exposure') }}
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' || inputs.confirm_disposable_target == 'yes' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/security/keep-insurance-storage-authorizer-private' || github.ref == 'refs/heads/ci/local-supabase-integration' || github.ref == 'refs/heads/fix/local-supabase-no-tls' || github.ref == 'refs/heads/test/insurance-storage-rpc-exposure') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
