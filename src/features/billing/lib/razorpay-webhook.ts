@@ -11,6 +11,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import {
   canApplyRazorpayEvent,
+  effectiveRenewalPlan,
   isWebhookClaimAvailable,
   nextBillingSubscriptionState,
 } from "@/features/billing/lib/billing-validation";
@@ -454,14 +455,31 @@ async function applySubscriptionEvent(
               currency: true,
             },
           },
-          pendingPlanVersionId: true,
           pendingPlanChangeAt: true,
-          pendingPlanVersion: { select: { providerPlanId: true } },
+          pendingPlanVersion: {
+            select: {
+              providerPlanId: true,
+              currency: true,
+              amountMinor: true,
+              graceDays: true,
+              id: true,
+            },
+          },
         },
       });
       if (!subscription) throw new UnknownRazorpaySubscriptionError();
 
-      await persistPayment(transaction, event, subscription);
+      const renewalPlan = effectiveRenewalPlan(
+        subscription.pendingPlanVersion,
+        subscription.pendingPlanChangeAt ?? subscription.currentPeriodEnd,
+        providerSubscription.planId,
+        providerSubscription.currentStart,
+      );
+      const planVersion = renewalPlan ?? subscription.planVersion;
+      await persistPayment(transaction, event, {
+        ...subscription,
+        planVersion,
+      });
       if (
         !canApplyRazorpayEvent(
           subscription.lastProviderEventCreatedAt,
@@ -486,18 +504,7 @@ async function applySubscriptionEvent(
           eventCreatedAt: event.eventCreatedAt,
           providerStatus: providerSubscription.status,
         },
-        subscription.planVersion.graceDays,
-      );
-
-      const planChangeEffective = Boolean(
-        subscription.pendingPlanVersionId &&
-        subscription.pendingPlanVersion &&
-        providerSubscription.planId ===
-          subscription.pendingPlanVersion.providerPlanId &&
-        subscription.currentPeriodEnd &&
-        providerSubscription.currentStart &&
-        providerSubscription.currentStart.getTime() >=
-          subscription.currentPeriodEnd.getTime(),
+        planVersion.graceDays,
       );
 
       await transaction.clinicSubscription.updateMany({
@@ -511,9 +518,9 @@ async function applySubscriptionEvent(
         },
         data: {
           status: next.status,
-          ...(planChangeEffective
+          ...(renewalPlan
             ? {
-                planVersionId: subscription.pendingPlanVersionId!,
+                planVersionId: renewalPlan.id,
                 pendingPlanVersionId: null,
                 pendingPlanChangeAt: null,
               }

@@ -275,3 +275,22 @@ export function isWebhookClaimAvailable(
     now.getTime() - processingStartedAt.getTime() >= leaseMs
   );
 }
+
+export function effectiveRenewalPlan<
+  T extends { providerPlanId: string | null },
+>(
+  pending: T | null,
+  effectiveAt: Date | null,
+  providerPlanId: string | null,
+  periodStart: Date | null,
+): T | null {
+  if (
+    !providerPlanId ||
+    pending?.providerPlanId !== providerPlanId ||
+    !effectiveAt ||
+    !periodStart ||
+    periodStart < effectiveAt
+  )
+    return null;
+  return pending;
+}

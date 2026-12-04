@@ -19,6 +19,7 @@ import {
   billingEntitlementsSchema,
   canApplyRazorpayEvent,
   canUsePaidEntitlements,
+  effectiveRenewalPlan,
   hasBillingGracePeriodExpired,
   isWebhookClaimAvailable,
   nextBillingSubscriptionState,
@@ -378,4 +379,40 @@ test("three-tier catalogue validates and progressively unlocks modules", () => {
   assert.equal(enterprise.maxBranches, 3);
   assert.equal(enterprise.features.multiBranchManagement, true);
   assert.equal(enterprise.features.interBranchTransfers, true);
+});
+
+test("renewal uses the scheduled upgrade or downgrade price only at the provider-confirmed boundary", () => {
+  for (const amountMinor of [49900, 99900, 1499900]) {
+    const pending = { providerPlanId: "plan_next", amountMinor };
+    assert.equal(
+      effectiveRenewalPlan(pending, baseTime, "plan_next", baseTime)
+        ?.amountMinor,
+      amountMinor,
+    );
+    assert.equal(
+      effectiveRenewalPlan(
+        pending,
+        baseTime,
+        "plan_next",
+        new Date(+baseTime - 1),
+      ),
+      null,
+    );
+    assert.equal(
+      effectiveRenewalPlan(pending, baseTime, "plan_old", baseTime),
+      null,
+    );
+    assert.equal(
+      effectiveRenewalPlan(pending, null, "plan_next", baseTime),
+      null,
+    );
+    assert.equal(
+      effectiveRenewalPlan(pending, baseTime, "plan_next", null),
+      null,
+    );
+    assert.equal(
+      effectiveRenewalPlan({ providerPlanId: null }, baseTime, null, baseTime),
+      null,
+    );
+  }
 });
