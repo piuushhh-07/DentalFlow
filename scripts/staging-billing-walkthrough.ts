@@ -139,7 +139,7 @@ async function main() {
           clinicId: clinic.id,
           fullName: "Synthetic billing patient",
           phoneNumber: "9990000123",
-          normalizedPhone: "9990000123",
+          normalizedPhone: "+919990000123",
         },
       });
       const end = new Date(Date.now() - 1000);
