@@ -3,10 +3,14 @@ name: Guarded Disposable Supabase Integration
 on:
   pull_request:
     branches: [master]
-    paths: ["tests/integration/private-document-restore.ts"]
+    paths:
+      - "tests/integration/private-document-restore.ts"
+      - "tests/integration/database-workflows.test.ts"
   push:
     branches: [master]
-    paths: ["tests/integration/private-document-restore.ts"]
+    paths:
+      - "tests/integration/private-document-restore.ts"
+      - "tests/integration/database-workflows.test.ts"
   workflow_dispatch:
     inputs:
       confirm_disposable_target:
