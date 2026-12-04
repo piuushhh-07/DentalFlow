@@ -10,7 +10,6 @@ import { z } from "zod";
 
 import { prisma } from "@/lib/db/prisma";
 import {
-  canApplyRazorpayEvent,
   effectiveRenewalPlan,
   isWebhookClaimAvailable,
   nextBillingSubscriptionState,
@@ -448,6 +447,11 @@ async function applySubscriptionEvent(
           graceUntil: true,
           cancelAtPeriodEnd: true,
           lastProviderEventCreatedAt: true,
+          payments: {
+            where: { status: BillingPaymentStatus.SUCCEEDED },
+            select: { id: true },
+            take: 1,
+          },
           planVersion: {
             select: {
               graceDays: true,
@@ -480,32 +484,19 @@ async function applySubscriptionEvent(
         ...subscription,
         planVersion,
       });
-      if (
-        !canApplyRazorpayEvent(
-          subscription.lastProviderEventCreatedAt,
-          event.eventCreatedAt,
-        )
-      ) {
-        return;
-      }
-
       const next = nextBillingSubscriptionState(
-        {
-          status: subscription.status,
-          currentPeriodStart: subscription.currentPeriodStart,
-          currentPeriodEnd: subscription.currentPeriodEnd,
-          trialEndsAt: subscription.trialEndsAt,
-          graceUntil: subscription.graceUntil,
-          cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
-          lastProviderEventCreatedAt: subscription.lastProviderEventCreatedAt,
-        },
+        subscription,
         {
           eventType: event.eventType,
           eventCreatedAt: event.eventCreatedAt,
           providerStatus: providerSubscription.status,
         },
         planVersion.graceDays,
+        // persistPayment has already validated and recorded this charge in this transaction.
+        event.eventType === "subscription.charged" ||
+          subscription.payments.length > 0,
       );
+      if (next === subscription) return;
 
       await transaction.clinicSubscription.updateMany({
         where: {
