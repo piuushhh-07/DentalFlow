@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { Prisma } from "@prisma/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { prisma } from "@/lib/db/prisma";
+import { createSupabaseTestClient } from "./test-supabase-client";
+
+// Called only for a document generated and verified by this integration run.
+export async function rehearsePrivateDocumentRestore(
+  clinicId: string,
+  claimId: string,
+  id: string,
+  path: string,
+  owner: SupabaseClient,
+  otherClinic: SupabaseClient,
+  anonymous: SupabaseClient,
+) {
+  const api = new URL(process.env.DENTALFLOW_TEST_SUPABASE_URL!);
+  const db = new URL(process.env.DATABASE_URL!);
+  const local = new Set(["localhost", "127.0.0.1", "[::1]"]);
+  assert.equal(process.env.DENTALFLOW_TEST_LOCAL, "true");
+  assert.ok(local.has(api.hostname) && local.has(db.hostname));
+  const key = process.env.LOCAL_SUPABASE_SERVICE_ROLE_KEY;
+  assert.ok(key, "Local recovery role is required");
+  const bucket = "dentalflow-insurance-private";
+  const recovery = createSupabaseTestClient(api.origin, key).storage.from(
+    bucket,
+  );
+  const document = await prisma.insuranceDocument.findUniqueOrThrow({
+    where: { id, clinicId, claimId },
+  });
+  assert.equal(document.storagePath, path);
+  assert.ok(path.startsWith(`${clinicId}/${claimId}/${id}/`));
+  const backup = await owner.storage.from(bucket).download(path);
+  assert.equal(backup.error, null);
+  assert.ok(backup.data);
+  const bytes = Buffer.from(await backup.data.arrayBuffer());
+  assert.ok(bytes.length);
+  const removed = await recovery.remove([path]);
+  assert.equal(removed.error, null);
+  assert.equal(removed.data?.length, 1);
+  assert.ok((await recovery.download(path)).error);
+  await prisma.insuranceDocument.delete({
+    where: { id, clinicId, claimId, storagePath: path },
+  });
+  assert.equal(
+    await prisma.insuranceDocument.findUnique({ where: { id } }),
+    null,
+  );
+
+  const uploaded = await recovery.upload(path, bytes, {
+    contentType: "application/pdf",
+    upsert: false,
+  });
+  assert.equal(uploaded.error, null);
+  assert.ok(
+    (await owner.storage.from(bucket).download(path)).error,
+    "Unlinked restored bytes must remain private",
+  );
+  assert.equal(document.extractionData, null);
+  assert.equal(document.extractionIssues, null);
+  const restored = await prisma.insuranceDocument.create({
+    data: {
+      ...document,
+      extractionData: Prisma.DbNull,
+      extractionIssues: Prisma.DbNull,
+    },
+  });
+  assert.deepEqual(restored, document);
+  const read = await owner.storage.from(bucket).download(path);
+  assert.equal(read.error, null);
+  assert.ok(read.data);
+  assert.deepEqual(Buffer.from(await read.data.arrayBuffer()), bytes);
+  for (const client of [otherClinic, anonymous]) {
+    const denied = await client.storage.from(bucket).download(path);
+    assert.ok(denied.error && !denied.data);
+  }
+}
