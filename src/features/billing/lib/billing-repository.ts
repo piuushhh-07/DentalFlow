@@ -576,19 +576,38 @@ export async function cancelClinicSubscriptionAtPeriodEnd(
     subscription.providerSubscriptionId,
     true,
   );
-  const isCancelled = providerResult.status === "cancelled";
-  await prisma.clinicSubscription.updateMany({
-    where: { id: subscription.id, clinicId },
-    data: {
-      status: isCancelled
-        ? BillingSubscriptionStatus.CANCELLED
-        : BillingSubscriptionStatus.CANCEL_AT_PERIOD_END,
-      cancelAtPeriodEnd: !isCancelled,
-      cancelledAt: isCancelled ? new Date() : null,
-      currentPeriodStart: providerResult.currentPeriodStart ?? undefined,
-      currentPeriodEnd: providerResult.currentPeriodEnd ?? undefined,
-    },
-  });
+  const where = {
+    id: subscription.id,
+    clinicId,
+    status: { in: [...CURRENT_STATUSES] },
+  };
+  if (providerResult.status === "cancelled") {
+    await prisma.clinicSubscription.updateMany({
+      where,
+      data: {
+        status: BillingSubscriptionStatus.CANCELLED,
+        cancelAtPeriodEnd: false,
+        cancelledAt: new Date(),
+      },
+    });
+    return;
+  }
+
+  // Keep pending, paused and grace states on their existing access rules.
+  await prisma.$transaction([
+    prisma.clinicSubscription.updateMany({
+      where,
+      data: { cancelAtPeriodEnd: true },
+    }),
+    prisma.clinicSubscription.updateMany({
+      where: {
+        id: subscription.id,
+        clinicId,
+        status: BillingSubscriptionStatus.ACTIVE,
+      },
+      data: { status: BillingSubscriptionStatus.CANCEL_AT_PERIOD_END },
+    }),
+  ]);
 }
 
 export async function getClinicBillingUsage(clinicId: string) {

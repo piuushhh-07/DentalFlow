@@ -250,11 +250,22 @@ test("grace expiry is detected only after the configured deadline", () => {
 
 test("cancellation preserves scheduled-period access but ends access when final", () => {
   const periodEnd = new Date(baseTime.getTime() + 3 * 24 * 60 * 60 * 1000);
-  const scheduled = snapshot({
-    status: BillingSubscriptionStatus.CANCEL_AT_PERIOD_END,
-    currentPeriodEnd: periodEnd,
-    cancelAtPeriodEnd: true,
-  });
+  const scheduled = {
+    ...snapshot({
+      status: BillingSubscriptionStatus.CANCEL_AT_PERIOD_END,
+      currentPeriodEnd: periodEnd,
+      cancelAtPeriodEnd: true,
+    }),
+    payments: [{ id: "fixture" }],
+  };
+  assert.equal(
+    canUsePaidEntitlements({ ...scheduled, payments: [] }, baseTime),
+    false,
+  );
+  assert.equal(
+    canUsePaidEntitlements({ ...scheduled, currentPeriodEnd: null }, baseTime),
+    false,
+  );
   assert.equal(canUsePaidEntitlements(scheduled, baseTime), true);
   assert.equal(canUsePaidEntitlements(scheduled, periodEnd), false);
 

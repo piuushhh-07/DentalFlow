@@ -226,7 +226,7 @@ export async function cancelRazorpaySubscription(
       { cancel_at_cycle_end: cancelAtCycleEnd },
     ),
   );
-  if (!result.success) {
+  if (!result.success || result.data.id !== providerSubscriptionId) {
     throw new Error("The billing provider returned an invalid cancellation.");
   }
 

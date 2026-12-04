@@ -55,6 +55,11 @@ async function getCurrentEntitlements(
       trialEndsAt: true,
       trialStartedAt: true,
       providerSubscriptionId: true,
+      payments: {
+        where: { status: "SUCCEEDED" },
+        take: 1,
+        select: { id: true },
+      },
       graceUntil: true,
       planVersion: { select: { entitlements: true } },
     },

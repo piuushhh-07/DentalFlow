@@ -256,6 +256,7 @@ export function canUsePaidEntitlements(
       > & {
         trialStartedAt?: Date | null;
         providerSubscriptionId?: string | null;
+        payments?: ReadonlyArray<{ id: string }>;
       })
     | null,
   now = new Date(),
@@ -265,8 +266,13 @@ export function canUsePaidEntitlements(
   switch (subscription.status) {
     case BillingSubscriptionStatus.TRIALING:
       return remainingTrialDays(subscription, now) > 0;
-    case BillingSubscriptionStatus.ACTIVE:
     case BillingSubscriptionStatus.CANCEL_AT_PERIOD_END:
+      return Boolean(
+        subscription.payments?.length &&
+        subscription.currentPeriodEnd &&
+        subscription.currentPeriodEnd > now,
+      );
+    case BillingSubscriptionStatus.ACTIVE:
       return (
         subscription.currentPeriodEnd === null ||
         subscription.currentPeriodEnd > now
