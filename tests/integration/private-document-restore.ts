@@ -66,6 +66,27 @@ export async function rehearsePrivateDocumentRestore(
     },
   });
   assert.deepEqual(restored, document);
+  const replacement = Buffer.concat([bytes, Buffer.from("\n% overwrite test")]);
+  const duplicate = await recovery.upload(path, replacement, {
+    contentType: "application/pdf",
+    upsert: false,
+  });
+  assert.ok(duplicate.error, "Recovery must not overwrite an existing object");
+  for (const client of [owner, otherClinic, anonymous]) {
+    const overwrite = await client.storage
+      .from(bucket)
+      .upload(path, replacement, {
+        contentType: "application/pdf",
+        upsert: true,
+      });
+    assert.ok(overwrite.error, "Recovered documents must reject upserts");
+  }
+  assert.deepEqual(
+    await prisma.insuranceDocument.findUniqueOrThrow({
+      where: { id, clinicId, claimId },
+    }),
+    document,
+  );
   const read = await owner.storage.from(bucket).download(path);
   assert.equal(read.error, null);
   assert.ok(read.data);
