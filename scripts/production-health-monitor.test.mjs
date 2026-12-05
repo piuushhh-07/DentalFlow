@@ -97,7 +97,7 @@ test("does not follow redirects", async () => {
       },
       log: () => {},
     }),
-    /redirect rejected/,
+    /\/api\/health\/live \(request failed\)/,
   );
   assert.equal(redirectMode, "error");
 });
@@ -117,8 +117,23 @@ test("aborts a health request that exceeds its timeout", async () => {
         }),
       log: () => {},
     }),
-    /request aborted/,
+    /\/api\/health\/live \(timeout\)/,
   );
+});
+
+test("does not expose arbitrary transport errors or invalid base URLs", async () => {
+  for (const baseUrl of ["https://dentalflow.example", "invalid-secret-url"]) {
+    await assert.rejects(
+      runProductionHealthChecks({
+        baseUrl,
+        fetchImpl: async () => {
+          throw new Error("synthetic private transport detail");
+        },
+        log: () => {},
+      }),
+      { message: "/api/health/live (request failed)." },
+    );
+  }
 });
 
 test("requires an explicit production base URL", async () => {
