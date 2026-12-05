@@ -7,6 +7,8 @@ import { DENTALFLOW_COMMERCIAL_PLANS } from "../src/features/billing/lib/billing
 import { TRIAL_DURATION } from "../src/features/billing/lib/trial-window";
 import { isRazorpayCheckoutUrl } from "../src/features/billing/lib/razorpay-signature";
 
+import { matchesCapturedCharge } from "./staging-charge-evidence";
+
 function required(key: string) {
   const value = process.env[key];
   if (!value) throw new Error(`Missing ${key}`);
@@ -200,26 +202,8 @@ async function main() {
       await checkout.goto(url);
       await expect
         .poll(
-          () =>
-            db.billingWebhookEvent.count({
-              where: {
-                status: "PROCESSED",
-                eventType: {
-                  in: ["subscription.activated", "subscription.charged"],
-                },
-                payload: {
-                  path: ["subscription", "id"],
-                  equals: providerId,
-                },
-              },
-            }),
-          { timeout: 600000, intervals: [5000] },
-        )
-        .toBeGreaterThan(0);
-      await expect
-        .poll(
-          () =>
-            db.billingPayment.count({
+          async () => {
+            const receipt = await db.billingPayment.findFirst({
               where: {
                 clinicId: clinic.id,
                 subscriptionId: paid.id,
@@ -227,10 +211,55 @@ async function main() {
                 amountMinor: 49900,
                 currency: "INR",
               },
-            }),
-          { timeout: 120000 },
+              select: {
+                providerPaymentId: true,
+                amountMinor: true,
+                currency: true,
+              },
+            });
+            if (!receipt) return false;
+            const charge = await db.billingWebhookEvent.findFirst({
+              where: {
+                status: "PROCESSED",
+                eventType: "subscription.charged",
+                AND: [
+                  {
+                    payload: {
+                      path: ["subscription", "id"],
+                      equals: providerId,
+                    },
+                  },
+                  {
+                    payload: {
+                      path: ["payment", "id"],
+                      equals: receipt.providerPaymentId,
+                    },
+                  },
+                ],
+              },
+              select: { payload: true },
+            });
+            return matchesCapturedCharge(charge?.payload, providerId, receipt);
+          },
+          { timeout: 600000, intervals: [5000] },
         )
-        .toBeGreaterThan(0);
+        .toBe(true);
+      const active = await db.clinicSubscription.findFirstOrThrow({
+        where: {
+          id: paid.id,
+          clinicId: clinic.id,
+          providerSubscriptionId: providerId,
+          status: "ACTIVE",
+        },
+        select: { planVersion: { select: { code: true, entitlements: true } } },
+      });
+      const starter = DENTALFLOW_COMMERCIAL_PLANS.find(
+        (plan) => plan.code === "STARTER_MONTHLY",
+      )!;
+      assert.equal(active.planVersion.code, starter.code);
+      assert.deepEqual(active.planVersion.entitlements, starter.entitlements);
+      await page.goto(home);
+      await expect(page).toHaveURL(home);
       await page.goto(home + "/billing");
       await expect(
         page.getByRole("heading", { name: "Recent billing records" }),
