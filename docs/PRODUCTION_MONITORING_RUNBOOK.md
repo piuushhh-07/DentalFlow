@@ -44,7 +44,7 @@ When readiness returns HTTP 503, look for `[database-readiness]` in the deployme
 
 Do not add secrets, project references, connection details, patient identifiers, or raw provider payloads to either response. Liveness is intentionally public and returns no internal diagnostics.
 
-A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, is included as a no-cost synthetic monitor. It is merged to the default branch and is configured to check the public liveness and PostgreSQL readiness contracts every 15 minutes; it can also be started manually. Repository run history currently proves one successful manual execution, but no scheduled execution was found in the latest 100 runs at the time of this check. A failed check produces a failed GitHub Actions run. This is not equivalent to a verified paging system: email/push delivery depends on repository notification settings and has not been tested. The workflow does not send patient data or secrets.
+A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, is included as a no-cost synthetic monitor. It is merged to the default branch and is configured to check the public liveness and PostgreSQL readiness contracts every 15 minutes; it can also be started manually. Repository run history now proves manual, scheduled, and post-merge executions. The latest checked scheduled and post-merge runs both returned HTTP 200 for liveness and readiness. A failed check produces a failed GitHub Actions run. This is not equivalent to a verified paging system: email/push delivery depends on repository notification settings and has not been tested. The workflow does not send patient data or secrets.
 
 ### Latest repository verification — 2026-12-03
 
@@ -55,6 +55,12 @@ A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, is
 - The production health monitor has one verified manual run: [47062506669](https://github.com/piuushhh-07/DentalFlow/actions/runs/47062506669), successful. No scheduled execution was present in the repository's latest 100 workflow runs at the time of this check.
 - PR #339 refreshed the roadmap evidence for PR #337 and #338; its PR CI [47083766294](https://github.com/piuushhh-07/DentalFlow/actions/runs/47083766294) passed. Its post-merge master CI is tracked separately.
 - Alert routing, responder acknowledgement, dependency-specific Auth/Storage/payment/job signals, and tabletop rehearsal remain unverified. A successful GitHub Actions run is not proof of alert delivery.
+
+### Evidence refresh — 2026-12-05
+
+- Scheduled run [47521470260](https://github.com/piuushhh-07/DentalFlow/actions/runs/47521470260) returned HTTP 200 for both health endpoints at 12:47 UTC.
+- Post-merge monitor [47536960213](https://github.com/piuushhh-07/DentalFlow/actions/runs/47536960213) for PR #362 returned HTTP 200 for both endpoints at 15:34 UTC. Master CI [47536960211](https://github.com/piuushhh-07/DentalFlow/actions/runs/47536960211) passed.
+- These successful samples demonstrate execution and point-in-time availability, not uninterrupted availability or verified alert receipt.
 
 ## 3. Dependency inventory and required signals
 
@@ -85,6 +91,18 @@ Use the following as starting thresholds for an approved monitoring provider. Tu
 Alert only on aggregated, low-cardinality signals. Never include email addresses, patient or clinic IDs, document paths, authorization headers, payment identifiers, request bodies, or full exception payloads in notification text.
 
 **Provider and routing status:** No monitoring provider, paid add-on, alert destination, or responder address was configured or changed during this audit. The intended responder and backup responder are TBD. Synthetic alert receipt is therefore NOT VERIFIED.
+
+### Guarded synthetic notification drill
+
+The separate `.github/workflows/production-alert-drill.yml` workflow is manual-only, defaults to no execution, and permits the drill only on master after explicit confirmation. It intentionally fails a clearly labeled synthetic job without calling production, loading application code, accessing secrets, or modifying data. It is not a required PR check or an availability incident.
+
+1. Confirm the intended primary responder and their GitHub Actions failure-notification settings. Agree on a test window.
+2. Open Actions, select **Synthetic production alert drill**, choose master, and explicitly enable `confirm_drill`.
+3. Confirm the expected failed synthetic run and ask the intended responder to acknowledge receipt through the approved support channel.
+4. Record the run URL, dispatch time, receipt time, acknowledgement time, and responder role. Do not record private contact information or credentials.
+5. If no notification arrives, record delivery as unverified and correct routing before repeating the drill.
+
+This drill has not been dispatched. A failed synthetic job alone does not prove notification delivery or third-party monitoring coverage.
 
 ## 5. Incident severity and response
 
