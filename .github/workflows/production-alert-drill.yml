@@ -1,0 +1,30 @@
+name: Synthetic production alert drill
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_drill:
+        description: Intentionally fail a synthetic job to test notifications
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: synthetic-production-alert-drill
+  cancel-in-progress: false
+
+jobs:
+  alert-drill:
+    if: github.ref == 'refs/heads/master' && inputs.confirm_drill
+    name: Intentional synthetic failure (not a production outage)
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Emit synthetic failure
+        run: |
+          echo 'Synthetic notification drill; no production requests were made.'
+          echo 'A failed result is expected. Verify receipt with the intended responder.'
+          exit 1
