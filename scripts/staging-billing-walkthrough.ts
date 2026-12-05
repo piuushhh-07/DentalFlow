@@ -8,6 +8,7 @@ import { TRIAL_DURATION } from "../src/features/billing/lib/trial-window";
 import { isRazorpayCheckoutUrl } from "../src/features/billing/lib/razorpay-signature";
 
 import { matchesCapturedCharge } from "./staging-charge-evidence";
+import { verifyStagingWebhookReceiver } from "./staging-webhook-preflight";
 
 function required(key: string) {
   const value = process.env[key];
@@ -31,6 +32,7 @@ async function main() {
   ).toString("base64");
   const email = required("BILLING_TEST_OWNER_EMAIL");
   const password = required("BILLING_TEST_OWNER_PASSWORD");
+  await verifyStagingWebhookReceiver();
   const supabase = createClient(
     `https://${project}.supabase.co`,
     required("STAGING_SUPABASE_ANON_KEY"),
