@@ -24,9 +24,8 @@ test("reports current only when all expected migrations are completed", () => {
     duplicates: 0,
   });
   assert.equal(assessMigrationLedger(expected, []).status, "pending");
-  assert.deepEqual(assessMigrationLedger(expected, [row(expected[0])]).pending, [
-    expected[1],
-  ]);
+  const partial = assessMigrationLedger(expected, [row(expected[0])]);
+  assert.deepEqual(partial.pending, [expected[1]]);
 });
 
 test("blocks unfinished, unexpected and duplicate completed records", () => {
