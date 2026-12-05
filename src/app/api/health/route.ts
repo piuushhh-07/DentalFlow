@@ -14,8 +14,8 @@ export async function GET() {
         return transaction.$queryRaw`SELECT 1`;
       },
       {
-        maxWait: 1_000,
-        timeout: 4_000,
+        maxWait: 3_000,
+        timeout: 2_000,
       },
     );
   });
