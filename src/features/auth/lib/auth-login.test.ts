@@ -189,7 +189,8 @@ test("does not clear a session when profile persistence succeeds", async () => {
 });
 
 test("redacts unrecognized auth names, codes and invalid status values", () => {
-  const error = Object.assign(new AuthApiError("private message", 401), {
+  const error = new AuthApiError("private message", 401, "invalid_credentials");
+  Object.assign(error, {
     name: "private@example.com",
     code: "private@example.com",
     status: 999,
