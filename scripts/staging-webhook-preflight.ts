@@ -20,6 +20,6 @@ export async function verifyStagingWebhookReceiver(request = fetch) {
     !("error" in payload) ||
     payload.error !== "Invalid webhook signature."
   ) {
-    throw new Error("Staging webhook receiver returned an unexpected response.");
+    throw new Error("Staging webhook receiver: unexpected response.");
   }
 }
