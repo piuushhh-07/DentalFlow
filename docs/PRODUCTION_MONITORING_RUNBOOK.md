@@ -36,9 +36,9 @@ These are source counts only; log contents were not exported. Counts do not esta
 ## 2. Health endpoints
 
 - **Endpoint:** `GET /api/health/live`; **Purpose:** Process liveness; returns a minimal `ok` response when the route can execute; **Dependency coverage:** No external dependency
-- **Endpoint:** `GET /api/health`; **Purpose:** Existing readiness probe; **Dependency coverage:** PostgreSQL query only; 1-second acquisition, 4-second transaction and 5-second response limits
+- **Endpoint:** `GET /api/health`; **Purpose:** Existing readiness probe; **Dependency coverage:** PostgreSQL query only; 3-second acquisition, 2-second transaction and 5-second response limits
 
-The liveness endpoint deliberately does not query the database, Supabase Auth, Storage, Razorpay, or email. It must not be used as a dependency-health signal. The readiness endpoint currently checks only PostgreSQL. It limits transaction acquisition to one second, the database transaction to four seconds, and the public response to five seconds; failures return a generic degraded response without exposing database error details.
+The liveness endpoint deliberately does not query the database, Supabase Auth, Storage, Razorpay, or email. It must not be used as a dependency-health signal. The readiness endpoint currently checks only PostgreSQL. It limits transaction acquisition to three seconds, the database transaction to two seconds, and the public response to five seconds; failures return a generic degraded response without exposing database error details.
 
 When readiness returns HTTP 503, look for `[database-readiness]` in the deployment's runtime logs at the time of the request. `outcome=deadline` means the five-second application deadline elapsed. `outcome=probe_error` means the probe rejected first. `transactionStarted` records whether Prisma entered the transaction callback before the failure, and `elapsedMs` covers the entire probe. A failure before the callback can occur during initialization, connection setup, or transaction acquisition. For probe errors, `category` maps recognized top-level driver and Prisma codes to fixed labels. The `transaction` category covers multiple transaction failures, and `unclassified` means the code was absent or unrecognized. Correlate the category and callback timing with pooler metrics before attributing a failure to saturation.
 
@@ -48,7 +48,7 @@ A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, is
 
 ### Latest repository verification — 2026-12-03
 
-- PR #333 is merged at `ae642961d4849d769b204a0328cacf599a5b45e0`. Its readiness endpoint now bounds PostgreSQL acquisition (1 second), transaction execution (4 seconds), and the public response (5 seconds).
+- PR #333 is merged at `ae642961d4849d769b204a0328cacf599a5b45e0`. At that revision the readiness endpoint bounded PostgreSQL acquisition (1 second), transaction execution (4 seconds), and the public response (5 seconds).
 - PR validation run [47067377509](https://github.com/piuushhh-07/DentalFlow/actions/runs/47067377509) completed successfully, including unit tests, typecheck, lint, Prisma validation, formatting, and build.
 - Post-merge master CI run [47076311177](https://github.com/piuushhh-07/DentalFlow/actions/runs/47076311177) completed successfully.
 - PR #338 adds unit coverage for liveness/readiness contracts, HTTP failures, incomplete payloads, redirects, request timeouts, and missing monitor configuration. PR CI [47081190902](https://github.com/piuushhh-07/DentalFlow/actions/runs/47081190902) and dependency audit [47081191006](https://github.com/piuushhh-07/DentalFlow/actions/runs/47081191006) passed.
