@@ -47,7 +47,7 @@ Do not point these commands at a hosted database. In particular, `db:migrate:dep
 
 ### Synthetic archive restore
 
-Run `bash scripts/rehearse-database-restore.sh` from the repository root after installing the locked dependencies. The script starts PostgreSQL 17 inside a temporary Docker container with external networking disabled. It creates two synthetic clinics from the application schema, writes a custom-format archive, restores into an empty database, and compares patient identities, clinic ownership and trial claims against the source. The GitHub Actions **Synthetic database restore** workflow runs this check when the drill changes and supports manual runs.
+Run `bash scripts/rehearse-database-restore.sh` from the repository root after installing the locked dependencies. The script starts PostgreSQL 17 inside a temporary Docker container with external networking disabled. It creates two synthetic clinics from the application schema, writes a custom-format archive, restores into an empty database, and compares patient identities, clinic ownership and trial claims against the source. It also compares the public-schema constraint and index definitions and validation flags, failing if either inventory is empty or the restored catalog differs. The GitHub Actions **Synthetic database restore** workflow runs this check when the drill changes and supports manual runs.
 
 This measures recovery of a small PostgreSQL dataset. Hosted migrations, Supabase Auth, private object bytes, production retention and recovery time at production volume require separate drills.
 
