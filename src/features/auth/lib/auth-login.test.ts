@@ -187,3 +187,39 @@ test("does not clear a session when profile persistence succeeds", async () => {
   assert.deepEqual(result, { status: "saved" });
   assert.equal(cleanupCalls, 0);
 });
+
+test("redacts unrecognized auth names, codes and invalid status values", () => {
+  const error = new AuthApiError("private message", 401, "invalid_credentials");
+  Object.assign(error, {
+    name: "private@example.com",
+    code: "private@example.com",
+    status: 999,
+  });
+
+  assert.deepEqual(getSafeAuthErrorMetadata(error), {
+    name: "AuthApiError",
+    code: "none",
+    status: "none",
+  });
+  const unexpected = Object.assign(new Error("private message"), {
+    name: "private@example.com",
+  });
+  assert.deepEqual(getSafeAuthErrorMetadata(unexpected), {
+    name: "Error",
+    code: "none",
+    status: "none",
+  });
+});
+
+test("preserves recognized rate-limit metadata without provider messages", () => {
+  const error = new AuthApiError(
+    "Private provider response",
+    429,
+    "over_request_rate_limit",
+  );
+  assert.deepEqual(getSafeAuthErrorMetadata(error), {
+    name: "AuthApiError",
+    code: "over_request_rate_limit",
+    status: 429,
+  });
+});
