@@ -68,8 +68,30 @@ test("failure telemetry distinguishes the deadline and transaction entry without
     assert.ok(Number.isInteger(fields.elapsedMs) && fields.elapsedMs >= 0);
     assert.deepEqual(fields, {
       outcome,
+      ...(outcome === "probe_error" ? { category: "unclassified" } : {}),
       transactionStarted,
       elapsedMs: fields.elapsedMs,
     });
+  }
+});
+
+test("probe error categories only report recognized codes as fixed labels", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  for (const [code, category] of [
+    ["28P01", "authentication"],
+    ["P1001", "connection"],
+    ["ETIMEDOUT", "connection_timeout"],
+    ["P2024", "pool_timeout"],
+    ["P2028", "transaction"],
+    ["CERT_HAS_EXPIRED", "certificate"],
+    ["private-provider-value", "unclassified"],
+  ]) {
+    const result = await evaluateReadiness(async () => {
+      throw Object.assign(new Error("private-message"), { code });
+    });
+    assert.equal(result.status, 503);
+    const fields = warn.mock.calls.at(-1)?.arguments[1];
+    assert.equal(fields.category, category);
+    assert.doesNotMatch(JSON.stringify([fields, result]), /private-/);
   }
 });
