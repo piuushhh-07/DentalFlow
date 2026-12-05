@@ -138,6 +138,24 @@ The drill passes only when:
 
 Any missing evidence, failed relationship check, RLS regression, missing object bytes, or objective miss is a **FAIL**. Do not mark disaster recovery verified based only on the presence of a backup or a healthy project status.
 
+### Read-only migration ledger comparison
+
+From the intended project's authorized SQL console, export the result of this read-only query as a JSON array:
+
+```sql
+SELECT migration_name, finished_at, rolled_back_at
+FROM public."_prisma_migrations"
+ORDER BY migration_name;
+```
+
+Use a current, trusted checkout and run:
+
+```sh
+node scripts/migration-readiness.mjs < migration-ledger.json
+```
+
+The checker does not connect to a database, access credentials, or apply migrations. A nonzero exit indicates pending migrations, incomplete or duplicate records, unexpected active migration names, or invalid input. A current ledger does not verify migration checksums, actual schema contents, the target project's identity, backup readiness, or authorization to deploy. Record the source environment and capture time independently. Keep the exported ledger private; do not commit it.
+
 ## 8. Incident execution guardrails
 
 - Declare the incident and assign one incident lead.
