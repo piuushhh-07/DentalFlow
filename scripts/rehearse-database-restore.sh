@@ -42,11 +42,42 @@ snapshot() {
     JOIN billing_trial_claims t ON t."clinicId" = c.id AND t."ownerId" = m."userId"
     ORDER BY c.id'
 }
+catalog_snapshot() {
+  psql_in "$1" -At <<'SQL'
+SELECT jsonb_build_array('constraint', tbl.relname, con.conname,
+                         con.contype, pg_get_constraintdef(con.oid),
+                         con.convalidated, con.condeferrable, con.condeferred)::text
+FROM pg_constraint con
+JOIN pg_class tbl ON tbl.oid = con.conrelid
+JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+WHERE ns.nspname = 'public'
+ORDER BY tbl.relname, con.conname;
+
+SELECT jsonb_build_array('index', tbl.relname, idx.relname,
+                         pg_get_indexdef(idx.oid), i.indisunique,
+                         i.indisprimary, i.indisvalid, i.indisready)::text
+FROM pg_index i
+JOIN pg_class tbl ON tbl.oid = i.indrelid
+JOIN pg_class idx ON idx.oid = i.indexrelid
+JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+WHERE ns.nspname = 'public'
+ORDER BY tbl.relname, idx.relname;
+SQL
+}
+
 expected=$(snapshot source_clinic)
 [[ $(wc -l <<< "$expected") -eq 2 ]]
+expected_catalog=$(catalog_snapshot source_clinic)
+grep -q '^\["constraint",' <<< "$expected_catalog"
+grep -q '^\["index",' <<< "$expected_catalog"
 docker exec "$container" pg_dump -U postgres -Fc -f /tmp/synthetic-clinics.dump source_clinic
 start=$SECONDS
 docker exec "$container" pg_restore -U postgres --exit-on-error --single-transaction -d restored_clinic /tmp/synthetic-clinics.dump
 actual=$(snapshot restored_clinic)
 [[ "$actual" == "$expected" ]]
-echo "Recovered and matched both synthetic clinics, patients, owner memberships and trial claims in $((SECONDS - start))s."
+actual_catalog=$(catalog_snapshot restored_clinic)
+if [[ "$actual_catalog" != "$expected_catalog" ]]; then
+  echo 'Restored constraints or indexes differ from the source.' >&2
+  exit 1
+fi
+echo "Recovered both synthetic clinics and matched rows, constraints and indexes in $((SECONDS - start))s."
