@@ -28,11 +28,17 @@ export async function runProductionHealthChecks({
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const response = await fetchImpl(new URL(check.path, baseUrl), {
-        headers: { accept: "application/json" },
-        redirect: "error",
-        signal: controller.signal,
-      });
+      let response;
+      try {
+        response = await fetchImpl(new URL(check.path, baseUrl), {
+          headers: { accept: "application/json" },
+          redirect: "error",
+          signal: controller.signal,
+        });
+      } catch {
+        const reason = controller.signal.aborted ? "timeout" : "request failed";
+        throw new Error(`${check.path} (${reason}).`);
+      }
       const body = await response.json().catch(() => null);
 
       if (!response.ok || !check.expected(body)) {
