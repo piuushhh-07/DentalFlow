@@ -46,17 +46,43 @@ export function classifySignInResult(
   return "unavailable";
 }
 
+const safeAuthErrorCodes = new Set([
+  "invalid_credentials",
+  "email_not_confirmed",
+  "unexpected_failure",
+  "over_request_rate_limit",
+  "over_email_send_rate_limit",
+  "request_timeout",
+  "session_not_found",
+  "refresh_token_not_found",
+  "weak_password",
+]);
+
 export function getSafeAuthErrorMetadata(error: unknown) {
   if (error instanceof AuthError) {
+    const code =
+      error.code && safeAuthErrorCodes.has(error.code) ? error.code : "none";
+    const status = error.status;
     return {
-      name: error.name,
-      code: error.code ?? "none",
-      status: error.status ?? "none",
+      name: error instanceof AuthApiError ? "AuthApiError" : "AuthError",
+      code,
+      status:
+        typeof status === "number" &&
+        Number.isInteger(status) &&
+        status >= 100 &&
+        status <= 599
+          ? status
+          : "none",
     };
   }
 
   return {
-    name: error instanceof Error ? error.name : "UnknownError",
+    name:
+      error instanceof TypeError
+        ? "TypeError"
+        : error instanceof Error
+          ? "Error"
+          : "UnknownError",
     code: "none",
     status: "none",
   };
