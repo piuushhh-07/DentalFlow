@@ -385,6 +385,18 @@ async function persistPayment(
     // A captured payment is final. Replays must not change subscription state
     // or be checked against a later plan's price.
     if (existing.status === BillingPaymentStatus.SUCCEEDED) return true;
+  }
+
+  if (
+    payment.amount !== subscription.planVersion.amountMinor ||
+    payment.currency !== subscription.planVersion.currency
+  ) {
+    throw new InvalidRazorpayPaymentError(
+      "The provider payment amount or currency does not match the subscription plan.",
+    );
+  }
+
+  if (existing) {
     if (paymentStatus === BillingPaymentStatus.SUCCEEDED) {
       await transaction.billingPayment.updateMany({
         where: { id: existing.id, clinicId: subscription.clinicId },
@@ -396,15 +408,6 @@ async function persistPayment(
       });
     }
     return false;
-  }
-
-  if (
-    payment.amount !== subscription.planVersion.amountMinor ||
-    payment.currency !== subscription.planVersion.currency
-  ) {
-    throw new InvalidRazorpayPaymentError(
-      "The provider payment amount or currency does not match the subscription plan.",
-    );
   }
 
   await transaction.billingPayment.create({
