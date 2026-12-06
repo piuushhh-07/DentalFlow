@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,7 +7,8 @@ function validTimestamp(value) {
   return value === null || typeof value === "string";
 }
 
-export function assessMigrationLedger(expectedNames, rows) {
+export function assessMigrationLedger(expectedChecksums, rows) {
+  const expectedNames = [...expectedChecksums.keys()];
   if (!Array.isArray(rows) || expectedNames.length === 0) {
     throw new Error("Invalid migration inventory.");
   }
@@ -15,6 +17,7 @@ export function assessMigrationLedger(expectedNames, rows) {
   let unfinished = 0;
   let unexpected = 0;
   let duplicates = 0;
+  let checksumMismatches = 0;
 
   for (const row of rows) {
     if (
@@ -33,16 +36,25 @@ export function assessMigrationLedger(expectedNames, rows) {
     }
     if (applied.has(row.migration_name)) duplicates += 1;
     applied.add(row.migration_name);
+    if (expected.has(row.migration_name)) {
+      const checksum = expectedChecksums.get(row.migration_name);
+      if (row.checksum !== checksum) checksumMismatches += 1;
+    }
   }
 
   const pending = expectedNames.filter((name) => !applied.has(name)).sort();
-  const blocked = unfinished > 0 || unexpected > 0 || duplicates > 0;
+  const blocked =
+    unfinished > 0 ||
+    unexpected > 0 ||
+    duplicates > 0 ||
+    checksumMismatches > 0;
   return {
     status: blocked ? "blocked" : pending.length ? "pending" : "current",
     pending,
     unfinished,
     unexpected,
     duplicates,
+    checksumMismatches,
   };
 }
 
@@ -57,8 +69,19 @@ if (
     )
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name);
+    const checksums = new Map();
+    for (const name of expected) {
+      const file = new URL(
+        `../prisma/migrations/${name}/migration.sql`,
+        import.meta.url,
+      );
+      const checksum = createHash("sha256")
+        .update(readFileSync(file))
+        .digest("hex");
+      checksums.set(name, checksum);
+    }
     const report = assessMigrationLedger(
-      expected,
+      checksums,
       JSON.parse(readFileSync(0, "utf8")),
     );
     console.log(JSON.stringify(report, null, 2));
