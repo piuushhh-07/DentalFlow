@@ -51,7 +51,8 @@ export async function endAuthSession(
       throw error;
     }
   } catch (error) {
-    console.error("Session termination failed", getSafeAuthErrorMetadata(error));
+    const metadata = getSafeAuthErrorMetadata(error);
+    console.error("Session termination failed", metadata);
     throw new Error("Unable to end the Supabase session.");
   }
 }
