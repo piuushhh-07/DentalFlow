@@ -333,9 +333,9 @@ async function persistPayment(
     clinicId: string;
     planVersion: { amountMinor: number; currency: string };
   },
-): Promise<void> {
+): Promise<boolean> {
   const payment = event.payment;
-  if (!payment) return;
+  if (!payment) return false;
 
   const paymentStatus =
     event.eventType === "subscription.charged"
@@ -344,21 +344,13 @@ async function persistPayment(
           event.eventType === "subscription.halted"
         ? BillingPaymentStatus.FAILED
         : null;
-  if (!paymentStatus) return;
+  if (!paymentStatus) return false;
 
   const expectedProviderStatus =
     paymentStatus === BillingPaymentStatus.SUCCEEDED ? "captured" : "failed";
   if (payment.status !== expectedProviderStatus) {
     throw new InvalidRazorpayPaymentError(
       "The provider payment status does not match the subscription event.",
-    );
-  }
-  if (
-    payment.amount !== subscription.planVersion.amountMinor ||
-    payment.currency !== subscription.planVersion.currency
-  ) {
-    throw new InvalidRazorpayPaymentError(
-      "The provider payment amount or currency does not match the subscription plan.",
     );
   }
 
@@ -390,10 +382,22 @@ async function persistPayment(
         "The provider payment details do not match the existing payment record.",
       );
     }
-    if (
-      paymentStatus === BillingPaymentStatus.SUCCEEDED &&
-      existing.status !== BillingPaymentStatus.SUCCEEDED
-    ) {
+    // A captured payment is final. Replays must not change subscription state
+    // or be checked against a later plan's price.
+    if (existing.status === BillingPaymentStatus.SUCCEEDED) return true;
+  }
+
+  if (
+    payment.amount !== subscription.planVersion.amountMinor ||
+    payment.currency !== subscription.planVersion.currency
+  ) {
+    throw new InvalidRazorpayPaymentError(
+      "The provider payment amount or currency does not match the subscription plan.",
+    );
+  }
+
+  if (existing) {
+    if (paymentStatus === BillingPaymentStatus.SUCCEEDED) {
       await transaction.billingPayment.updateMany({
         where: { id: existing.id, clinicId: subscription.clinicId },
         data: {
@@ -403,7 +407,7 @@ async function persistPayment(
         },
       });
     }
-    return;
+    return false;
   }
 
   await transaction.billingPayment.create({
@@ -425,6 +429,7 @@ async function persistPayment(
           : null,
     },
   });
+  return false;
 }
 
 async function applySubscriptionEvent(
@@ -480,10 +485,11 @@ async function applySubscriptionEvent(
         providerSubscription.currentStart,
       );
       const planVersion = renewalPlan ?? subscription.planVersion;
-      await persistPayment(transaction, event, {
+      const capturedReplay = await persistPayment(transaction, event, {
         ...subscription,
         planVersion,
       });
+      if (capturedReplay) return;
       const next = nextBillingSubscriptionState(
         subscription,
         {
