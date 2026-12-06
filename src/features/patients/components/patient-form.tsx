@@ -155,6 +155,9 @@ export function PatientForm({
             The patient signs in using a verified email magic link.
           </span>
         </label>
+        <p className="mt-2 text-xs text-slate-500">
+          Changing the email requires enabling portal access again.
+        </p>
       </fieldset>
 
       <fieldset className="rounded-xl border border-slate-200 p-4">
