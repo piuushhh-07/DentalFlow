@@ -244,6 +244,7 @@ function subscriptionWebhookBody(
     currency?: string;
   },
   notesClinicId?: string,
+  providerPlanId?: string,
 ): string {
   return JSON.stringify({
     entity: "event",
@@ -253,6 +254,7 @@ function subscriptionWebhookBody(
       subscription: {
         entity: {
           id: providerSubscriptionId,
+          plan_id: providerPlanId,
           status,
           customer_id: `cust_${randomUUID().replaceAll("-", "")}`,
           current_start: Math.floor(createdAt.getTime() / 1000),
@@ -1381,6 +1383,23 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           availableForSale: true,
         },
       });
+      const nextPlan = await prisma.billingPlanVersion.create({
+        data: {
+          code: `integration-renewal-${randomUUID()}`,
+          version: 1,
+          displayName: `${marker} Renewal Plan`,
+          currency: "INR",
+          amountMinor: 75000,
+          interval: BillingInterval.MONTH,
+          intervalCount: 1,
+          totalBillingCycles: 12,
+          trialDays: 0,
+          graceDays: 7,
+          entitlements: { maxPatients: 2 },
+          providerPlanId: `plan_${randomUUID().replaceAll("-", "")}`,
+          availableForSale: true,
+        },
+      });
       const providerSubscriptionA = `sub_${randomUUID().replaceAll("-", "")}`;
       const providerSubscriptionB = `sub_${randomUUID().replaceAll("-", "")}`;
       const trialStartedAt = new Date(Date.now() - 24 * 60 * 60 * 1000);
@@ -1795,8 +1814,64 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           recoveryEventId,
         );
 
-        const cancellationTime = new Date(trialStartedAt.getTime() + 5_000);
-        await submit("subscription.cancelled", "cancelled", 5_000);
+        const renewalTime = new Date(trialStartedAt.getTime() + 5_000);
+        await prisma.clinicSubscription.update({
+          where: { id: subscriptionA.id },
+          data: {
+            pendingPlanVersionId: nextPlan.id,
+            pendingPlanChangeAt: renewalTime,
+          },
+        });
+        assert.ok(nextPlan.providerPlanId);
+        const renewalUpdateId = `evt_${randomUUID().replaceAll("-", "")}`;
+        webhookEventIds.push(renewalUpdateId);
+        await processRazorpayWebhook(
+          renewalUpdateId,
+          subscriptionWebhookBody(
+            "subscription.updated",
+            providerSubscriptionA,
+            "active",
+            renewalTime,
+            undefined,
+            undefined,
+            nextPlan.providerPlanId,
+          ),
+        );
+        const beforeRenewalCharge =
+          await freshReader.clinicSubscription.findUniqueOrThrow({
+            where: { id: subscriptionA.id },
+          });
+        assert.equal(beforeRenewalCharge.planVersionId, billingPlan.id);
+        assert.equal(beforeRenewalCharge.pendingPlanVersionId, nextPlan.id);
+
+        const renewalChargeId = `evt_${randomUUID().replaceAll("-", "")}`;
+        webhookEventIds.push(renewalChargeId);
+        await processRazorpayWebhook(
+          renewalChargeId,
+          subscriptionWebhookBody(
+            "subscription.charged",
+            providerSubscriptionA,
+            "active",
+            renewalTime,
+            {
+              id: `pay_${randomUUID().replaceAll("-", "")}`,
+              status: "captured",
+              amount: 75000,
+            },
+            undefined,
+            nextPlan.providerPlanId,
+          ),
+        );
+        const afterRenewalCharge =
+          await freshReader.clinicSubscription.findUniqueOrThrow({
+            where: { id: subscriptionA.id },
+          });
+        assert.equal(afterRenewalCharge.planVersionId, nextPlan.id);
+        assert.equal(afterRenewalCharge.pendingPlanVersionId, null);
+        assert.equal(afterRenewalCharge.pendingPlanChangeAt, null);
+
+        const cancellationTime = new Date(trialStartedAt.getTime() + 6_000);
+        await submit("subscription.cancelled", "cancelled", 6_000);
         await submit("subscription.activated", "active", 4_500);
 
         const finalA = await getClinicBillingPortalData(clinicAId);
@@ -1806,12 +1881,12 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         assert.equal(finalA.id, subscriptionA.id);
         assert.equal(finalA.status, BillingSubscriptionStatus.CANCELLED);
         assert.ok(await getClinicPatient(clinicAId, patientA.id));
-        assert.equal(finalA.payments.length, 2);
+        assert.equal(finalA.payments.length, 3);
         assert.equal(
           finalA.payments.filter(
             (payment) => payment.status === BillingPaymentStatus.SUCCEEDED,
           ).length,
-          2,
+          3,
         );
         assert.equal(
           finalA.payments.some(
@@ -2125,8 +2200,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         await prisma.clinicSubscription.deleteMany({
           where: { id: { in: [subscriptionA.id, subscriptionB.id] } },
         });
-        await prisma.billingPlanVersion.delete({
-          where: { id: billingPlan.id },
+        await prisma.billingPlanVersion.deleteMany({
+          where: { id: { in: [billingPlan.id, nextPlan.id] } },
         });
         for (const clinicId of [clinicAId, clinicBId]) {
           const planVersionId = fixturePlanVersionIds.get(clinicId);
