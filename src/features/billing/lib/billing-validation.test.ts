@@ -473,3 +473,53 @@ test("an unpaid checkout waits for a captured charge before granting paid or gra
   );
   assert.equal(cancelled.status, BillingSubscriptionStatus.CANCELLED);
 });
+
+test("provider-linked active access requires payment evidence and a future period", () => {
+  const paid = {
+    ...snapshot({
+      status: BillingSubscriptionStatus.ACTIVE,
+      currentPeriodEnd: new Date(baseTime.getTime() + 60_000),
+    }),
+    providerSubscriptionId: "sub_synthetic",
+    payments: [{ id: "synthetic-captured-payment" }],
+  };
+
+  assert.equal(canUsePaidEntitlements(paid, baseTime), true);
+  assert.equal(
+    canUsePaidEntitlements({ ...paid, payments: [] }, baseTime),
+    false,
+  );
+  assert.equal(
+    canUsePaidEntitlements({ ...paid, payments: undefined }, baseTime),
+    false,
+  );
+  assert.equal(
+    canUsePaidEntitlements({ ...paid, currentPeriodEnd: null }, baseTime),
+    false,
+  );
+  assert.equal(canUsePaidEntitlements(paid, paid.currentPeriodEnd!), false);
+});
+
+test("provider-linked grace access requires a prior successful payment", () => {
+  const graceUntil = new Date(baseTime.getTime() + 60_000);
+  for (const status of [
+    BillingSubscriptionStatus.PAST_DUE,
+    BillingSubscriptionStatus.GRACE_PERIOD,
+  ]) {
+    const paid = {
+      ...snapshot({ status, graceUntil }),
+      providerSubscriptionId: "sub_synthetic",
+      payments: [{ id: "synthetic-captured-payment" }],
+    };
+    assert.equal(canUsePaidEntitlements(paid, baseTime), true);
+    assert.equal(
+      canUsePaidEntitlements({ ...paid, payments: [] }, baseTime),
+      false,
+    );
+    assert.equal(
+      canUsePaidEntitlements({ ...paid, payments: undefined }, baseTime),
+      false,
+    );
+    assert.equal(canUsePaidEntitlements(paid, graceUntil), false);
+  }
+});
