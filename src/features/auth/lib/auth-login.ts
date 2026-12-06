@@ -1,10 +1,7 @@
 import { AuthApiError, AuthError, type User } from "@supabase/supabase-js";
 
-export type SignInFailureCode =
-  | "credentials"
-  | "unconfirmed"
-  | "unavailable"
-  | "rate-limited";
+type CredentialFailure = "credentials" | "unconfirmed";
+export type SignInFailureCode = CredentialFailure | "unavailable" | "rate-limited";
 
 export type SignInProfilePersistenceResult =
   | Readonly<{ status: "saved" }>
@@ -63,10 +60,10 @@ export function classifySignInResult(
     return "success";
   }
 
-  if (
+  const isRateLimited =
     error instanceof AuthApiError &&
-    (error.status === 429 || error.code === "over_request_rate_limit")
-  ) {
+    (error.status === 429 || error.code === "over_request_rate_limit");
+  if (isRateLimited) {
     return "rate-limited";
   }
 
