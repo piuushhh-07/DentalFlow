@@ -153,10 +153,11 @@ export function PatientForm({
           <span>
             Enable access for this patient after confirming they requested it.
             The patient signs in using a verified email magic link.
-            Changing the email disables access. Save the new email first, then
-            confirm consent and enable access again.
           </span>
         </label>
+        <p className="mt-2 text-xs text-slate-500">
+          Changing the email requires enabling portal access again.
+        </p>
       </fieldset>
 
       <fieldset className="rounded-xl border border-slate-200 p-4">
