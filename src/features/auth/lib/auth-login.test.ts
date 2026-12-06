@@ -5,6 +5,7 @@ import { AuthApiError, type User } from "@supabase/supabase-js";
 
 import {
   classifySignInResult,
+  completeVerifiedCallback,
   getSafeAuthErrorMetadata,
   getSafeDatabaseErrorMetadata,
   persistSignInProfile,
@@ -222,4 +223,69 @@ test("preserves recognized rate-limit metadata without provider messages", () =>
     code: "over_request_rate_limit",
     status: 429,
   });
+});
+
+const confirmedCallbackUser: User = {
+  ...authenticatedUser,
+  email: "synthetic@example.com",
+  email_confirmed_at: "2026-01-01T00:00:00.000Z",
+};
+
+test("callback clears the session when the verified user is unconfirmed", async () => {
+  let cleaned = 0;
+  let persisted = 0;
+  const result = await completeVerifiedCallback(
+    async () => ({ data: { user: authenticatedUser }, error: null }),
+    async () => {
+      persisted += 1;
+    },
+    async () => {
+      cleaned += 1;
+      return null;
+    },
+  );
+  assert.equal(result.status, "failed");
+  if (result.status === "failed") {
+    assert.equal(result.stage, "verification");
+    assert.equal(result.cleanupError, null);
+  }
+  assert.equal(cleaned, 1);
+  assert.equal(persisted, 0);
+});
+
+test("callback reports database and cleanup failures without success", async () => {
+  const persistenceError = new Error("synthetic storage failure");
+  const cleanupError = new Error("synthetic cleanup failure");
+  const result = await completeVerifiedCallback(
+    async () => ({ data: { user: confirmedCallbackUser }, error: null }),
+    async () => {
+      throw persistenceError;
+    },
+    async () => {
+      throw cleanupError;
+    },
+  );
+  assert.deepEqual(result, {
+    status: "failed",
+    stage: "database",
+    persistenceError,
+    cleanupError,
+  });
+});
+
+test("successful confirmed callback preserves its session", async () => {
+  let cleaned = 0;
+  const result = await completeVerifiedCallback(
+    async () => ({ data: { user: confirmedCallbackUser }, error: null }),
+    async (user, email) => {
+      assert.equal(user.id, confirmedCallbackUser.id);
+      assert.equal(email, confirmedCallbackUser.email);
+    },
+    async () => {
+      cleaned += 1;
+      return null;
+    },
+  );
+  assert.deepEqual(result, { status: "saved" });
+  assert.equal(cleaned, 0);
 });
