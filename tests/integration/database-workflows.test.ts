@@ -1394,8 +1394,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         data: {
           clinicId: clinicAId,
           planVersionId: billingPlan.id,
+          // Provider-free fixture for capacity checks before checkout.
           status: BillingSubscriptionStatus.ACTIVE,
-          providerSubscriptionId: providerSubscriptionA,
           trialStartedAt,
           trialEndsAt,
           currentPeriodStart: trialStartedAt,
@@ -1552,6 +1552,11 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           );
           return result;
         };
+
+        await prisma.clinicSubscription.update({
+          where: { id: subscriptionA.id },
+          data: { providerSubscriptionId: providerSubscriptionA },
+        });
 
         const reusedPaymentEventId = `evt_${randomUUID().replaceAll("-", "")}`;
         const rejectedPaymentEvent = submit(
