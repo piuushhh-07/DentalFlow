@@ -309,9 +309,25 @@ test("each Server Action has a guard or explicit access exception", () => {
       ) {
         assert.ok(entry.body.includes("supabase.auth.getUser"));
         assert.ok(entry.body.includes("email_confirmed_at"));
-        assert.ok(entry.body.includes("normalizedEmail: email"));
-        assert.ok(entry.body.includes("portalAccessEnabled: true"));
-        assert.ok(entry.body.includes("appointments: {"));
+        assert.ok(entry.body.includes("createAuthorizedCancellation("));
+        assert.ok(entry.body.includes("{ ...parsed.data, email, now:"));
+        assert.ok(entry.body.includes("transaction.appointment.findFirst"));
+        assert.ok(entry.body.includes("transaction.patientAppointment"));
+        const isolationLevel = "TransactionIsolationLevel.Serializable";
+        assert.ok(entry.body.includes(isolationLevel));
+        const helper = readFileSync(
+          join(
+            process.cwd(),
+            "src/features/appointments/lib/patient-cancellation.ts",
+          ),
+          "utf8",
+        );
+        assert.ok(helper.includes("normalizedEmail: input.email"));
+        assert.ok(helper.includes("portalAccessEnabled: true"));
+        assert.ok(helper.includes("portalAccessEnabledAt: { not: null }"));
+        assert.ok(helper.includes("archivedAt: null"));
+        assert.ok(helper.includes("id: input.appointmentId"));
+        assert.ok(helper.includes("patientId: appointment.patientId"));
         continue;
       }
 
