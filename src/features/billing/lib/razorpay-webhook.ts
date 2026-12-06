@@ -490,6 +490,15 @@ async function applySubscriptionEvent(
         planVersion,
       });
       if (capturedReplay) return;
+      // Do not consume the event watermark or activate a new plan on an
+      // active notification before the corresponding charge is captured.
+      if (
+        renewalPlan &&
+        event.eventType !== "subscription.charged" &&
+        providerSubscription.status === "active"
+      ) {
+        return;
+      }
       const next = nextBillingSubscriptionState(
         subscription,
         {
@@ -515,7 +524,7 @@ async function applySubscriptionEvent(
         },
         data: {
           status: next.status,
-          ...(renewalPlan
+          ...(renewalPlan && event.eventType === "subscription.charged"
             ? {
                 planVersionId: renewalPlan.id,
                 pendingPlanVersionId: null,
