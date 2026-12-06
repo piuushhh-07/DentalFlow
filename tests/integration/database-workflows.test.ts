@@ -1731,6 +1731,15 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           BillingSubscriptionStatus.ACTIVE,
           "The earlier captured charge must activate the checkout exactly once.",
         );
+        await submit("subscription.pending", "pending", 1_500, {
+          id: firstPayment,
+          status: "failed",
+        });
+        const afterLateFailure =
+          await freshReader.clinicSubscription.findUniqueOrThrow({
+            where: { id: subscriptionA.id },
+          });
+        assert.equal(afterLateFailure.status, BillingSubscriptionStatus.ACTIVE);
         const failedPayment = `pay_${randomUUID().replaceAll("-", "")}`;
         await submit("subscription.pending", "pending", 2_000, {
           id: failedPayment,
@@ -1744,6 +1753,23 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         assert.equal(failedState.status, BillingSubscriptionStatus.PAST_DUE);
         const graceUntil = failedState.graceUntil;
         assert.ok(graceUntil);
+
+        await submit("subscription.charged", "active", 2_500, {
+          id: firstPayment,
+          status: "captured",
+        });
+        const afterChargeReplay =
+          await freshReader.clinicSubscription.findUniqueOrThrow({
+            where: { id: subscriptionA.id },
+          });
+        assert.equal(
+          afterChargeReplay.status,
+          BillingSubscriptionStatus.PAST_DUE,
+        );
+        assert.equal(
+          afterChargeReplay.graceUntil?.getTime(),
+          graceUntil.getTime(),
+        );
 
         await submit("subscription.halted", "halted", 3_000, {
           id: failedPayment,
