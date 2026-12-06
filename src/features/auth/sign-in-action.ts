@@ -107,13 +107,8 @@ export async function signIn(formData: FormData) {
       getSafeAuthErrorMetadata(authResult.error),
     );
 
-    if (signInOutcome === "unavailable") {
-      redirect("/login?error=unavailable");
-    }
-
-    redirect(
-      `/login?error=${signInOutcome === "unconfirmed" ? "unconfirmed" : "credentials"}`,
-    );
+    const failure = signInOutcome === "success" ? "unavailable" : signInOutcome;
+    redirect(`/login?error=${failure}`);
   }
 
   const user = authResult.data.user;
