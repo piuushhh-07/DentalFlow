@@ -27,6 +27,29 @@ export async function persistSignInProfile(
   }
 }
 
+export async function completeVerifiedCallback(
+  verify: () => Promise<{ data: { user: User | null }; error: unknown }>,
+  persist: (user: User, email: string) => Promise<unknown>,
+  clearSession: () => Promise<unknown>,
+): Promise<
+  | Readonly<{ status: "saved" }>
+  | (Extract<SignInProfilePersistenceResult, { status: "failed" }> & {
+      stage: "verification" | "database";
+    })
+> {
+  let stage: "verification" | "database" = "verification";
+  const result = await persistSignInProfile(async () => {
+    const { data, error } = await verify();
+    const user = data.user;
+    if (error || !user?.email || !user.email_confirmed_at) {
+      throw error ?? new Error("Callback did not verify a confirmed user.");
+    }
+    stage = "database";
+    await persist(user, user.email);
+  }, clearSession);
+  return result.status === "saved" ? result : { ...result, stage };
+}
+
 export function classifySignInResult(
   user: User | null,
   error: unknown,
