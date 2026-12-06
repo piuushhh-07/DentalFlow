@@ -1,6 +1,7 @@
 import { rehearsePrivateDocumentRestore } from "./private-document-restore";
 import { exerciseCardFreeTrial } from "./card-free-trial";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 
@@ -14,6 +15,7 @@ import {
   BillingPaymentStatus,
   BillingSubscriptionStatus,
   ClinicRole,
+  Prisma,
   PaymentMethod,
   OdontogramDentition,
   OdontogramEntryType,
@@ -46,6 +48,7 @@ import {
   updateClinicAppointmentStatus,
 } from "@/features/appointments/lib/appointment-repository";
 import { createAppointmentSchema } from "@/features/appointments/lib/appointment-validation";
+import { createAuthorizedCancellation } from "@/features/appointments/lib/patient-cancellation";
 import {
   createClinicPatient,
   deleteClinicPatient,
@@ -552,6 +555,29 @@ after(async () => {
 });
 
 test("existing clinic workflows persist and enforce tenant boundaries", async (t) => {
+  await t.test("applied migration checksums match committed SQL", async () => {
+    const ledger = await freshReader.$queryRaw<
+      Array<{
+        migration_name: string;
+        checksum: string;
+        finished_at: Date | null;
+        rolled_back_at: Date | null;
+      }>
+    >`
+      SELECT migration_name, checksum, finished_at, rolled_back_at
+      FROM public._prisma_migrations
+    `;
+    const output = execFileSync(
+      process.execPath,
+      ["scripts/migration-readiness.mjs"],
+      { input: JSON.stringify(ledger), encoding: "utf8" },
+    );
+    const report = JSON.parse(output);
+    assert.equal(report.status, "current");
+    assert.equal(report.checksumMismatches, 0);
+    assert.deepEqual(report.pending, []);
+  });
+
   await t.test(
     "card-free enrollment, cross-clinic retries, expiry and data retention",
     () => exerciseCardFreeTrial(userAId, userBId),
@@ -615,6 +641,33 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             type: "Synthetic portal appointment B",
           },
         });
+        const requestCancellation = (email: string, appointmentId: string) =>
+          prisma.$transaction(
+            (transaction) =>
+              createAuthorizedCancellation(
+                {
+                  email,
+                  appointmentId,
+                  reason: "Synthetic cancellation",
+                  now: new Date(),
+                },
+                (where) =>
+                  transaction.appointment.findFirst({
+                    where,
+                    select: { id: true, clinicId: true, patientId: true },
+                  }),
+                (data) =>
+                  transaction.patientAppointmentCancellationRequest.create({
+                    data,
+                  }),
+              ),
+            {
+              isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+            },
+          );
+        assert.equal(await requestCancellation(emailA, appointmentB.id), false);
+        assert.equal(await requestCancellation(emailB, appointmentA.id), false);
+
         const records = await listPatientPortalRecords(emailA.toUpperCase());
         assert.deepEqual(
           records.map((record) => record.id),
@@ -645,6 +698,11 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         assert.equal(changed, true);
         assert.deepEqual(await listPatientPortalRecords(emailA), []);
         assert.deepEqual(await listPatientPortalRecords(newEmail), []);
+        assert.equal(await requestCancellation(emailA, appointmentA.id), false);
+        assert.equal(
+          await requestCancellation(newEmail, appointmentA.id),
+          false,
+        );
 
         const reenabled = await updateClinicPatient(clinicAId, portalA.id, {
           ...inputA,
@@ -656,11 +714,31 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           (await listPatientPortalRecords(newEmail)).map((record) => record.id),
           [portalA.id],
         );
+        assert.equal(
+          await requestCancellation(newEmail, appointmentA.id),
+          true,
+        );
+        const request =
+          await freshReader.patientAppointmentCancellationRequest.findFirstOrThrow({
+            where: { appointmentId: appointmentA.id },
+          });
+        assert.equal(request.clinicId, clinicAId);
+        assert.equal(request.patientId, portalA.id);
+        assert.equal(request.status, "PENDING");
+        await assert.rejects(
+          requestCancellation(newEmail, appointmentA.id),
+          (error: unknown) =>
+            error instanceof Error && "code" in error && error.code === "P2002",
+        );
         await prisma.patient.updateMany({
           where: { id: portalA.id, clinicId: clinicAId },
           data: { archivedAt: new Date() },
         });
         assert.deepEqual(await listPatientPortalRecords(newEmail), []);
+        assert.equal(
+          await requestCancellation(newEmail, appointmentA.id),
+          false,
+        );
       } finally {
         await prisma.patient.deleteMany({
           where: {
@@ -5252,6 +5330,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           canUpdate: boolean;
           canDelete: boolean;
           canTruncate: boolean;
+          canReference: boolean;
+          canTrigger: boolean;
         }>
       >`
         WITH expected_tables(table_name) AS (
@@ -5261,6 +5341,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             'appointments',
             'billing_plan_versions',
             'billing_payments',
+            'billing_trial_claims',
             'billing_webhook_events',
             'cash_register_closes',
             'clinic_dentists',
@@ -5338,7 +5419,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           has_table_privilege(api_roles.role_name, c.oid, 'INSERT') AS "canInsert",
           has_table_privilege(api_roles.role_name, c.oid, 'UPDATE') AS "canUpdate",
           has_table_privilege(api_roles.role_name, c.oid, 'DELETE') AS "canDelete",
-          has_table_privilege(api_roles.role_name, c.oid, 'TRUNCATE') AS "canTruncate"
+          has_table_privilege(api_roles.role_name, c.oid, 'TRUNCATE') AS "canTruncate",
+          has_table_privilege(api_roles.role_name, c.oid, 'REFERENCES') AS "canReference",
+          has_table_privilege(api_roles.role_name, c.oid, 'TRIGGER') AS "canTrigger"
         FROM expected_tables
         JOIN pg_class c ON c.relname = expected_tables.table_name
         JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
@@ -5348,7 +5431,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
       assert.equal(
         access.length,
-        69 * 3,
+        70 * 3,
         "Every RLS-protected table must be checked against anon, authenticated, and service_role.",
       );
       for (const table of access) {
@@ -5364,6 +5447,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             update: table.canUpdate,
             delete: table.canDelete,
             truncate: table.canTruncate,
+            references: table.canReference,
+            trigger: table.canTrigger,
           },
           {
             select: false,
@@ -5371,6 +5456,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             update: false,
             delete: false,
             truncate: false,
+            references: false,
+            trigger: false,
           },
           `Supabase Data API role ${table.roleName} must have no table privileges on public.${table.tableName}.`,
         );
