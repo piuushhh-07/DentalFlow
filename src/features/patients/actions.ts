@@ -4,6 +4,7 @@ import { ClinicRole, Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { endAuthSession } from "@/features/auth/lib/auth-session";
 import {
   requireClinicMembership,
   requireClinicRole,
@@ -309,11 +310,6 @@ export async function requestPatientPortalMagicLink(
 
 export async function signOutPatientPortal() {
   const supabase = await createSupabaseServerActionClient();
-  const { error } = await supabase.auth.signOut();
-  if (error) {
-    throw new Error("Unable to end the patient portal session.", {
-      cause: error,
-    });
-  }
+  await endAuthSession(() => supabase.auth.signOut());
   redirect("/portal");
 }
