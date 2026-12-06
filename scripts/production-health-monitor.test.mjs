@@ -157,3 +157,33 @@ test("monitor workflow checks out the script before running it", () => {
   );
   assert.ok(checkout >= 0 && invoke > checkout);
 });
+
+test("bounds the entire response including a stalled JSON body", async () => {
+  const logs = [];
+  await assert.rejects(
+    runProductionHealthChecks({
+      baseUrl: "https://dentalflow.example",
+      timeoutMs: 5,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: () => new Promise(() => {}),
+      }),
+      log: (message) => logs.push(message),
+    }),
+    /\/api\/health\/live \(timeout\)/,
+  );
+  assert.deepEqual(logs, []);
+});
+
+test("bounds a transport that ignores its abort signal", async () => {
+  await assert.rejects(
+    runProductionHealthChecks({
+      baseUrl: "https://dentalflow.example",
+      timeoutMs: 5,
+      fetchImpl: () => new Promise(() => {}),
+      log: () => {},
+    }),
+    /\/api\/health\/live \(timeout\)/,
+  );
+});
