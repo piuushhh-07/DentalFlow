@@ -313,7 +313,8 @@ test("each Server Action has a guard or explicit access exception", () => {
         assert.ok(entry.body.includes("{ ...parsed.data, email, now:"));
         assert.ok(entry.body.includes("transaction.appointment.findFirst"));
         assert.ok(entry.body.includes("transaction.patientAppointment"));
-        assert.ok(entry.body.includes("TransactionIsolationLevel.Serializable"));
+        const isolationLevel = "TransactionIsolationLevel.Serializable";
+        assert.ok(entry.body.includes(isolationLevel));
         const helper = readFileSync(
           join(
             process.cwd(),
