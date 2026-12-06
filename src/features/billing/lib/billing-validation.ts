@@ -81,16 +81,35 @@ export function nextBillingSubscriptionState(
   graceDays: number,
   hasCapturedPayment: boolean,
 ): BillingStateSnapshot {
+  const recovering =
+    current.status === BillingSubscriptionStatus.PAST_DUE ||
+    current.status === BillingSubscriptionStatus.GRACE_PERIOD;
+  const sameSecondCharge =
+    recovering &&
+    hasCapturedPayment &&
+    event.eventType === "subscription.charged" &&
+    current.lastProviderEventCreatedAt?.getTime() ===
+      event.eventCreatedAt.getTime();
   if (
-    !canApplyRazorpayEvent(
-      current.lastProviderEventCreatedAt,
-      event.eventCreatedAt,
-    )
+    current.status === BillingSubscriptionStatus.CANCELLED ||
+    (!sameSecondCharge &&
+      !canApplyRazorpayEvent(
+        current.lastProviderEventCreatedAt,
+        event.eventCreatedAt,
+      ))
   ) {
     return current;
   }
 
   const next = providerSubscriptionState(current, event, graceDays);
+  if (
+    recovering &&
+    event.eventType !== "subscription.charged" &&
+    (next.status === BillingSubscriptionStatus.ACTIVE ||
+      next.status === BillingSubscriptionStatus.CANCEL_AT_PERIOD_END)
+  ) {
+    return current;
+  }
   // Leave the event watermark available for an out-of-order first charge.
   if (
     !hasCapturedPayment &&
