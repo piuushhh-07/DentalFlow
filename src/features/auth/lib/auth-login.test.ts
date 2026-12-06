@@ -290,22 +290,14 @@ test("successful confirmed callback preserves its session", async () => {
   assert.equal(cleaned, 0);
 });
 
-test("classifies provider rate limits independently of credential failures", () => {
+test("classifies provider rate limits", () => {
   const throttled = new AuthApiError(
     "Private provider response",
     429,
     "over_request_rate_limit",
   );
-  const statusOnly = new AuthApiError(
-    "Private response",
-    429,
-    "unexpected_failure",
-  );
-  const codeOnly = new AuthApiError(
-    "Private response",
-    400,
-    "over_request_rate_limit",
-  );
+  const statusOnly = new AuthApiError("Private", 429, "unexpected_failure");
+  const codeOnly = new AuthApiError("Private", 400, "over_request_rate_limit");
 
   assert.equal(classifySignInResult(null, throttled), "rate-limited");
   assert.equal(classifySignInResult(null, statusOnly), "rate-limited");
