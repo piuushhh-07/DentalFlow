@@ -10,7 +10,10 @@ import {
   patientBelongsToClinic,
   type PatientInput,
 } from "@/features/patients/lib/patient-validation";
-import { resolvePatientEnabledAtTimestamp } from "@/features/patients/lib/patient-consent-timestamps";
+import {
+  resolvePatientEnabledAtTimestamp,
+  resolvePatientPortalAccess,
+} from "@/features/patients/lib/patient-consent-timestamps";
 
 export async function listClinicPatients(
   clinicId: string,
@@ -156,6 +159,8 @@ export async function updateClinicPatient(
     const existing = await transaction.patient.findFirst({
       where: { id: patientId, clinicId, archivedAt: null },
       select: {
+        normalizedEmail: true,
+        updatedAt: true,
         portalAccessEnabled: true,
         portalAccessEnabledAt: true,
         whatsappOptIn: true,
@@ -165,20 +170,19 @@ export async function updateClinicPatient(
     if (!existing) return false;
 
     const result = await transaction.patient.updateMany({
-      where: { id: patientId, clinicId, archivedAt: null },
+      where: {
+        id: patientId,
+        clinicId,
+        archivedAt: null,
+        updatedAt: existing.updatedAt,
+      },
       data: {
         fullName: input.fullName,
         phoneNumber: input.phoneNumber,
         normalizedPhone: input.phoneNumber,
         email: input.email,
         normalizedEmail: input.email,
-        portalAccessEnabled: input.portalAccessEnabled,
-        portalAccessEnabledAt: resolvePatientEnabledAtTimestamp(
-          input.portalAccessEnabled,
-          existing.portalAccessEnabled,
-          existing.portalAccessEnabledAt,
-          input.portalAccessEnabledAt ?? new Date(),
-        ),
+        ...resolvePatientPortalAccess(existing, input),
         whatsappOptIn: input.whatsappOptIn,
         whatsappOptedInAt: resolvePatientEnabledAtTimestamp(
           input.whatsappOptIn,
