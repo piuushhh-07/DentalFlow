@@ -228,3 +228,39 @@ test("rejects malformed memberships and invalid role checks without crashing", (
     ClinicRoleDeniedError,
   );
 });
+
+test("rejects a non-boolean active membership flag", () => {
+  const membership = {
+    userId,
+    clinicId,
+    role: ClinicRole.OWNER,
+    active: true,
+  };
+
+  Object.assign(membership, { active: "true" });
+  assert.throws(
+    () => authorizeClinicMembership(userId, clinicId, membership),
+    ClinicAccessDeniedError,
+  );
+});
+
+test("denies a previously authorized user after membership revocation", () => {
+  const membership = {
+    userId,
+    clinicId,
+    role: ClinicRole.STAFF,
+    active: true,
+    revokedAt: null as Date | null,
+  };
+
+  assert.equal(
+    authorizeClinicMembership(userId, clinicId, membership).role,
+    ClinicRole.STAFF,
+  );
+
+  membership.revokedAt = new Date("2026-12-01T00:00:00.000Z");
+  assert.throws(
+    () => authorizeClinicMembership(userId, clinicId, membership),
+    ClinicAccessDeniedError,
+  );
+});
