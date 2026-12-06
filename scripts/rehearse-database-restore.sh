@@ -10,6 +10,7 @@ for attempt in {1..60}; do
   if docker exec "$container" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
   sleep 1
 done
+docker exec "$container" pg_isready -h 127.0.0.1 -U postgres >/dev/null
 docker exec "$container" createdb -U postgres source_clinic
 docker exec "$container" createdb -U postgres restored_clinic
 psql_in() {
@@ -30,6 +31,13 @@ JOIN (SELECT id, row_number() OVER (ORDER BY id) AS n FROM user_profiles) u USIN
 INSERT INTO patients (id, "clinicId", "fullName", "phoneNumber", "normalizedPhone", "updatedAt")
 SELECT gen_random_uuid(), id, name || ' synthetic patient', '9990000000', '9990000000', now() FROM clinics;
 INSERT INTO billing_trial_claims ("ownerId", "clinicId") SELECT "userId", "clinicId" FROM clinic_memberships;
+-- Synthetic roles and policy: test whether the archive preserves access controls,
+-- not whether the hosted Supabase policies are configured correctly.
+CREATE ROLE rehearsal_api NOLOGIN;
+ALTER TABLE patients ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON patients TO rehearsal_api;
+CREATE POLICY rehearsal_clinic_read ON patients FOR SELECT TO rehearsal_api
+  USING ("clinicId" = '10000000-0000-4000-8000-000000000001'::uuid);
 COMMIT;
 SQL
 
@@ -62,22 +70,55 @@ JOIN pg_class idx ON idx.oid = i.indexrelid
 JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
 WHERE ns.nspname = 'public'
 ORDER BY tbl.relname, idx.relname;
+
+SELECT jsonb_build_array('table-security', tbl.relname, tbl.relrowsecurity,
+                         tbl.relforcerowsecurity, tbl.relacl)::text
+FROM pg_class tbl
+JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+WHERE ns.nspname = 'public' AND tbl.relkind IN ('r', 'p')
+ORDER BY tbl.relname;
+
+SELECT jsonb_build_array('policy', schemaname, tablename, policyname,
+                         permissive, roles, cmd, qual, with_check)::text
+FROM pg_policies
+WHERE schemaname = 'public'
+ORDER BY tablename, policyname;
 SQL
 }
 
+check_role_access() {
+  local visible
+  visible=$(psql_in "$1" -At <<'SQL'
+SET ROLE rehearsal_api;
+SELECT "clinicId" FROM patients ORDER BY id;
+RESET ROLE;
+SQL
+)
+  [[ "$visible" == "10000000-0000-4000-8000-000000000001" ]]
+  if psql_in "$1" -c 'SET ROLE rehearsal_api; DELETE FROM patients;' >/dev/null 2>&1; then
+    echo 'Synthetic API role unexpectedly has DELETE permission.' >&2
+    return 1
+  fi
+}
+
+check_role_access source_clinic
 expected=$(snapshot source_clinic)
 [[ $(wc -l <<< "$expected") -eq 2 ]]
 expected_catalog=$(catalog_snapshot source_clinic)
 grep -q '^\["constraint",' <<< "$expected_catalog"
 grep -q '^\["index",' <<< "$expected_catalog"
 docker exec "$container" pg_dump -U postgres -Fc -f /tmp/synthetic-clinics.dump source_clinic
+archive_checksum=$(docker exec "$container" sha256sum /tmp/synthetic-clinics.dump)
+docker exec "$container" pg_restore --list /tmp/synthetic-clinics.dump >/dev/null
+[[ "$(docker exec "$container" sha256sum /tmp/synthetic-clinics.dump)" == "$archive_checksum" ]]
 start=$SECONDS
 docker exec "$container" pg_restore -U postgres --exit-on-error --single-transaction -d restored_clinic /tmp/synthetic-clinics.dump
+check_role_access restored_clinic
 actual=$(snapshot restored_clinic)
 [[ "$actual" == "$expected" ]]
 actual_catalog=$(catalog_snapshot restored_clinic)
 if [[ "$actual_catalog" != "$expected_catalog" ]]; then
-  echo 'Restored constraints or indexes differ from the source.' >&2
+  echo 'Restored constraints, indexes or access controls differ from the source.' >&2
   exit 1
 fi
-echo "Recovered both synthetic clinics and matched rows, constraints and indexes in $((SECONDS - start))s."
+echo "Recovered both synthetic clinics and matched rows, constraints, indexes and access controls in $((SECONDS - start))s."
