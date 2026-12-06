@@ -586,6 +586,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         fullName: "Synthetic portal patient B",
         phoneNumber: syntheticPhone(),
         email: emailB,
+        notes: "",
       });
       const portalA = await createClinicPatient(clinicAId, inputA);
       const portalB = await createClinicPatient(clinicBId, inputB);
@@ -650,9 +651,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         });
         assert.equal(reenabled, true);
         assert.deepEqual(
-          (await listPatientPortalRecords(newEmail)).map(
-            (record) => record.id,
-          ),
+          (await listPatientPortalRecords(newEmail)).map((record) => record.id),
           [portalA.id],
         );
         await prisma.patient.updateMany({
