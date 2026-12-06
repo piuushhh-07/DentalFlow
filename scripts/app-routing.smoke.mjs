@@ -6,7 +6,20 @@ import test from "node:test";
 const origin = "http://127.0.0.1:3178";
 
 test("the installed app starts at sign-in and routes protected requests through the session proxy", async () => {
-  for (const path of ["/", "/clinics", "/api/webhooks/razorpay/other"]) {
+  const clinic = "/clinic/10000000-0000-4000-8000-000000000001";
+  for (const path of [
+    "/",
+    "/clinics",
+    "/onboarding",
+    clinic,
+    clinic + "/patients",
+    clinic + "/appointments",
+    clinic + "/billing",
+    clinic + "/insurance/claims",
+    clinic + "/settings/team",
+    clinic + "/finance/cashbook",
+    "/api/webhooks/razorpay/other",
+  ]) {
     const response = await fetch(origin + path + "?q=private", {
       redirect: "manual",
     });
@@ -46,4 +59,19 @@ test("Razorpay callbacks reach signature checks without a browser login", async 
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error: message });
   }
+});
+
+test("development demo routes are unavailable in the production build", async () => {
+  for (const path of ["/demo", "/demo/patients", "/demo/appointments"]) {
+    const response = await fetch(origin + path, { redirect: "manual" });
+    assert.equal(response.status, 404);
+  }
+});
+
+test("public liveness is available without authentication", async () => {
+  const response = await fetch(origin + "/api/health/live", {
+    redirect: "manual",
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).status, "ok");
 });
