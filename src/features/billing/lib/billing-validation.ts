@@ -273,13 +273,25 @@ export function canUsePaidEntitlements(
         subscription.currentPeriodEnd > now,
       );
     case BillingSubscriptionStatus.ACTIVE:
+      if (subscription.providerSubscriptionId) {
+        return Boolean(
+          subscription.payments?.length &&
+          subscription.currentPeriodEnd &&
+          subscription.currentPeriodEnd > now,
+        );
+      }
       return (
         subscription.currentPeriodEnd === null ||
         subscription.currentPeriodEnd > now
       );
     case BillingSubscriptionStatus.PAST_DUE:
     case BillingSubscriptionStatus.GRACE_PERIOD:
-      return Boolean(subscription.graceUntil && subscription.graceUntil > now);
+      return Boolean(
+        (!subscription.providerSubscriptionId ||
+          subscription.payments?.length) &&
+        subscription.graceUntil &&
+        subscription.graceUntil > now,
+      );
     default:
       return false;
   }
