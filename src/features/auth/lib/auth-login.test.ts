@@ -296,7 +296,11 @@ test("classifies provider rate limits independently of credential failures", () 
     429,
     "over_request_rate_limit",
   );
-  const statusOnly = new AuthApiError("Private response", 429, undefined);
+  const statusOnly = new AuthApiError(
+    "Private response",
+    429,
+    "unexpected_failure",
+  );
   const codeOnly = new AuthApiError(
     "Private response",
     400,
