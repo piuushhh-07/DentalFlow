@@ -523,3 +523,43 @@ test("provider-linked grace access requires a prior successful payment", () => {
     assert.equal(canUsePaidEntitlements(paid, graceUntil), false);
   }
 });
+
+test("renewal recovery requires a charge and allows a same-second capture", () => {
+  const failed = snapshot({
+    status: BillingSubscriptionStatus.PAST_DUE,
+    graceUntil: new Date(+baseTime + 60_000),
+    lastProviderEventCreatedAt: baseTime,
+  });
+  const active = {
+    eventType: "subscription.updated",
+    providerStatus: "active",
+    eventCreatedAt: new Date(+baseTime + 1_000),
+  };
+  assert.equal(nextBillingSubscriptionState(failed, active, 7, true), failed);
+
+  const charge = {
+    ...active,
+    eventType: "subscription.charged",
+    eventCreatedAt: baseTime,
+  };
+  assert.equal(nextBillingSubscriptionState(failed, charge, 7, false), failed);
+  const recovered = nextBillingSubscriptionState(failed, charge, 7, true);
+  assert.equal(recovered.status, BillingSubscriptionStatus.ACTIVE);
+  assert.equal(recovered.graceUntil, null);
+});
+
+test("a final cancellation cannot be reopened by a later captured charge", () => {
+  const cancelled = snapshot({
+    status: BillingSubscriptionStatus.CANCELLED,
+    lastProviderEventCreatedAt: baseTime,
+  });
+  const charge = {
+    eventType: "subscription.charged",
+    providerStatus: "active",
+    eventCreatedAt: new Date(+baseTime + 1_000),
+  };
+  assert.equal(
+    nextBillingSubscriptionState(cancelled, charge, 7, true),
+    cancelled,
+  );
+});
