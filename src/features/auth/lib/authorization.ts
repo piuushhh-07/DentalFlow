@@ -49,7 +49,7 @@ export function authorizeClinicMembership(
     !hasValidAuthIdentity ||
     !hasValidClinicSelection ||
     !membership ||
-    !membership.active ||
+    membership.active !== true ||
     membership.revokedAt != null ||
     typeof membership.userId !== "string" ||
     typeof membership.clinicId !== "string" ||
