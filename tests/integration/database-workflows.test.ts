@@ -70,6 +70,7 @@ import {
   ClinicRoleDeniedError,
 } from "@/features/auth/lib/authorization";
 import { patientInputSchema } from "@/features/patients/lib/patient-validation";
+import { listPatientPortalRecords } from "@/features/patients/lib/patient-portal-repository";
 import {
   createClinicTreatmentPlan,
   getClinicTreatmentPlan,
@@ -565,6 +566,112 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
   });
   assert.ok(persistedPatientA);
   assert.equal(persistedPatientA.fullName, patientInput.fullName);
+
+  await t.test(
+    "patient portal isolates records and revokes access on email change",
+    async () => {
+      const emailA = `portal-a-${randomUUID()}@example.com`;
+      const emailB = `portal-b-${randomUUID()}@example.com`;
+      const newEmail = `portal-new-${randomUUID()}@example.com`;
+      const inputA = patientInputSchema.parse({
+        fullName: "Synthetic portal patient A",
+        phoneNumber: syntheticPhone(),
+        email: emailA,
+        portalAccessEnabled: true,
+        whatsappOptIn: false,
+        notes: "",
+      });
+      const inputB = patientInputSchema.parse({
+        ...inputA,
+        fullName: "Synthetic portal patient B",
+        phoneNumber: syntheticPhone(),
+        email: emailB,
+      });
+      const portalA = await createClinicPatient(clinicAId, inputA);
+      const portalB = await createClinicPatient(clinicBId, inputB);
+      try {
+        const appointmentA = await prisma.appointment.create({
+          data: {
+            clinicId: clinicAId,
+            patientId: portalA.id,
+            scheduledAt: new Date("2099-01-01T09:00:00Z"),
+            durationMinutes: 30,
+            dentistName: "Synthetic dentist A",
+            chairLabel: "Synthetic chair A",
+            type: "Synthetic portal appointment A",
+          },
+        });
+        const appointmentB = await prisma.appointment.create({
+          data: {
+            clinicId: clinicBId,
+            patientId: portalB.id,
+            scheduledAt: new Date("2099-01-01T09:00:00Z"),
+            durationMinutes: 30,
+            dentistName: "Synthetic dentist B",
+            chairLabel: "Synthetic chair B",
+            type: "Synthetic portal appointment B",
+          },
+        });
+        const records = await listPatientPortalRecords(emailA.toUpperCase());
+        assert.deepEqual(
+          records.map((record) => record.id),
+          [portalA.id],
+        );
+        assert.deepEqual(
+          records.flatMap((record) =>
+            record.appointments.map((appointment) => appointment.id),
+          ),
+          [appointmentA.id],
+        );
+        const otherRecords = await listPatientPortalRecords(emailB);
+        assert.deepEqual(
+          otherRecords.map((record) => record.id),
+          [portalB.id],
+        );
+        assert.deepEqual(
+          otherRecords.flatMap((record) =>
+            record.appointments.map((appointment) => appointment.id),
+          ),
+          [appointmentB.id],
+        );
+
+        const changed = await updateClinicPatient(clinicAId, portalA.id, {
+          ...inputA,
+          email: newEmail,
+        });
+        assert.equal(changed, true);
+        assert.deepEqual(await listPatientPortalRecords(emailA), []);
+        assert.deepEqual(await listPatientPortalRecords(newEmail), []);
+
+        const reenabled = await updateClinicPatient(clinicAId, portalA.id, {
+          ...inputA,
+          email: newEmail,
+          portalAccessEnabledAt: new Date(),
+        });
+        assert.equal(reenabled, true);
+        assert.deepEqual(
+          (await listPatientPortalRecords(newEmail)).map(
+            (record) => record.id,
+          ),
+          [portalA.id],
+        );
+        await prisma.patient.updateMany({
+          where: { id: portalA.id, clinicId: clinicAId },
+          data: { archivedAt: new Date() },
+        });
+        assert.deepEqual(await listPatientPortalRecords(newEmail), []);
+      } finally {
+        await prisma.patient.deleteMany({
+          where: {
+            OR: [
+              { id: portalA.id, clinicId: clinicAId },
+              { id: portalB.id, clinicId: clinicBId },
+            ],
+          },
+        });
+      }
+    },
+  );
 
   const planInput = createTreatmentPlanSchema.parse({
     type: TreatmentType.ROOT_CANAL,
