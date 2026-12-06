@@ -302,3 +302,28 @@ test("classifies provider rate limits", () => {
   assert.equal(classifySignInResult(null, codeOnly), "rate-limited");
   assert.equal(classifySignInResult(null, untrusted), "unavailable");
 });
+
+test("callback rejects a confirmed user returned with a verification error", async () => {
+  const error = new Error("Synthetic verification failure");
+  let cleaned = 0;
+  let persisted = 0;
+  const result = await completeVerifiedCallback(
+    async () => ({ data: { user: confirmedCallbackUser }, error }),
+    async () => {
+      persisted += 1;
+    },
+    async () => {
+      cleaned += 1;
+      return null;
+    },
+  );
+
+  assert.deepEqual(result, {
+    status: "failed",
+    stage: "verification",
+    persistenceError: error,
+    cleanupError: null,
+  });
+  assert.equal(cleaned, 1);
+  assert.equal(persisted, 0);
+});
