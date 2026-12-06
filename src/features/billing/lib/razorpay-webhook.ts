@@ -98,9 +98,13 @@ function readEpochDate(
   key: string,
 ): Date | null {
   const value = record[key];
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0
-    ? new Date(value * 1000)
-    : null;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0)
+    return null;
+  const date = new Date(value * 1000);
+  if (!Number.isFinite(date.getTime())) {
+    throw new InvalidRazorpayEventError("The provider entity date is invalid.");
+  }
+  return date;
 }
 
 function parsePayment(value: unknown): SanitizedPayment | null {
@@ -159,6 +163,9 @@ export function parseRazorpaySubscriptionEvent(
   }
 
   const eventCreatedAt = new Date(envelope.data.created_at * 1000);
+  if (!Number.isFinite(eventCreatedAt.getTime())) {
+    throw new InvalidRazorpayEventError("The provider event date is invalid.");
+  }
   const eventType = envelope.data.event;
   if (!supportedSubscriptionEvents.has(eventType)) {
     return {
@@ -200,6 +207,16 @@ export function parseRazorpaySubscriptionEvent(
     currentStart: readEpochDate(subscriptionEntity, "current_start"),
     currentEnd: readEpochDate(subscriptionEntity, "current_end"),
   };
+  if (
+    eventType === "subscription.charged" &&
+    (!sanitizedSubscription.currentStart ||
+      !sanitizedSubscription.currentEnd ||
+      sanitizedSubscription.currentEnd <= sanitizedSubscription.currentStart)
+  ) {
+    throw new InvalidRazorpayEventError(
+      "The charged subscription must include a valid billing period.",
+    );
+  }
   const sanitizedPayload: Prisma.InputJsonObject = {
     eventType,
     subscription: {
@@ -433,119 +450,121 @@ async function persistPayment(
 }
 
 async function applySubscriptionEvent(
+  transaction: Prisma.TransactionClient,
   event: ParsedRazorpayEvent,
 ): Promise<void> {
   const providerSubscription = event.subscription;
   if (!providerSubscription) return;
 
-  await prisma.$transaction(
-    async (transaction) => {
-      const subscription = await transaction.clinicSubscription.findUnique({
-        where: { providerSubscriptionId: providerSubscription.id },
+  const subscription = await transaction.clinicSubscription.findUnique({
+    where: { providerSubscriptionId: providerSubscription.id },
+    select: {
+      id: true,
+      clinicId: true,
+      status: true,
+      currentPeriodStart: true,
+      currentPeriodEnd: true,
+      trialEndsAt: true,
+      graceUntil: true,
+      cancelAtPeriodEnd: true,
+      lastProviderEventCreatedAt: true,
+      payments: {
+        where: { status: BillingPaymentStatus.SUCCEEDED },
+        select: { id: true },
+        take: 1,
+      },
+      planVersion: {
         select: {
+          graceDays: true,
+          amountMinor: true,
+          currency: true,
+        },
+      },
+      pendingPlanChangeAt: true,
+      pendingPlanVersion: {
+        select: {
+          providerPlanId: true,
+          currency: true,
+          amountMinor: true,
+          graceDays: true,
           id: true,
-          clinicId: true,
-          status: true,
-          currentPeriodStart: true,
-          currentPeriodEnd: true,
-          trialEndsAt: true,
-          graceUntil: true,
-          cancelAtPeriodEnd: true,
-          lastProviderEventCreatedAt: true,
-          payments: {
-            where: { status: BillingPaymentStatus.SUCCEEDED },
-            select: { id: true },
-            take: 1,
-          },
-          planVersion: {
-            select: {
-              graceDays: true,
-              amountMinor: true,
-              currency: true,
-            },
-          },
-          pendingPlanChangeAt: true,
-          pendingPlanVersion: {
-            select: {
-              providerPlanId: true,
-              currency: true,
-              amountMinor: true,
-              graceDays: true,
-              id: true,
-            },
-          },
         },
-      });
-      if (!subscription) throw new UnknownRazorpaySubscriptionError();
-
-      const renewalPlan = effectiveRenewalPlan(
-        subscription.pendingPlanVersion,
-        subscription.pendingPlanChangeAt ?? subscription.currentPeriodEnd,
-        providerSubscription.planId,
-        providerSubscription.currentStart,
-      );
-      const planVersion = renewalPlan ?? subscription.planVersion;
-      const capturedReplay = await persistPayment(transaction, event, {
-        ...subscription,
-        planVersion,
-      });
-      if (capturedReplay) return;
-      // Do not consume the event watermark or activate a new plan on an
-      // active notification before the corresponding charge is captured.
-      if (
-        renewalPlan &&
-        event.eventType !== "subscription.charged" &&
-        providerSubscription.status === "active"
-      ) {
-        return;
-      }
-      const next = nextBillingSubscriptionState(
-        subscription,
-        {
-          eventType: event.eventType,
-          eventCreatedAt: event.eventCreatedAt,
-          providerStatus: providerSubscription.status,
-        },
-        planVersion.graceDays,
-        // persistPayment has already validated and recorded this charge in this transaction.
-        event.eventType === "subscription.charged" ||
-          subscription.payments.length > 0,
-      );
-      if (next === subscription) return;
-
-      await transaction.clinicSubscription.updateMany({
-        where: {
-          id: subscription.id,
-          clinicId: subscription.clinicId,
-          OR: [
-            { lastProviderEventCreatedAt: null },
-            { lastProviderEventCreatedAt: { lt: event.eventCreatedAt } },
-          ],
-        },
-        data: {
-          status: next.status,
-          ...(renewalPlan && event.eventType === "subscription.charged"
-            ? {
-                planVersionId: renewalPlan.id,
-                pendingPlanVersionId: null,
-                pendingPlanChangeAt: null,
-              }
-            : {}),
-          lastProviderEventCreatedAt: event.eventCreatedAt,
-          currentPeriodStart: providerSubscription.currentStart ?? undefined,
-          currentPeriodEnd: providerSubscription.currentEnd ?? undefined,
-          graceUntil: next.graceUntil,
-          cancelAtPeriodEnd: next.cancelAtPeriodEnd,
-          cancelledAt:
-            next.status === BillingSubscriptionStatus.CANCELLED
-              ? event.eventCreatedAt
-              : undefined,
-          providerCustomerId: providerSubscription.customerId ?? undefined,
-        },
-      });
+      },
     },
-    { timeout: 10_000 },
+  });
+  if (!subscription) throw new UnknownRazorpaySubscriptionError();
+
+  const renewalPlan = effectiveRenewalPlan(
+    subscription.pendingPlanVersion,
+    subscription.pendingPlanChangeAt ?? subscription.currentPeriodEnd,
+    providerSubscription.planId,
+    providerSubscription.currentStart,
   );
+  const planVersion = renewalPlan ?? subscription.planVersion;
+  const capturedReplay = await persistPayment(transaction, event, {
+    ...subscription,
+    planVersion,
+  });
+  if (capturedReplay) return;
+  // Do not consume the event watermark or activate a new plan on an
+  // active notification before the corresponding charge is captured.
+  if (
+    renewalPlan &&
+    event.eventType !== "subscription.charged" &&
+    providerSubscription.status === "active"
+  ) {
+    return;
+  }
+  const next = nextBillingSubscriptionState(
+    subscription,
+    {
+      eventType: event.eventType,
+      eventCreatedAt: event.eventCreatedAt,
+      providerStatus: providerSubscription.status,
+    },
+    planVersion.graceDays,
+    // persistPayment has already validated and recorded this charge in this transaction.
+    event.eventType === "subscription.charged" ||
+      subscription.payments.length > 0,
+  );
+  if (next === subscription) return;
+
+  const updated = await transaction.clinicSubscription.updateMany({
+    where: {
+      id: subscription.id,
+      clinicId: subscription.clinicId,
+      lastProviderEventCreatedAt: subscription.lastProviderEventCreatedAt,
+    },
+    data: {
+      status: next.status,
+      ...(renewalPlan && event.eventType === "subscription.charged"
+        ? {
+            planVersionId: renewalPlan.id,
+            pendingPlanVersionId: null,
+            pendingPlanChangeAt: null,
+          }
+        : {}),
+      lastProviderEventCreatedAt: event.eventCreatedAt,
+      ...(event.eventType === "subscription.charged"
+        ? {
+            currentPeriodStart: providerSubscription.currentStart ?? undefined,
+            currentPeriodEnd: providerSubscription.currentEnd ?? undefined,
+          }
+        : {}),
+      graceUntil: next.graceUntil,
+      cancelAtPeriodEnd: next.cancelAtPeriodEnd,
+      cancelledAt:
+        next.status === BillingSubscriptionStatus.CANCELLED
+          ? event.eventCreatedAt
+          : undefined,
+      providerCustomerId: providerSubscription.customerId ?? undefined,
+    },
+  });
+  if (updated.count !== 1) {
+    throw new RazorpayWebhookProcessingBusyError(
+      "The subscription changed during provider event processing.",
+    );
+  }
 }
 
 export async function processRazorpayWebhook(
@@ -560,24 +579,32 @@ export async function processRazorpayWebhook(
   if (!claimStartedAt) return "duplicate";
 
   try {
-    await applySubscriptionEvent(event);
-    const finalized = await prisma.billingWebhookEvent.updateMany({
-      where: {
-        providerEventId: eventId,
-        status: BillingWebhookStatus.PROCESSING,
-        processingStartedAt: claimStartedAt,
+    await prisma.$transaction(
+      async (transaction) => {
+        await applySubscriptionEvent(transaction, event);
+        const finalized = await transaction.billingWebhookEvent.updateMany({
+          where: {
+            providerEventId: eventId,
+            status: BillingWebhookStatus.PROCESSING,
+            processingStartedAt: claimStartedAt,
+          },
+          data: {
+            status: BillingWebhookStatus.PROCESSED,
+            processedAt: new Date(),
+            processingStartedAt: null,
+          },
+        });
+        if (finalized.count !== 1) {
+          throw new RazorpayWebhookProcessingBusyError(
+            "The provider event processing lease was reclaimed.",
+          );
+        }
       },
-      data: {
-        status: BillingWebhookStatus.PROCESSED,
-        processedAt: new Date(),
-        processingStartedAt: null,
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        timeout: 10_000,
       },
-    });
-    if (finalized.count !== 1) {
-      throw new RazorpayWebhookProcessingBusyError(
-        "The provider event processing lease was reclaimed.",
-      );
-    }
+    );
     return "processed";
   } catch (error) {
     await prisma.billingWebhookEvent.updateMany({
