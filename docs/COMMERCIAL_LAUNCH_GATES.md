@@ -1,6 +1,6 @@
 # DentalFlow commercial launch gates
 
-Evidence review: 2026-12-06. Baseline: master after PR #372.
+Repository evidence review: 2026-12-06. Baseline: master after PR #383. Hosted observations below are the earlier read-only snapshot, not a new hosted audit.
 
 **Decision: NO-GO for paid-clinic onboarding.** Green repository CI does not
 establish hosted billing, recovery, migration or incident-response readiness.
@@ -73,6 +73,23 @@ migration. Resolve leaked-password protection in
 provider plan requirements and any owner-approved change. Complete a
 synthetic end-to-end clinic walkthrough of onboarding, patients,
 appointments, records, billing and access revocation.
+
+## Consolidated repository verification
+
+- Billing hardening, PR #381: [master CI](https://github.com/piuushhh-07/DentalFlow/actions/runs/47686292897), [staging receiver CI](https://github.com/piuushhh-07/DentalFlow/actions/runs/47686292899) and [disposable integration](https://github.com/piuushhh-07/DentalFlow/actions/runs/47686292940) passed. These cover synthetic charge handling, recovery, cancellation and webhook consistency, not hosted Razorpay settlement.
+- Database and security, PR #382: [master CI](https://github.com/piuushhh-07/DentalFlow/actions/runs/47688509482) and [disposable integration](https://github.com/piuushhh-07/DentalFlow/actions/runs/47688509562) passed. The latter verifies local migration checksums, 70 protected tables, and patient portal cancellation boundaries. Hosted checksums and production migration approval remain separate.
+- Production reliability, PR #383: [master CI](https://github.com/piuushhh-07/DentalFlow/actions/runs/47689186713), [synthetic archive restore](https://github.com/piuushhh-07/DentalFlow/actions/runs/47689186709) and [production health monitor](https://github.com/piuushhh-07/DentalFlow/actions/runs/47689186753) passed. These do not establish actual backup freshness, object recovery or acknowledged incident alerts.
+
+## Final acceptance sequence
+
+1. Obtain a current, reviewed staging deployment and independently confirm its Supabase target and Test Mode payment credentials.
+2. Run the guarded staging Playwright workflow against the dedicated synthetic clinic. Record passed, failed and skipped tests separately. The ordinary CI routing smoke is not a substitute for browser workflow testing.
+3. Complete the hosted billing walkthrough, including successful captured payment and corresponding processed webhook. Verify renewal and termination evidence separately from scheduling.
+4. Confirm recovery objectives, budget, backup freshness, private object recovery and approved restore evidence. Verify the production migration ledger and schema before obtaining explicit migration approval.
+5. Confirm alert receipt, responder coverage, incident rehearsal and private Storage checks.
+6. After approved production changes, verify deployment revision, health and the agreed acceptance evidence. The accountable owner records an explicit GO decision only after all mandatory gates are evidenced.
+
+No checklist entry or repository merge alone authorizes live payment processing, production migrations, upgrades or patient-data transfers.
 
 ## Evidence and change boundaries
 
