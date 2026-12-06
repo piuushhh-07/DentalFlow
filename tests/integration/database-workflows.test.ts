@@ -641,7 +641,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             type: "Synthetic portal appointment B",
           },
         });
-        async function cancel(email: string, appointmentId: string) {
+        const cancel = (email: string, appointmentId: string) => {
           return prisma.$transaction(
             (transaction) => {
               const requests =
@@ -665,7 +665,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
               isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
             },
           );
-        }
+        };
         assert.equal(await cancel(emailA, appointmentB.id), false);
         assert.equal(await cancel(emailB, appointmentA.id), false);
 
