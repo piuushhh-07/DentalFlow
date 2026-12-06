@@ -8,6 +8,7 @@ import {
 } from "@supabase/supabase-js";
 
 import {
+  endAuthSession,
   isExpectedUnauthenticatedAuthError,
   resolveAuthenticatedUser,
 } from "@/features/auth/lib/auth-session";
@@ -67,6 +68,37 @@ test("does not treat unexpected authentication and network errors as unauthentic
         thrown instanceof Error &&
         thrown.message === "Unable to verify the Supabase session." &&
         thrown.cause === error,
+    );
+  }
+});
+
+test("completes logout only after a successful provider response", async () => {
+  let called = 0;
+  await endAuthSession(async () => {
+    called += 1;
+    return { error: null };
+  });
+  assert.equal(called, 1);
+});
+
+test("rejects returned and thrown logout failures without a raw cause", async () => {
+  const error = new Error("Synthetic private provider details");
+  const attempts = [
+    async () => ({ error }),
+    async () => {
+      throw error;
+    },
+  ];
+
+  for (const attempt of attempts) {
+    await assert.rejects(
+      () => endAuthSession(attempt),
+      (thrown: unknown) => {
+        assert.ok(thrown instanceof Error);
+        assert.equal(thrown.message, "Unable to end the Supabase session.");
+        assert.equal(thrown.cause, undefined);
+        return true;
+      },
     );
   }
 });
