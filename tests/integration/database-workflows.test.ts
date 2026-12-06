@@ -1814,7 +1814,10 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           recoveryEventId,
         );
 
-        const renewalTime = new Date(trialStartedAt.getTime() + 5_000);
+        // Provider timestamps are expressed in whole seconds.
+        const renewalTime = new Date(
+          Math.floor(trialStartedAt.getTime() / 1000) * 1000 + 5_000,
+        );
         await prisma.clinicSubscription.update({
           where: { id: subscriptionA.id },
           data: {
