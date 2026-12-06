@@ -38,7 +38,7 @@ export async function completeVerifiedCallback(
     })
 > {
   let stage: "verification" | "database" = "verification";
-  const result = await persistSignInProfile(async () => {
+  const persistVerifiedUser = async () => {
     const { data, error } = await verify();
     const user = data.user;
     if (error || !user?.email || !user.email_confirmed_at) {
@@ -46,7 +46,8 @@ export async function completeVerifiedCallback(
     }
     stage = "database";
     await persist(user, user.email);
-  }, clearSession);
+  };
+  const result = await persistSignInProfile(persistVerifiedUser, clearSession);
   return result.status === "saved" ? result : { ...result, stage };
 }
 
