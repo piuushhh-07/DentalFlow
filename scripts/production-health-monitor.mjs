@@ -25,9 +25,15 @@ export async function runProductionHealthChecks({
 
   for (const check of HEALTH_CHECKS) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    let timeout;
+    const deadline = new Promise((_, reject) => {
+      timeout = setTimeout(() => {
+        controller.abort();
+        reject(new Error(`${check.path} (timeout).`));
+      }, timeoutMs);
+    });
 
-    try {
+    const probe = async () => {
       let response;
       try {
         response = await fetchImpl(new URL(check.path, baseUrl), {
@@ -41,13 +47,20 @@ export async function runProductionHealthChecks({
       }
       const body = await response.json().catch(() => null);
 
+      if (controller.signal.aborted) {
+        throw new Error(`${check.path} (timeout).`);
+      }
       if (!response.ok || !check.expected(body)) {
         throw new Error(
           `${check.path} failed its health contract (HTTP ${response.status}).`,
         );
       }
+      return response.status;
+    };
 
-      log(`PASS ${check.path} (HTTP ${response.status})`);
+    try {
+      const status = await Promise.race([probe(), deadline]);
+      log(`PASS ${check.path} (HTTP ${status})`);
     } finally {
       clearTimeout(timeout);
     }
