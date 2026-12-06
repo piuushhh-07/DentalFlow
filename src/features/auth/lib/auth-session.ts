@@ -4,6 +4,8 @@ import {
   type User,
 } from "@supabase/supabase-js";
 
+import { getSafeAuthErrorMetadata } from "@/features/auth/lib/auth-login";
+
 const unauthenticatedSessionCodes = new Set([
   "bad_jwt",
   "refresh_token_already_used",
@@ -38,4 +40,19 @@ export function resolveAuthenticatedUser(
   }
 
   return user;
+}
+
+export async function endAuthSession(
+  signOut: () => Promise<{ error: unknown }>,
+): Promise<void> {
+  try {
+    const { error } = await signOut();
+    if (error !== null) {
+      throw error;
+    }
+  } catch (error) {
+    const metadata = getSafeAuthErrorMetadata(error);
+    console.error("Session termination failed", metadata);
+    throw new Error("Unable to end the Supabase session.");
+  }
 }
