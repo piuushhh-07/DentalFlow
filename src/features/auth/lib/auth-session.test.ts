@@ -40,6 +40,7 @@ test("treats expired and invalidated sessions as unauthenticated", () => {
 
     assert.equal(isExpectedUnauthenticatedAuthError(error), true);
     assert.equal(resolveAuthenticatedUser(null, error), null);
+    assert.equal(resolveAuthenticatedUser(authenticatedUser, error), null);
   }
 });
 
