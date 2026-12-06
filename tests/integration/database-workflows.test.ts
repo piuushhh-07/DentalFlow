@@ -1805,16 +1805,32 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             where: { id: subscriptionA.id },
           });
         assert.equal(haltedState.graceUntil?.getTime(), graceUntil.getTime());
+        assert.equal(
+          haltedState.currentPeriodEnd?.getTime(),
+          failedState.currentPeriodEnd?.getTime(),
+        );
         const recoveryEventId = `evt_${randomUUID().replaceAll("-", "")}`;
         await submit(
           "subscription.charged",
           "active",
-          4_000,
+          3_000,
           { id: failedPayment, status: "captured" },
           recoveryEventId,
         );
 
         // Provider timestamps are expressed in whole seconds.
+        const recoveredState =
+          await freshReader.clinicSubscription.findUniqueOrThrow({
+            where: { id: subscriptionA.id },
+          });
+        assert.equal(recoveredState.status, BillingSubscriptionStatus.ACTIVE);
+        assert.equal(recoveredState.graceUntil, null);
+        const finalizedRecovery =
+          await freshReader.billingWebhookEvent.findUniqueOrThrow({
+            where: { providerEventId: recoveryEventId },
+          });
+        assert.equal(finalizedRecovery.status, "PROCESSED");
+
         const renewalTime = new Date(
           Math.floor(trialStartedAt.getTime() / 1000) * 1000 + 5_000,
         );
@@ -1876,6 +1892,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         const cancellationTime = new Date(trialStartedAt.getTime() + 6_000);
         await submit("subscription.cancelled", "cancelled", 6_000);
         await submit("subscription.activated", "active", 4_500);
+        await submit("subscription.activated", "active", 7_000);
 
         const finalA = await getClinicBillingPortalData(clinicAId);
         const finalB = await getClinicBillingPortalData(clinicBId);
