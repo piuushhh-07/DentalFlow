@@ -567,11 +567,11 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       SELECT migration_name, checksum, finished_at, rolled_back_at
       FROM public._prisma_migrations
     `;
-    const output = execFileSync(
-      process.execPath,
-      ["scripts/migration-readiness.mjs"],
-      { input: JSON.stringify(ledger), encoding: "utf8" },
-    );
+    const args = ["scripts/migration-readiness.mjs"];
+    const output = execFileSync(process.execPath, args, {
+      input: JSON.stringify(ledger),
+      encoding: "utf8",
+    });
     const report = JSON.parse(output);
     assert.equal(report.status, "current");
     assert.equal(report.checksumMismatches, 0);
@@ -641,10 +641,12 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             type: "Synthetic portal appointment B",
           },
         });
-        const requestCancellation = (email: string, appointmentId: string) =>
-          prisma.$transaction(
-            (transaction) =>
-              createAuthorizedCancellation(
+        async function cancel(email: string, appointmentId: string) {
+          return prisma.$transaction(
+            (transaction) => {
+              const requests =
+                transaction.patientAppointmentCancellationRequest;
+              return createAuthorizedCancellation(
                 {
                   email,
                   appointmentId,
@@ -656,17 +658,16 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
                     where,
                     select: { id: true, clinicId: true, patientId: true },
                   }),
-                (data) =>
-                  transaction.patientAppointmentCancellationRequest.create({
-                    data,
-                  }),
-              ),
+                (data) => requests.create({ data }),
+              );
+            },
             {
               isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
             },
           );
-        assert.equal(await requestCancellation(emailA, appointmentB.id), false);
-        assert.equal(await requestCancellation(emailB, appointmentA.id), false);
+        }
+        assert.equal(await cancel(emailA, appointmentB.id), false);
+        assert.equal(await cancel(emailB, appointmentA.id), false);
 
         const records = await listPatientPortalRecords(emailA.toUpperCase());
         assert.deepEqual(
@@ -698,11 +699,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         assert.equal(changed, true);
         assert.deepEqual(await listPatientPortalRecords(emailA), []);
         assert.deepEqual(await listPatientPortalRecords(newEmail), []);
-        assert.equal(await requestCancellation(emailA, appointmentA.id), false);
-        assert.equal(
-          await requestCancellation(newEmail, appointmentA.id),
-          false,
-        );
+        assert.equal(await cancel(emailA, appointmentA.id), false);
+        assert.equal(await cancel(newEmail, appointmentA.id), false);
 
         const reenabled = await updateClinicPatient(clinicAId, portalA.id, {
           ...inputA,
@@ -714,31 +712,23 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           (await listPatientPortalRecords(newEmail)).map((record) => record.id),
           [portalA.id],
         );
-        assert.equal(
-          await requestCancellation(newEmail, appointmentA.id),
-          true,
-        );
-        const request =
-          await freshReader.patientAppointmentCancellationRequest.findFirstOrThrow({
-            where: { appointmentId: appointmentA.id },
-          });
+        assert.equal(await cancel(newEmail, appointmentA.id), true);
+        const requests = freshReader.patientAppointmentCancellationRequest;
+        const request = await requests.findFirstOrThrow({
+          where: { appointmentId: appointmentA.id },
+        });
         assert.equal(request.clinicId, clinicAId);
         assert.equal(request.patientId, portalA.id);
         assert.equal(request.status, "PENDING");
-        await assert.rejects(
-          requestCancellation(newEmail, appointmentA.id),
-          (error: unknown) =>
-            error instanceof Error && "code" in error && error.code === "P2002",
-        );
+        const isDuplicate = (error: unknown) =>
+          error instanceof Error && "code" in error && error.code === "P2002";
+        await assert.rejects(cancel(newEmail, appointmentA.id), isDuplicate);
         await prisma.patient.updateMany({
           where: { id: portalA.id, clinicId: clinicAId },
           data: { archivedAt: new Date() },
         });
         assert.deepEqual(await listPatientPortalRecords(newEmail), []);
-        assert.equal(
-          await requestCancellation(newEmail, appointmentA.id),
-          false,
-        );
+        assert.equal(await cancel(newEmail, appointmentA.id), false);
       } finally {
         await prisma.patient.deleteMany({
           where: {
