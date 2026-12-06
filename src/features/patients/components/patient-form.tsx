@@ -152,7 +152,9 @@ export function PatientForm({
           />
           <span>
             Enable access for this patient after confirming they requested it.
-            The patient signs in using a verified email magic link.
+            The patient signs in using a verified email magic link. Changing
+            the email disables access. Save the new email first, then confirm
+            consent and enable access again.
           </span>
         </label>
       </fieldset>
