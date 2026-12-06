@@ -7,7 +7,9 @@ type SignInFormProps = Readonly<{
 
 export function SignInForm({ error }: SignInFormProps) {
   const errorMessage =
-    error === "credentials"
+    error === "rate-limited"
+      ? "Too many sign-in attempts. Please try again later."
+      : error === "credentials"
       ? "We could not sign you in with those details."
       : error === "unconfirmed"
         ? "Confirm your email address in Supabase before signing in."
