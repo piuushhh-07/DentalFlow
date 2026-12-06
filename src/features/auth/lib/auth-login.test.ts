@@ -289,3 +289,16 @@ test("successful confirmed callback preserves its session", async () => {
   assert.deepEqual(result, { status: "saved" });
   assert.equal(cleaned, 0);
 });
+
+test("classifies provider rate limits", () => {
+  const code = "over_request_rate_limit";
+  const throttled = new AuthApiError("Private", 429, code);
+  const statusOnly = new AuthApiError("Private", 429, "unexpected_failure");
+  const codeOnly = new AuthApiError("Private", 400, code);
+  const untrusted = { status: 429, code };
+
+  assert.equal(classifySignInResult(null, throttled), "rate-limited");
+  assert.equal(classifySignInResult(null, statusOnly), "rate-limited");
+  assert.equal(classifySignInResult(null, codeOnly), "rate-limited");
+  assert.equal(classifySignInResult(null, untrusted), "unavailable");
+});

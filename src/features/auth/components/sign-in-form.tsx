@@ -7,19 +7,21 @@ type SignInFormProps = Readonly<{
 
 export function SignInForm({ error }: SignInFormProps) {
   const errorMessage =
-    error === "credentials"
-      ? "We could not sign you in with those details."
-      : error === "unconfirmed"
-        ? "Confirm your email address in Supabase before signing in."
-        : error === "invalid"
-          ? "Enter a valid email address and password."
-          : error === "verification"
-            ? "We could not verify your session. Please sign in again."
-            : error === "unavailable"
-              ? "Sign-in is temporarily unavailable. Please try again."
-              : error === "database"
-                ? "We couldn't complete sign-in because clinic profile storage is unavailable. Please try again later."
-                : null;
+    error === "rate-limited"
+      ? "Too many sign-in attempts. Please try again later."
+      : error === "credentials"
+        ? "We could not sign you in with those details."
+        : error === "unconfirmed"
+          ? "Confirm your email address in Supabase before signing in."
+          : error === "invalid"
+            ? "Enter a valid email address and password."
+            : error === "verification"
+              ? "We could not verify your session. Please sign in again."
+              : error === "unavailable"
+                ? "Sign-in is temporarily unavailable. Please try again."
+                : error === "database"
+                  ? "We couldn't complete sign-in because clinic profile storage is unavailable. Please try again later."
+                  : null;
 
   return (
     <form action={signIn} className="space-y-5">
