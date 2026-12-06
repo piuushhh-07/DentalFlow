@@ -1,7 +1,7 @@
 import { AuthApiError, AuthError, type User } from "@supabase/supabase-js";
 
-type CredentialFailure = "credentials" | "unconfirmed";
-export type SignInFailureCode = CredentialFailure | "unavailable" | "rate-limited";
+type LoginRejection = "credentials" | "unconfirmed" | "unavailable";
+export type SignInFailureCode = LoginRejection | "rate-limited";
 
 export type SignInProfilePersistenceResult =
   | Readonly<{ status: "saved" }>
