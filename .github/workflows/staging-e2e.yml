@@ -57,12 +57,18 @@ jobs:
         shell: bash
         run: |
           node <<'NODE'
-          const target = new URL(process.env.PLAYWRIGHT_BASE_URL);
+          let target;
+          try {
+            target = new URL(process.env.PLAYWRIGHT_BASE_URL);
+          } catch {
+            throw new Error("E2E target is not a valid URL.");
+          }
           const allowedHost = process.env.E2E_ALLOWED_HOST;
           const productionHost = "dental-flow-brown.vercel.app";
 
-          if (target.protocol !== "https:") {
-            throw new Error("E2E target must use HTTPS.");
+          if (target.protocol !== "https:" || target.username || target.password ||
+              target.port || target.pathname !== "/" || target.search || target.hash) {
+            throw new Error("E2E target must be a clean HTTPS origin.");
           }
           if (!allowedHost || target.hostname !== allowedHost) {
             throw new Error("E2E target host does not match E2E_ALLOWED_HOST.");
@@ -80,6 +86,13 @@ jobs:
             if (!process.env[name]) {
               throw new Error(`Missing required E2E environment secret: ${name}`);
             }
+          }
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(process.env.E2E_TEST_CLINIC_ID)) {
+            throw new Error("E2E clinic ID must be a UUID.");
+          }
+          if (process.env.E2E_OWNER_EMAIL.trim().toLowerCase() ===
+              process.env.E2E_STAFF_EMAIL.trim().toLowerCase()) {
+            throw new Error("E2E requires distinct synthetic OWNER and STAFF accounts.");
           }
           if (process.env.E2E_ALLOW_RESOURCE_MUTATIONS === "1" &&
               process.env.E2E_RESOURCE_TEST_CLINIC_ID !== process.env.E2E_TEST_CLINIC_ID) {
