@@ -9,7 +9,10 @@ import {
   assertPatientWhatsAppConsent,
   PatientWhatsAppConsentRequiredError,
 } from "@/features/patients/lib/patient-validation";
-import { resolvePatientEnabledAtTimestamp } from "@/features/patients/lib/patient-consent-timestamps";
+import {
+  resolvePatientEnabledAtTimestamp,
+  resolvePatientPortalAccess,
+} from "@/features/patients/lib/patient-consent-timestamps";
 import { normalizeIndianPhoneNumber } from "@/features/onboarding/lib/validation";
 
 const clinicOne = "20000000-0000-4000-8000-000000000001";
@@ -176,5 +179,58 @@ test("requires recorded consent before WhatsApp follow-up", () => {
         whatsappOptedInAt: null,
       }),
     PatientWhatsAppConsentRequiredError,
+  );
+});
+
+test("email changes revoke patient portal access even when checked", () => {
+  const recordedAt = new Date("2026-01-01T00:00:00Z");
+  const existing = {
+    normalizedEmail: "old@example.com",
+    portalAccessEnabled: true,
+    portalAccessEnabledAt: recordedAt,
+  };
+  const input = {
+    email: "new@example.com",
+    portalAccessEnabled: true,
+    portalAccessEnabledAt: new Date(),
+  };
+  const disabled = {
+    portalAccessEnabled: false,
+    portalAccessEnabledAt: null,
+  };
+  assert.deepEqual(resolvePatientPortalAccess(existing, input), disabled);
+  const removed = { ...input, email: null };
+  assert.deepEqual(resolvePatientPortalAccess(existing, removed), disabled);
+});
+
+test("unchanged email preserves consent or allows fresh explicit approval", () => {
+  const original = new Date("2026-01-01T00:00:00Z");
+  const fresh = new Date("2026-02-01T00:00:00Z");
+  const existing = {
+    normalizedEmail: "patient@example.com",
+    portalAccessEnabled: true,
+    portalAccessEnabledAt: original,
+  };
+  const input = {
+    email: existing.normalizedEmail,
+    portalAccessEnabled: true,
+    portalAccessEnabledAt: fresh,
+  };
+  const preserved = resolvePatientPortalAccess(existing, input);
+  assert.equal(preserved.portalAccessEnabledAt, original);
+
+  const disabled = {
+    ...existing,
+    portalAccessEnabled: false,
+    portalAccessEnabledAt: null,
+  };
+  assert.equal(
+    resolvePatientPortalAccess(disabled, input).portalAccessEnabledAt,
+    fresh,
+  );
+  const revoked = { ...input, portalAccessEnabled: false };
+  assert.equal(
+    resolvePatientPortalAccess(existing, revoked).portalAccessEnabledAt,
+    null,
   );
 });
