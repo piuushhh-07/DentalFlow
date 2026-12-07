@@ -26,5 +26,7 @@ export function shouldCancelTrialImmediately(subscription: {
   trialEndsAt: Date | null;
   payments: readonly { id: string }[];
 }): boolean {
-  return subscription.trialEndsAt !== null && subscription.payments.length === 0;
+  return (
+    subscription.trialEndsAt !== null && subscription.payments.length === 0
+  );
 }
