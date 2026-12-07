@@ -767,7 +767,7 @@ export function BillingPortal({
                   )}
                   {trialConsent?.planVersionId === plan.id && (
                     <div className="mt-4 space-y-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm">
-                      <p className="font-semibold">Recurring payment terms</p>
+                      <p className="font-semibold">Payment terms</p>
                       <p>
                         Authorize by{" "}
                         {formatDateTime(trialConsent.checkoutExpiresAt)} IST.
@@ -778,7 +778,6 @@ export function BillingPortal({
                         {formatDateTime(trialConsent.firstChargeAt)} IST.
                       </p>
                       <p>Recurs every {plan.interval.toLowerCase()}.</p>
-                      </p>
                       <p>Cancel before the first charge to avoid renewal.</p>
                       <p>Razorpay may require an authorization payment.</p>
                       <p>Abandoned reservations consume trial eligibility.</p>
