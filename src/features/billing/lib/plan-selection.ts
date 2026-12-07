@@ -15,3 +15,40 @@ export function selectBillingInterval<
       .sort((left, right) => left.amountMinor - right.amountMinor),
   };
 }
+
+type PriceVariant = Readonly<{
+  code: string;
+  currency: string;
+  interval: PlanInterval;
+  intervalCount: number;
+  amountMinor: number;
+}>;
+
+export function annualPlanSavings(
+  annual: PriceVariant,
+  plans: readonly PriceVariant[],
+): number | null {
+  if (
+    annual.interval !== "YEAR" ||
+    annual.intervalCount !== 1 ||
+    !annual.code.endsWith("_ANNUAL")
+  )
+    return null;
+  const monthly = plans.find(
+    (plan) =>
+      plan.code === annual.code.replace(/_ANNUAL$/, "_MONTHLY") &&
+      plan.currency === annual.currency &&
+      plan.interval === "MONTH" &&
+      plan.intervalCount === 1,
+  );
+  if (
+    !monthly ||
+    !Number.isSafeInteger(monthly.amountMinor) ||
+    !Number.isSafeInteger(annual.amountMinor) ||
+    monthly.amountMinor <= 0 ||
+    annual.amountMinor <= 0
+  )
+    return null;
+  const savings = monthly.amountMinor * 12 - annual.amountMinor;
+  return Number.isSafeInteger(savings) && savings > 0 ? savings : null;
+}

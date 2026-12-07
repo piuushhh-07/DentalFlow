@@ -11,7 +11,10 @@ import {
   scheduleBillingPlanChangeAction,
 } from "@/features/billing/actions";
 
-import { selectBillingInterval } from "@/features/billing/lib/plan-selection";
+import {
+  annualPlanSavings,
+  selectBillingInterval,
+} from "@/features/billing/lib/plan-selection";
 
 type BillingPlan = Readonly<{
   id: string;
@@ -240,9 +243,27 @@ function UsageSummary({
             <dd className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
               {row.used.toLocaleString("en-IN")}
               <span className="ml-1 text-sm font-normal text-slate-500">
-                / {row.limit ? row.limit.toLocaleString("en-IN") : "No limit"}
+                /{" "}
+                {row.limit == null
+                  ? "No limit"
+                  : row.limit.toLocaleString("en-IN")}
               </span>
             </dd>
+            {row.limit != null && row.limit > 0 && (
+              <div className="mt-3">
+                <progress
+                  aria-label={row.label + " usage"}
+                  className="h-2 w-full overflow-hidden rounded-full accent-teal-700"
+                  max={row.limit}
+                  value={Math.min(row.used, row.limit)}
+                />
+                <p className="mt-1 text-xs text-slate-600">
+                  {row.used >= row.limit
+                    ? "Plan limit reached"
+                    : `${(row.limit - row.used).toLocaleString("en-IN")} remaining`}
+                </p>
+              </div>
+            )}
           </div>
         ))}
       </dl>
@@ -254,7 +275,8 @@ function formatPrice(amountMinor: number, currency: string): string {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amountMinor / 100);
 }
 
@@ -398,6 +420,11 @@ export function BillingPortal({
     subscription?.status === "ACTIVE" &&
     !subscription.cancelAtPeriodEnd &&
     !subscription.pendingPlanVersion;
+  const displayPlans = selection.plans.map((plan) => ({
+    ...plan,
+    savings: plan.purchasable ? annualPlanSavings(plan, plans) : null,
+    current: !canStart && plan.code === subscription?.planVersion.code,
+  }));
 
   return (
     <div className="space-y-6">
@@ -644,11 +671,20 @@ export function BillingPortal({
             </p>
           ) : (
             <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {selection.plans.map((plan) => (
+              {displayPlans.map((plan) => (
                 <article
                   key={plan.id}
-                  className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                  className={
+                    plan.current
+                      ? "min-w-0 rounded-xl border-2 border-teal-700 bg-white p-5 shadow-sm"
+                      : "min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                  }
                 >
+                  {plan.current && (
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-teal-800">
+                      Current plan
+                    </p>
+                  )}
                   <h3 className="text-xl font-semibold text-slate-900">
                     {plan.displayName}
                   </h3>
@@ -660,12 +696,18 @@ export function BillingPortal({
                       {plan.intervalCount > 1 && "s"}
                     </span>
                   </p>
+                  {plan.savings !== null && (
+                    <p className="mt-2 text-sm font-medium text-teal-800">
+                      Save {formatPrice(plan.savings, plan.currency)} per year
+                      compared with monthly billing
+                    </p>
+                  )}
                   {plan.description && (
                     <p className="mt-2 text-sm leading-6 text-slate-600">
                       {plan.description}
                     </p>
                   )}
-                  {plan.trial && (
+                  {plan.trial && canManageBilling && canStart && (
                     <button
                       type="button"
                       disabled={isPending}
