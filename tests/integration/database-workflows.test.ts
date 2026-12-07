@@ -148,6 +148,11 @@ import {
   cancelClinicSubscriptionAtPeriodEnd,
 } from "@/features/billing/lib/billing-repository";
 import { processRazorpayWebhook } from "@/features/billing/lib/razorpay-webhook";
+import { canUsePaidEntitlements } from "@/features/billing/lib/billing-validation";
+import {
+  TRIAL_AUTHORIZATION_WINDOW,
+  TRIAL_DURATION,
+} from "@/features/billing/lib/trial-window";
 import { BillingLimitReachedError } from "@/features/billing/lib/billing-entitlements";
 import {
   createDigitalPrescription,
@@ -1553,6 +1558,104 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             }),
           ),
           BillingLimitReachedError,
+        );
+
+        await billingTest.test(
+          "a verified mandate activates only the reserved trial and rejects early billing",
+          async () => {
+            const attemptedAt = new Date(
+              Math.floor(Date.now() / 1000) * 1000,
+            );
+            const deadline = new Date(
+              +attemptedAt + TRIAL_AUTHORIZATION_WINDOW,
+            );
+            const endsAt = new Date(+deadline + TRIAL_DURATION);
+            await prisma.clinicSubscription.update({
+              where: { id: subscriptionB.id },
+              data: {
+                checkoutExpiresAt: deadline,
+                trialEndsAt: endsAt,
+                providerCheckoutAttemptedAt: attemptedAt,
+              },
+            });
+            const send = async (
+              eventType: string,
+              status: string,
+              planId: string | undefined,
+              payment?: { id: string; status: string },
+            ) => {
+              const id = `evt_${randomUUID().replaceAll("-", "")}`;
+              webhookEventIds.push(id);
+              return processRazorpayWebhook(
+                id,
+                subscriptionWebhookBody(
+                  eventType,
+                  providerSubscriptionB,
+                  status,
+                  attemptedAt,
+                  payment,
+                  clinicBId,
+                  planId,
+                ),
+              );
+            };
+            try {
+              await assert.rejects(
+                send("subscription.authenticated", "authenticated", "wrong"),
+                /does not match its reservation/,
+              );
+              assert.equal(
+                await send(
+                  "subscription.authenticated",
+                  "authenticated",
+                  billingPlan.providerPlanId ?? undefined,
+                ),
+                "processed",
+              );
+              const authorized =
+                await freshReader.clinicSubscription.findUniqueOrThrow({
+                  where: { id: subscriptionB.id },
+                });
+              assert.equal(authorized.status, "TRIALING");
+              assert.equal(+authorized.trialStartedAt!, +attemptedAt);
+              assert.equal(
+                canUsePaidEntitlements(authorized, attemptedAt),
+                true,
+              );
+              assert.equal(canUsePaidEntitlements(authorized, endsAt), false);
+              await assert.rejects(
+                send(
+                  "subscription.charged",
+                  "active",
+                  billingPlan.providerPlanId ?? undefined,
+                  {
+                    id: `pay_${randomUUID().replaceAll("-", "")}`,
+                    status: "captured",
+                  },
+                ),
+                /does not match the scheduled billing period/,
+              );
+              assert.equal(
+                await prisma.billingPayment.count({
+                  where: { subscriptionId: subscriptionB.id },
+                }),
+                0,
+              );
+            } finally {
+              await prisma.clinicSubscription.update({
+                where: { id: subscriptionB.id },
+                data: {
+                  status: "CHECKOUT_PENDING",
+                  checkoutExpiresAt: null,
+                  trialStartedAt: null,
+                  trialEndsAt: null,
+                  providerCheckoutAttemptedAt: null,
+                  lastProviderEventCreatedAt: null,
+                  providerCustomerId: null,
+                },
+              });
+            }
+          },
         );
 
         await billingTest.test(

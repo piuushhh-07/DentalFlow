@@ -99,6 +99,8 @@ export const requireClinicMembership = cache(
           trialEndsAt: true,
           trialStartedAt: true,
           providerSubscriptionId: true,
+          checkoutExpiresAt: true,
+          providerCheckoutAttemptedAt: true,
           payments: {
             where: { status: "SUCCEEDED" },
             take: 1,

@@ -3,6 +3,8 @@ import test from "node:test";
 import { canUsePaidEntitlements } from "./billing-validation";
 import {
   TRIAL_DURATION,
+  TRIAL_AUTHORIZATION_WINDOW,
+  canConfirmTrialAuthorization,
   remainingTrialDays,
   shouldCancelTrialImmediately,
 } from "./trial-window";
@@ -63,6 +65,69 @@ test("only unpaid provider trial subscriptions require immediate cancellation", 
   );
   assert.equal(
     shouldCancelTrialImmediately({ trialEndsAt: null, payments: [] }),
+    false,
+  );
+});
+
+test("only timely authenticated mandates can activate a reserved provider trial", () => {
+  const deadline = new Date(+start + TRIAL_AUTHORIZATION_WINDOW);
+  const reserved = {
+    ...trial,
+    status: "CHECKOUT_PENDING",
+    providerSubscriptionId: "sub_test",
+    trialStartedAt: null,
+    providerCheckoutAttemptedAt: start,
+    checkoutExpiresAt: deadline,
+    trialEndsAt: new Date(+deadline + TRIAL_DURATION),
+  };
+  const event = {
+    eventType: "subscription.authenticated",
+    providerStatus: "authenticated",
+    eventCreatedAt: start,
+  };
+  assert.equal(
+    canConfirmTrialAuthorization(reserved, event, "plan_test", "plan_test"),
+    true,
+  );
+  assert.equal(canUsePaidEntitlements(reserved, start), false);
+  assert.equal(
+    canConfirmTrialAuthorization(reserved, event, "other", "plan_test"),
+    false,
+  );
+  for (const invalid of [
+    { ...event, eventType: "subscription.updated" },
+    { ...event, providerStatus: "created" },
+    { ...event, eventCreatedAt: new Date(+deadline + 1000) },
+    { ...event, eventCreatedAt: new Date(+start - 1000) },
+  ]) {
+    assert.equal(
+      canConfirmTrialAuthorization(reserved, invalid, "plan_test", "plan_test"),
+      false,
+    );
+  }
+  const authorized = {
+    ...reserved,
+    status: "TRIALING" as const,
+    trialStartedAt: start,
+  };
+  assert.equal(remainingTrialDays(authorized, start), 7);
+  assert.equal(canUsePaidEntitlements(authorized, start), true);
+  assert.equal(
+    canUsePaidEntitlements(authorized, authorized.trialEndsAt),
+    false,
+  );
+  assert.equal(
+    canUsePaidEntitlements(
+      { ...authorized, providerCheckoutAttemptedAt: null },
+      start,
+    ),
+    false,
+  );
+  assert.equal(
+    canUsePaidEntitlements(
+      { ...authorized, checkoutExpiresAt: new Date(+deadline - 1000) },
+      start,
+    ),
     false,
   );
 });

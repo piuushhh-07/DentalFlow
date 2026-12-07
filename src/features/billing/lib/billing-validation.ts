@@ -81,6 +81,14 @@ export function nextBillingSubscriptionState(
   graceDays: number,
   hasCapturedPayment: boolean,
 ): BillingStateSnapshot {
+  // Mandate confirmation is handled by the verified webhook trial path.
+  // Generic status notifications must never unlock or restart a trial.
+  if (
+    event.eventType === "subscription.authenticated" ||
+    (event.eventType === "subscription.updated" &&
+      event.providerStatus === "authenticated")
+  )
+    return current;
   const recovering =
     current.status === BillingSubscriptionStatus.PAST_DUE ||
     current.status === BillingSubscriptionStatus.GRACE_PERIOD;
@@ -136,11 +144,6 @@ function providerSubscriptionState(
   };
 
   switch (event.eventType) {
-    case "subscription.authenticated":
-      if (current.trialEndsAt && current.trialEndsAt > event.eventCreatedAt) {
-        return { ...result, status: BillingSubscriptionStatus.TRIALING };
-      }
-      return result;
     case "subscription.activated":
     case "subscription.charged":
     case "subscription.resumed":
@@ -203,10 +206,6 @@ function withProviderStatus(
   graceDays: number,
 ): BillingStateSnapshot {
   switch (providerStatus) {
-    case "authenticated":
-      return current.trialEndsAt
-        ? { ...current, status: BillingSubscriptionStatus.TRIALING }
-        : current;
     case "active":
       if (current.cancelAtPeriodEnd) {
         return {
@@ -275,6 +274,8 @@ export function canUsePaidEntitlements(
       > & {
         trialStartedAt?: Date | null;
         providerSubscriptionId?: string | null;
+        checkoutExpiresAt?: Date | null;
+        providerCheckoutAttemptedAt?: Date | null;
         payments?: ReadonlyArray<{ id: string }>;
       })
     | null,

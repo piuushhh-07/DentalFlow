@@ -10,10 +10,15 @@ import { z } from "zod";
 
 import { prisma } from "@/lib/db/prisma";
 import {
+  canApplyRazorpayEvent,
   effectiveRenewalPlan,
   isWebhookClaimAvailable,
   nextBillingSubscriptionState,
 } from "@/features/billing/lib/billing-validation";
+import {
+  canConfirmTrialAuthorization,
+  hasScheduledProviderTrial,
+} from "@/features/billing/lib/trial-window";
 
 const eventEnvelopeSchema = z.object({
   event: z.string().min(1).max(120),
@@ -465,6 +470,10 @@ async function applySubscriptionEvent(
       currentPeriodStart: true,
       currentPeriodEnd: true,
       trialEndsAt: true,
+      trialStartedAt: true,
+      checkoutExpiresAt: true,
+      providerCheckoutAttemptedAt: true,
+      providerSubscriptionId: true,
       graceUntil: true,
       cancelAtPeriodEnd: true,
       lastProviderEventCreatedAt: true,
@@ -478,6 +487,7 @@ async function applySubscriptionEvent(
           graceDays: true,
           amountMinor: true,
           currency: true,
+          providerPlanId: true,
         },
       },
       pendingPlanChangeAt: true,
@@ -493,6 +503,67 @@ async function applySubscriptionEvent(
     },
   });
   if (!subscription) throw new UnknownRazorpaySubscriptionError();
+
+  if (
+    subscription.status === BillingSubscriptionStatus.CHECKOUT_PENDING &&
+    subscription.trialEndsAt &&
+    event.eventType === "subscription.authenticated"
+  ) {
+    if (
+      !canConfirmTrialAuthorization(
+        subscription,
+        {
+          eventType: event.eventType,
+          providerStatus: providerSubscription.status,
+          eventCreatedAt: event.eventCreatedAt,
+        },
+        providerSubscription.planId,
+        subscription.planVersion.providerPlanId,
+      ) ||
+      !canApplyRazorpayEvent(
+        subscription.lastProviderEventCreatedAt,
+        event.eventCreatedAt,
+      )
+    ) {
+      throw new InvalidRazorpayEventError(
+        "The provider trial authorization does not match its reservation.",
+      );
+    }
+    const confirmed = await transaction.clinicSubscription.updateMany({
+      where: {
+        id: subscription.id,
+        clinicId: subscription.clinicId,
+        status: BillingSubscriptionStatus.CHECKOUT_PENDING,
+        trialStartedAt: null,
+        lastProviderEventCreatedAt: subscription.lastProviderEventCreatedAt,
+      },
+      data: {
+        status: BillingSubscriptionStatus.TRIALING,
+        trialStartedAt: event.eventCreatedAt,
+        lastProviderEventCreatedAt: event.eventCreatedAt,
+        providerCustomerId: providerSubscription.customerId ?? undefined,
+      },
+    });
+    if (confirmed.count !== 1) {
+      throw new RazorpayWebhookProcessingBusyError();
+    }
+    return;
+  }
+
+  if (
+    event.eventType === "subscription.charged" &&
+    subscription.payments.length === 0 &&
+    hasScheduledProviderTrial(subscription) &&
+    subscription.trialEndsAt &&
+    (event.eventCreatedAt < subscription.trialEndsAt ||
+      !providerSubscription.currentStart ||
+      providerSubscription.currentStart < subscription.trialEndsAt ||
+      providerSubscription.planId !== subscription.planVersion.providerPlanId)
+  ) {
+    throw new InvalidRazorpayPaymentError(
+      "The first trial charge does not match the scheduled billing period.",
+    );
+  }
 
   const renewalPlan = effectiveRenewalPlan(
     subscription.pendingPlanVersion,
