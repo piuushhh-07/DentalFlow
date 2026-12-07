@@ -70,8 +70,7 @@ export async function enqueueClinicBillingNotifications(
 
   const candidates: Array<{ key: string; occurredAt: Date }> = [];
   const reminder = billingReminder(subscription, now);
-  const reminderIntent =
-    reminder && reminderEmailIntent(scope, reminder, now);
+  const reminderIntent = reminder && reminderEmailIntent(scope, reminder, now);
   if (reminderIntent) {
     candidates.push({ key: reminderIntent.key, occurredAt: now });
   }
@@ -125,6 +124,7 @@ export async function enqueueClinicBillingNotifications(
     : { count: 0 };
   return {
     inserted: result.count,
-    nextCursor: owners.length > OWNER_PAGE_SIZE ? page[page.length - 1].id : null,
+    nextCursor:
+      owners.length > OWNER_PAGE_SIZE ? page[page.length - 1].id : null,
   };
 }

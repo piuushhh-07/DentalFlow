@@ -38,7 +38,10 @@ export async function exerciseBillingQueue(
       enqueueClinicBillingNotifications(db, clinicId, now),
       enqueueClinicBillingNotifications(db, clinicId, now),
     ]);
-    assert.equal(results.reduce((sum, result) => sum + result.inserted, 0), 1);
+    assert.equal(
+      results.reduce((sum, result) => sum + result.inserted, 0),
+      1,
+    );
     const delivery = await db.billingNotificationDelivery.findFirstOrThrow({
       where,
     });
