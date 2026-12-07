@@ -24,3 +24,14 @@ export function billingScanAccess(
     ? 200
     : 503;
 }
+
+export function billingDeliveryAccess(
+  authorization: string | null,
+  env: Record<string, string | undefined>,
+): 401 | 503 | 200 {
+  return billingScanAccess(authorization, {
+    ...env,
+    BILLING_NOTIFICATION_CRON_SECRET: env.BILLING_DELIVERY_CRON_SECRET,
+    DENTALFLOW_BILLING_SCAN_ENABLED: env.DENTALFLOW_BILLING_DELIVERY_ENABLED,
+  });
+}

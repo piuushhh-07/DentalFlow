@@ -135,3 +135,26 @@ runner can invoke this endpoint after the additive migrations and
 synthetic fixtures are verified. This endpoint only populates the queue;
 it does not claim or send email. Provider transport, the delivery
 endpoint, scheduling cadence, and hosted acceptance remain separate work.
+
+## Staging email transport
+
+Resend is the proposed provider, using its HTTPS email API and stable
+Idempotency-Key header. See https://resend.com/docs/dashboard/emails/idempotency-keys
+for the provider's 24-hour key retention and conflict behavior. Ambiguous
+responses remain quarantined rather than retried, even beyond that window.
+A rate-limit response permits bounded retry; provider acceptance is not
+proof of inbox delivery.
+
+The POST-only delivery endpoint requires a separate
+`BILLING_DELIVERY_CRON_SECRET`, explicit
+`DENTALFLOW_BILLING_DELIVERY_ENABLED=true`, and the pinned staging target.
+Before claiming work, it validates `BILLING_RESEND_API_KEY`,
+`BILLING_EMAIL_FROM`, and `BILLING_EMAIL_STAGING_RECIPIENT`. Only the exact
+verified Auth address matching the configured test recipient can be sent.
+Other recipients are skipped, never redirected. Use exclusively synthetic
+staging accounts and a verified sending domain. Do not enable against
+shared real customer data. No secrets or schedule are provisioned here.
+
+Production remains blocked. Hosted synthetic acceptance, operational
+reconciliation of UNCERTAIN records, retention and provider approval are
+required before enabling a real delivery schedule.
