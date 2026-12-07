@@ -7,7 +7,8 @@ import { DENTALFLOW_COMMERCIAL_PLANS } from "../src/features/billing/lib/billing
 import { TRIAL_DURATION } from "../src/features/billing/lib/trial-window";
 import { isRazorpayCheckoutUrl } from "../src/features/billing/lib/razorpay-signature";
 
-import { matchesCapturedCharge } from "./staging-charge-evidence";
+import { storedTrialConsentSchema } from "../src/features/billing/lib/trial-consent";
+import { isStagingWebhookTarget } from "../src/features/billing/lib/staging-webhook-target";
 import { verifyStagingWebhookReceiver } from "./staging-webhook-preflight";
 
 function required(key: string) {
@@ -17,16 +18,22 @@ function required(key: string) {
 }
 
 async function main() {
-  // Pin the inspected immutable staging deployment. Review a new deployment before replacing it.
-  const origin =
-    "https://dental-flow-mkb865kx3-piuushhh-07s-projects.vercel.app";
+  // The operator must review the immutable preview and its environment first.
+  assert.equal(required("APPROVE_STAGING_AUTOPAY_WALKTHROUGH"), "true");
+  const origin = new URL(required("REVIEWED_STAGING_PREVIEW_URL"));
+  assert.match(
+    origin.origin,
+    /^https:\/\/dental-flow-[a-z0-9]+-piuushhh-07s-projects\.vercel\.app$/,
+  );
+  assert.equal(origin.href, origin.origin + "/");
   const project = "zlloccntplmjtmqpntiy";
   const connection = new URL(required("STAGING_DATABASE_URL"));
-  assert.equal(connection.protocol, "postgresql:");
-  assert.match(connection.hostname, /\.pooler\.supabase\.com$/);
-  assert.equal(connection.username.split(".").at(-1), project);
   const key = required("RAZORPAY_KEY_ID");
-  assert.match(key, /^rzp_test_/);
+  assert.ok(isStagingWebhookTarget(connection.href, key));
+  const selected = DENTALFLOW_COMMERCIAL_PLANS.find(
+    (plan) => plan.code === required("BILLING_TEST_PLAN_CODE"),
+  );
+  assert.ok(selected, "Choose one of the six commercial plan codes");
   const auth = Buffer.from(
     key + ":" + required("RAZORPAY_KEY_SECRET"),
   ).toString("base64");
@@ -80,16 +87,18 @@ async function main() {
         plan.interval === "MONTH" ? "monthly" : "yearly",
       );
       assert.equal(remote.interval, 1);
+      assert.equal(version.amountMinor, plan.amountMinor);
+      assert.equal(version.interval, plan.interval);
     }
     const browser = await chromium.launch({ headless: false });
     try {
       const page = await browser.newPage();
-      await page.goto(origin + "/login");
-      await expect(page).toHaveURL(origin + "/login");
+      await page.goto(origin.origin + "/login");
+      await expect(page).toHaveURL(origin.origin + "/login");
       await page.getByRole("textbox", { name: "Email address" }).fill(email);
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      await expect(page).toHaveURL(origin + "/onboarding");
+      await expect(page).toHaveURL(origin.origin + "/onboarding");
       const name = "Synthetic billing " + randomUUID();
       await page.getByLabel("Clinic name").fill(name);
       await page.getByLabel("Clinic phone").fill("9990000123");
@@ -103,7 +112,7 @@ async function main() {
           memberships: { some: { userId, role: "OWNER", active: true } },
         },
       });
-      const home = origin + "/clinic/" + clinic.id;
+      const home = origin.origin + "/clinic/" + clinic.id;
       assert.equal(
         new URL(page.url()).pathname,
         new URL(home + "/billing").pathname,
@@ -125,168 +134,124 @@ async function main() {
           );
         }
       }
-      await card("Starter")
-        .getByRole("button", { name: "Start 7-day free trial" })
+      await page
+        .getByRole("button", {
+          name: selected.interval === "YEAR" ? "Yearly" : "Monthly",
+          exact: true,
+        })
         .click();
-      await expect(page).toHaveURL(home);
-      await expect(
-        page.getByText(/7 days left in your free trial/),
-      ).toBeVisible();
-      const trial = await db.clinicSubscription.findFirstOrThrow({
-        where: { clinicId: clinic.id, status: "TRIALING" },
-      });
-      assert.equal(trial.providerSubscriptionId, null);
-      assert.ok(trial.trialStartedAt && trial.trialEndsAt);
-      assert.equal(+trial.trialEndsAt - +trial.trialStartedAt, TRIAL_DURATION);
-      const patient = await db.patient.create({
-        data: {
-          clinicId: clinic.id,
-          fullName: "Synthetic billing patient",
-          phoneNumber: "9990000123",
-          normalizedPhone: "+919990000123",
-        },
-      });
-      const end = new Date(Date.now() - 1000);
-      assert.equal(
-        (
-          await db.clinicSubscription.updateMany({
-            where: {
-              id: trial.id,
-              clinicId: clinic.id,
-              status: "TRIALING",
-              providerSubscriptionId: null,
-            },
-            data: {
-              trialEndsAt: end,
-              trialStartedAt: new Date(+end - TRIAL_DURATION),
-            },
-          })
-        ).count,
-        1,
-      );
-      await page.goto(home);
-      await expect(page).toHaveURL(new RegExp(home + "/billing"));
-      await expect(
-        page.getByRole("button", { name: "Start 7-day free trial" }),
-      ).toHaveCount(0);
-      assert.equal(
-        await db.billingPayment.count({ where: { clinicId: clinic.id } }),
-        0,
-      );
-      assert.ok(
-        await db.patient.findUnique({
-          where: { id: patient.id, clinicId: clinic.id },
-        }),
-      );
-      await card("Starter")
-        .getByRole("button", { name: "Continue to checkout" })
+      const planCard = card(selected.displayName);
+      await planCard
+        .getByRole("button", { name: "Review 7-day free trial" })
         .click();
+      await expect(planCard.getByText("Payment terms")).toBeVisible();
+      const authorize = planCard.getByRole("button", {
+        name: "Authorize AutoPay",
+      });
+      await expect(authorize).toBeDisabled();
+      await planCard.getByRole("checkbox").check();
+      await expect(authorize).toBeEnabled();
+      await authorize.click();
+
       const link = page
-        .getByRole("link", { name: "Continue to provider checkout" })
+        .getByRole("link", { name: /Continue (to )?provider checkout/ })
         .first();
       await expect(link).toBeVisible();
       const url = await link.getAttribute("href");
       assert.ok(url && isRazorpayCheckoutUrl(url));
-      const paid = await db.clinicSubscription.findFirstOrThrow({
+      const reservation = await db.clinicSubscription.findFirstOrThrow({
         where: { clinicId: clinic.id, status: "CHECKOUT_PENDING" },
+        include: { planVersion: true },
       });
-      const providerId = paid.providerSubscriptionId;
-      assert.ok(providerId);
-      const remote = await provider(
-        "subscriptions/" + encodeURIComponent(providerId),
+      assert.equal(reservation.planVersion.code, selected.code);
+      assert.equal(reservation.trialStartedAt, null);
+      assert.ok(reservation.checkoutExpiresAt && reservation.trialEndsAt);
+      assert.equal(
+        +reservation.trialEndsAt - +reservation.checkoutExpiresAt,
+        TRIAL_DURATION,
       );
-      assert.equal(remote.notes.local_subscription_id, paid.id);
+      const claim = await db.billingTrialClaim.findUniqueOrThrow({
+        where: { ownerId: userId },
+      });
+      assert.equal(claim.clinicId, clinic.id);
+      const consent = storedTrialConsentSchema.parse(claim.consent);
+      assert.equal(consent.subscriptionId, reservation.id);
+      assert.equal(consent.planVersionId, reservation.planVersionId);
+      assert.equal(consent.amountMinor, selected.amountMinor);
+      assert.equal(consent.interval, selected.interval);
+      assert.equal(consent.checkoutExpiresAt, +reservation.checkoutExpiresAt);
+      assert.equal(consent.firstChargeAt, +reservation.trialEndsAt);
+      const providerId = reservation.providerSubscriptionId;
+      assert.ok(providerId);
+      const providerPath = "subscriptions/" + encodeURIComponent(providerId);
+      const remote = await provider(providerPath);
+      assert.equal(remote.notes.local_subscription_id, reservation.id);
+      assert.equal(remote.plan_id, reservation.planVersion.providerPlanId);
+      assert.equal(remote.start_at * 1000, consent.firstChargeAt);
+      assert.equal(remote.expire_by * 1000, consent.checkoutExpiresAt);
       assert.equal(remote.short_url, url);
+      await page.goto(home);
+      await expect(page).toHaveURL(home + "/billing");
+
       console.log(
-        "Complete the Razorpay TEST payment in the opened browser within ten minutes.",
+        "Authorize using Razorpay TEST credentials only, before the deadline.",
       );
       const checkout = await browser.newPage();
       await checkout.goto(url);
+      const read = () =>
+        db.clinicSubscription.findUniqueOrThrow({
+          where: { id: reservation.id },
+        });
       await expect
-        .poll(
-          async () => {
-            const receipt = await db.billingPayment.findFirst({
-              where: {
-                clinicId: clinic.id,
-                subscriptionId: paid.id,
-                status: "SUCCEEDED",
-                amountMinor: 49900,
-                currency: "INR",
-              },
-              select: {
-                providerPaymentId: true,
-                amountMinor: true,
-                currency: true,
-              },
-            });
-            if (!receipt) return false;
-            const charge = await db.billingWebhookEvent.findFirst({
-              where: {
-                status: "PROCESSED",
-                eventType: "subscription.charged",
-                AND: [
-                  {
-                    payload: {
-                      path: ["subscription", "id"],
-                      equals: providerId,
-                    },
-                  },
-                  {
-                    payload: {
-                      path: ["payment", "id"],
-                      equals: receipt.providerPaymentId,
-                    },
-                  },
-                ],
-              },
-              select: { payload: true },
-            });
-            return matchesCapturedCharge(charge?.payload, providerId, receipt);
-          },
-          { timeout: 600000, intervals: [5000] },
-        )
-        .toBe(true);
-      const active = await db.clinicSubscription.findFirstOrThrow({
+        .poll(async () => (await read()).status, {
+          timeout: 600000,
+          intervals: [5000],
+        })
+        .toBe("TRIALING");
+      const trial = await read();
+      assert.ok(trial.trialStartedAt && trial.trialEndsAt);
+      assert.ok(+trial.trialStartedAt <= consent.checkoutExpiresAt);
+      assert.ok(+trial.trialEndsAt - +trial.trialStartedAt >= TRIAL_DURATION);
+      assert.equal((await provider(providerPath)).status, "authenticated");
+      const event = await db.billingWebhookEvent.findFirst({
         where: {
-          id: paid.id,
-          clinicId: clinic.id,
-          providerSubscriptionId: providerId,
-          status: "ACTIVE",
+          status: "PROCESSED",
+          eventType: "subscription.authenticated",
+          payload: { path: ["subscription", "id"], equals: providerId },
         },
-        select: { planVersion: { select: { code: true, entitlements: true } } },
       });
-      const starter = DENTALFLOW_COMMERCIAL_PLANS.find(
-        (plan) => plan.code === "STARTER_MONTHLY",
-      )!;
-      assert.equal(active.planVersion.code, starter.code);
-      assert.deepEqual(active.planVersion.entitlements, starter.entitlements);
+      assert.ok(event, "Require processed mandate webhook evidence");
+      const assertNoSubscriptionPayments = async () => {
+        assert.equal(
+          await db.billingPayment.count({
+            where: { subscriptionId: reservation.id },
+          }),
+          0,
+        );
+        const current = await provider(providerPath);
+        assert.equal(current.paid_count, 0);
+      };
+      await assertNoSubscriptionPayments();
       await page.goto(home);
       await expect(page).toHaveURL(home);
+
+      // Cancel this synthetic test before its first scheduled subscription fee.
+      assert.ok(Date.now() < consent.firstChargeAt);
       await page.goto(home + "/billing");
-      await expect(
-        page.getByRole("heading", { name: "Recent billing records" }),
-      ).toBeVisible();
-      await expect(page.getByText(/succeeded/i).first()).toBeVisible();
-      await card("Professional")
-        .getByRole("button", { name: "Schedule plan change" })
-        .click();
-      await expect(
-        page.getByText(/Change request for Professional/),
-      ).toBeVisible();
       await page
         .getByRole("button", { name: "Cancel subscription", exact: true })
         .click();
       await page.getByRole("button", { name: "Confirm cancellation" }).click();
-      await expect
-        .poll(async () => {
-          const s = await db.clinicSubscription.findUniqueOrThrow({
-            where: { id: paid.id },
-          });
-          return s.cancelAtPeriodEnd || s.status === "CANCELLED";
-        })
-        .toBe(true);
+      await expect.poll(async () => (await read()).status).toBe("CANCELLED");
+      assert.equal((await provider(providerPath)).status, "cancelled");
+      await assertNoSubscriptionPayments();
+      await page.goto(home);
+      await expect(page).toHaveURL(home + "/billing");
+      await expect(
+        page.getByRole("button", { name: "Review 7-day free trial" }),
+      ).toHaveCount(0);
       console.log(
-        "Passed staging trial, expiry, retention, checkout, webhook, payment history, scheduled upgrade and cancellation.",
+        "Passed hosted test-mode plan catalogue, selected mandate, and cancellation. First charge and renewal remain unverified.",
       );
     } finally {
       await browser.close();
