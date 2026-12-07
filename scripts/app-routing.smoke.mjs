@@ -85,3 +85,12 @@ test("billing scan rejects unauthenticated callers without session redirects", a
   assert.match(response.headers.get("cache-control"), /no-store/);
   assert.deepEqual(await response.json(), { error: "Unauthorized." });
 });
+
+test("billing delivery rejects unauthorized callers", async () => {
+  const response = await fetch(
+    origin + "/api/cron/billing-notification-delivery",
+    { method: "POST", redirect: "manual" },
+  );
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get("cache-control"), /no-store/);
+});
