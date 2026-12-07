@@ -73,7 +73,7 @@ test("only timely authenticated mandates can activate a reserved provider trial"
   const deadline = new Date(+start + TRIAL_AUTHORIZATION_WINDOW);
   const reserved = {
     ...trial,
-    status: "CHECKOUT_PENDING",
+    status: "CHECKOUT_PENDING" as const,
     providerSubscriptionId: "sub_test",
     trialStartedAt: null,
     providerCheckoutAttemptedAt: start,
