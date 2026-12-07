@@ -7,6 +7,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
 import { requireClinicMembership } from "@/features/auth/lib/server-auth";
 import { BillingPortal } from "@/features/billing/components/billing-portal";
+import { billingPaymentSummary } from "@/features/billing/lib/billing-payment-summary";
 import {
   canOfferClinicTrial,
   getClinicBillingPortalData,
@@ -105,6 +106,11 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
           offerTrial={offerTrial}
           autoPayEnabled={autoPayEnabled}
           subscription={portalSubscription}
+          paymentSummary={
+            portalSubscription
+              ? billingPaymentSummary(portalSubscription, new Date())
+              : null
+          }
         />
       </div>
     </AppShell>

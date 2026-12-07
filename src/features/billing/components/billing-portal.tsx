@@ -82,6 +82,13 @@ type BillingPortalProps = Readonly<{
   plans: readonly BillingPlan[];
   subscription: BillingPortalData | null;
   usage: BillingUsage;
+  paymentSummary: Readonly<{
+    label: string;
+    detail: string;
+    date: Date | null;
+    amountMinor: number | null;
+    currency: string;
+  }> | null;
 }>;
 
 type PlanEntitlements = Readonly<{
@@ -317,6 +324,7 @@ export function BillingPortal({
   plans,
   subscription,
   usage,
+  paymentSummary,
 }: BillingPortalProps) {
   const [isPending, setIsPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -405,6 +413,7 @@ export function BillingPortal({
       setError(result.error ?? null);
       setNotice(result.success ?? null);
       setConfirmCancellation(false);
+      if (!result.error) router.refresh();
     } catch {
       setError("We couldn't connect to billing. Please try again.");
     } finally {
@@ -497,6 +506,37 @@ export function BillingPortal({
               </span>
             </p>
           </div>
+
+          {paymentSummary && canManageBilling && (
+            <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <p className="text-sm font-semibold text-slate-900">
+                {paymentSummary.label}
+              </p>
+              {paymentSummary.amountMinor !== null && (
+                <p className="mt-1 text-xl font-semibold text-slate-900">
+                  {formatPrice(
+                    paymentSummary.amountMinor,
+                    paymentSummary.currency,
+                  )}
+                </p>
+              )}
+              {paymentSummary.date && (
+                <p className="mt-1 text-sm text-slate-700">
+                  {formatDateTime(+paymentSummary.date)} IST
+                </p>
+              )}
+              <p className="mt-2 text-sm text-slate-600">
+                {paymentSummary.detail}
+              </p>
+              <button
+                type="button"
+                className="mt-3 min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-100"
+                onClick={() => router.refresh()}
+              >
+                Refresh billing status
+              </button>
+            </div>
+          )}
 
           <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2">
             {subscription.trialEndsAt && (
