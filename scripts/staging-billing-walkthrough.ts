@@ -20,6 +20,7 @@ function required(key: string) {
 async function main() {
   // The operator must review the immutable preview and its environment first.
   assert.equal(required("APPROVE_STAGING_AUTOPAY_WALKTHROUGH"), "true");
+  const retainMandate = process.env.APPROVE_STAGING_RETAIN_MANDATE === "true";
   const origin = new URL(required("REVIEWED_STAGING_PREVIEW_URL"));
   assert.match(
     origin.origin,
@@ -234,6 +235,14 @@ async function main() {
       await assertNoSubscriptionPayments();
       await page.goto(home);
       await expect(page).toHaveURL(home);
+
+      if (retainMandate) {
+        console.log(
+          "Authorized test mandate retained with explicit approval. " +
+            "Run the read-only charge evidence verifier after scheduled charges.",
+        );
+        return;
+      }
 
       // Cancel this synthetic test before its first scheduled subscription fee.
       assert.ok(Date.now() < consent.firstChargeAt);
