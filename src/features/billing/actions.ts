@@ -8,7 +8,6 @@ import { ClinicRole } from "@prisma/client";
 import {
   BillingCheckoutConflictError,
   BillingTrialUnavailableError,
-  startClinicTrial,
   BillingPlanUnavailableError,
   BillingSubscriptionAlreadyExistsError,
   BillingSubscriptionNotFoundError,
@@ -18,6 +17,8 @@ import {
   BillingPlanChangeAlreadyScheduledError,
   startClinicSubscriptionCheckout,
 } from "@/features/billing/lib/billing-repository";
+
+import { trialConsentSchema } from "@/features/billing/lib/trial-consent";
 
 const uuidSchema = z.string().uuid();
 
@@ -163,23 +164,40 @@ export async function scheduleBillingPlanChangeAction(
 
 export async function startBillingTrialAction(
   clinicIdInput: string,
-  planCode: string,
+  consentInput: unknown,
 ): Promise<BillingActionResult> {
   const clinicId = uuidSchema.safeParse(clinicIdInput);
-  if (!clinicId.success) return { error: "Select a valid clinic." };
+  const consent = trialConsentSchema.safeParse(consentInput);
+  if (!clinicId.success || !consent.success)
+    return { error: "Review and accept valid recurring payment terms." };
   const membership = await requireClinicRole(
     clinicId.data,
     [ClinicRole.OWNER],
     { allowUnpaid: true },
   );
   try {
-    await startClinicTrial(membership.userId, membership.clinicId, planCode);
-    revalidatePath(`/clinic/${membership.clinicId}`);
+    const { checkoutUrl } = await startClinicSubscriptionCheckout(
+      membership.clinicId,
+      consent.data.planVersionId,
+      { ownerId: membership.userId, consent: consent.data },
+    );
     revalidatePath(`/clinic/${membership.clinicId}/billing`);
-    return { success: "Trial started." };
+    return { checkoutUrl };
   } catch (error) {
     if (error instanceof BillingTrialUnavailableError)
-      return { error: "This owner or clinic is ineligible for a new trial." };
+      return {
+        error:
+          "This trial is unavailable or its terms have expired. Refresh Billing.",
+      };
+    if (
+      error instanceof BillingCheckoutConflictError ||
+      error instanceof BillingSubscriptionAlreadyExistsError
+    ) {
+      return {
+        error:
+          "A checkout already exists. Resume it or contact support for help.",
+      };
+    }
     console.error("Billing trial creation failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
