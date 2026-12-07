@@ -38,3 +38,18 @@ timestamp. A worker must never retry after the five-attempt limit.
 The schema alone does not enqueue or deliver messages. Hosted migration
 approval, disposable integration verification, retention policy and provider
 acceptance are separate gates.
+
+## Processing state transitions
+
+The database-backed worker primitives atomically claim a due record, increment
+attempts, and fence subsequent writes with the unique token and five-minute
+lease. Definitively rejected retryable sends back off for one, two, four and
+eight minutes; the fifth failed attempt is terminal. Expired leases and
+ambiguous provider outcomes are quarantined as UNCERTAIN and are never
+automatically reclaimed. SENT records indicate provider acceptance, not
+confirmed inbox delivery.
+
+These primitives are not wired to a scheduler or sender. The caller must
+resolve and recheck eligibility, use provider idempotency, and classify
+outcomes conservatively. Only explicit evidence of non-acceptance permits
+a retry. No hosted execution or outbound messages are enabled.
