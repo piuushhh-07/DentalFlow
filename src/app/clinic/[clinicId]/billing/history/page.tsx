@@ -37,7 +37,10 @@ export default async function SubscriptionPaymentHistory({
   params: Promise<{ clinicId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const parsed = z.string().uuid().safeParse((await params).clinicId);
+  const parsed = z
+    .string()
+    .uuid()
+    .safeParse((await params).clinicId);
   if (!parsed.success) notFound();
   let membership;
   try {
