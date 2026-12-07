@@ -26,7 +26,9 @@ export function isStagingWebhookTarget(databaseUrl?: string, keyId?: string) {
   }
 }
 
-export function isStagingBillingTarget(env: Record<string, string | undefined>) {
+export function isStagingBillingTarget(
+  env: Record<string, string | undefined>,
+) {
   return (
     env.VERCEL_ENV === "preview" &&
     env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") ===
