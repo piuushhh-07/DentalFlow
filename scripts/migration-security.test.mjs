@@ -276,3 +276,36 @@ test("staging runtime-role workflow uses a SELECT-only diagnostic and never prin
     /console\.log\([^\n]*(?:connectionString|caCertificate|SUPABASE_CA_CERT|STAGING_DATABASE_URL)/,
   );
 });
+
+test("billing notification outbox is tenant-bound and denies API privileges", () => {
+  const sql = normalizeSql(
+    readFileSync(
+      new URL(
+        "../prisma/migrations/20261207140000_billing_notification_outbox/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  assert.match(
+    sql,
+    /foreign key \(subscriptionid, clinicid\) references public\.clinic_subscriptions \(id, clinicid\)/,
+  );
+  assert.match(
+    sql,
+    /foreign key \(recipientuserid, clinicid\) references public\.clinic_memberships \(userid, clinicid\)/,
+  );
+  assert.match(
+    sql,
+    /create unique index bnd_recipient_intent_key on public\.billing_notification_deliveries \(clinicid, recipientuserid, intentkey\)/,
+  );
+  assert.match(
+    sql,
+    /alter table public\.billing_notification_deliveries enable row level security;/,
+  );
+  assert.match(
+    sql,
+    /revoke all on table public\.billing_notification_deliveries from public, anon, authenticated, service_role;/,
+  );
+  assert.doesNotMatch(sql, /\bgrant\b/);
+});

@@ -5490,6 +5490,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             '_prisma_migrations',
             'appointment_requests',
             'appointments',
+            'billing_notification_deliveries',
             'billing_plan_versions',
             'billing_payments',
             'billing_trial_claims',
@@ -5582,7 +5583,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
       assert.equal(
         access.length,
-        70 * 3,
+        71 * 3,
         "Every RLS-protected table must be checked against anon, authenticated, and service_role.",
       );
       for (const table of access) {

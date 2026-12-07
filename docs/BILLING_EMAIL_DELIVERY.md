@@ -20,3 +20,21 @@ persisted clinic subscription and payment records as inputs.
 
 No production sender, schedule or credential is configured in this change.
 Provider-mandated pre-debit notices are separate from DentalFlow reminders.
+
+## Outbox storage
+
+The additive Prisma migration introduces a recipient-scoped unique intent key,
+composite clinic foreign keys, a bounded attempt count, and explicit delivery
+states. No email address, rendered message, credentials or clinical data is
+stored. The table is server-only; RLS is enabled and Data API privileges are
+revoked.
+
+A future worker must reserve with a conditional update, revalidate current
+owner membership and verified email, and use a processing token to fence
+completion. An expired or ambiguous send must enter UNCERTAIN, not be
+automatically retried. SENT requires a provider message reference and a
+timestamp. A worker must never retry after the five-attempt limit.
+
+The schema alone does not enqueue or deliver messages. Hosted migration
+approval, disposable integration verification, retention policy and provider
+acceptance are separate gates.
