@@ -1,3 +1,4 @@
+import { exerciseAutoPayLifecycle } from "./autopay-lifecycle";
 import { rehearsePrivateDocumentRestore } from "./private-document-restore";
 import { exerciseCardFreeTrial } from "./card-free-trial";
 import assert from "node:assert/strict";
@@ -586,6 +587,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
   await t.test(
     "card-free enrollment, cross-clinic retries, expiry and data retention",
     () => exerciseCardFreeTrial(userAId, userBId),
+  );
+  await t.test("AutoPay lifecycle across six commercial plans", (context) =>
+    exerciseAutoPayLifecycle(context),
   );
   await t.test("AutoPay consent and unique claims", async () => {
     const deadline = Math.floor(Date.now() / 1000) * 1000 + 900000;
