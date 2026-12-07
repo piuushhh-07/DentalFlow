@@ -53,3 +53,21 @@ These primitives are not wired to a scheduler or sender. The caller must
 resolve and recheck eligibility, use provider idempotency, and classify
 outcomes conservatively. Only explicit evidence of non-acceptance permits
 a retry. No hosted execution or outbound messages are enabled.
+
+## Recipient preparation
+
+The server-only adapter reads the Auth account by user ID using the existing
+admin client. It rejects anonymous, banned, unconfirmed or mismatched
+accounts and never falls back to profile or clinic contact email. It checks
+the current active owner and lease before and after Auth resolution,
+regenerates the intent from the latest subscription and scoped payment
+records, and requires exact intent-key equality. Historical payment and
+cancellation emails are limited to three days; failed payment notices are
+suppressed after recovery or when the subscription is no longer past due.
+
+This is a preparation step, not an atomic authorization across Auth, the
+database and an external provider. A future sender must minimize the time
+between preparation and delivery, enforce a timeout shorter than the lease,
+and avoid logging the returned address or content. Confirm hosted Auth email
+confirmation settings and existing account provenance before enabling email.
+No sender or scheduler is active.
