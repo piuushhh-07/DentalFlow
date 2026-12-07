@@ -71,3 +71,18 @@ between preparation and delivery, enforce a timeout shorter than the lease,
 and avoid logging the returned address or content. Confirm hosted Auth email
 confirmation settings and existing account provenance before enabling email.
 No sender or scheduler is active.
+
+## Queue population
+
+The clinic-scoped scanner reads only the latest subscription and its scoped
+payments, generates reminder and recent event intents, and reserves them for
+active owners using recipient-scoped unique inserts. It excludes historical
+events before membership creation and suppresses recovered payment failures.
+Owner pages are bounded to 25; callers must exhaust the returned cursor.
+Payment scans above 100 records in the three-day window fail explicitly
+instead of silently dropping events. Delivery preparation still verifies the
+current owner and Auth account and regenerates the exact message.
+
+No automatic scheduler is installed. A future guarded coordinator must page
+clinics and owners, handle scan-limit errors, and impose a runtime budget.
+Hosted migration and delivery activation remain separate gates.
