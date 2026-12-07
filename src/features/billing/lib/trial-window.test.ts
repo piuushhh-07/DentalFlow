@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canUsePaidEntitlements } from "./billing-validation";
-import { TRIAL_DURATION, remainingTrialDays } from "./trial-window";
+import {
+  TRIAL_DURATION,
+  remainingTrialDays,
+  shouldCancelTrialImmediately,
+} from "./trial-window";
 
 const start = new Date("2026-12-01T20:00:00Z");
 const trial = {
@@ -40,4 +44,25 @@ test("provider trials, damaged windows and pending checkouts cannot unlock acces
       false,
     );
   }
+});
+
+test("only unpaid provider trial subscriptions require immediate cancellation", () => {
+  assert.equal(
+    shouldCancelTrialImmediately({
+      trialEndsAt: trial.trialEndsAt,
+      payments: [],
+    }),
+    true,
+  );
+  assert.equal(
+    shouldCancelTrialImmediately({
+      trialEndsAt: trial.trialEndsAt,
+      payments: [{ id: "payment" }],
+    }),
+    false,
+  );
+  assert.equal(
+    shouldCancelTrialImmediately({ trialEndsAt: null, payments: [] }),
+    false,
+  );
 });

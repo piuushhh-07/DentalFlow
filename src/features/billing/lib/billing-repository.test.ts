@@ -370,3 +370,54 @@ test("keeps timed-out provider creates pending and reconciles them on a later re
   assert.equal(state.postCount, 1);
   assert.equal(state.listCount, 2);
 });
+
+test("requests immediate cancellation for unpaid provider trials and requires confirmation", async (context) => {
+  installCheckoutMocks(context);
+  const trialEndsAt = new Date(Date.now() + 7 * 86_400_000);
+  const subscription = {
+    id: localSubscriptionId,
+    providerSubscriptionId: providerSubscription.id,
+    status: "TRIALING",
+    trialEndsAt,
+    payments: [],
+  };
+  const delegate = prisma.clinicSubscription;
+  const original = Object.getOwnPropertyDescriptor(delegate, "findFirst");
+  Object.defineProperty(delegate, "findFirst", {
+    configurable: true,
+    value: async () => subscription,
+  });
+  context.after(() => {
+    if (original) Object.defineProperty(delegate, "findFirst", original);
+    else Reflect.deleteProperty(delegate, "findFirst");
+  });
+
+  let providerStatus = "authenticated";
+  let calls = 0;
+  globalThis.fetch = async (input, init) => {
+    assert.equal(
+      String(input),
+      `https://api.razorpay.com/v1/subscriptions/${providerSubscription.id}/cancel`,
+    );
+    assert.equal(init?.method, "POST");
+    assert.deepEqual(JSON.parse(String(init?.body)), {
+      cancel_at_cycle_end: false,
+    });
+    calls++;
+    return Response.json({
+      id: providerSubscription.id,
+      status: providerStatus,
+      current_end: null,
+    });
+  };
+  await assert.rejects(
+    repository.cancelClinicSubscriptionAtPeriodEnd(clinicId),
+    repository.BillingCheckoutConflictError,
+  );
+  providerStatus = "cancelled";
+  assert.equal(
+    await repository.cancelClinicSubscriptionAtPeriodEnd(clinicId),
+    "cancelled",
+  );
+  assert.equal(calls, 2);
+});

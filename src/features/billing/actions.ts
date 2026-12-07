@@ -91,15 +91,27 @@ export async function cancelBillingSubscriptionAction(
   );
 
   try {
-    await cancelClinicSubscriptionAtPeriodEnd(membership.clinicId);
+    const outcome = await cancelClinicSubscriptionAtPeriodEnd(
+      membership.clinicId,
+    );
     revalidatePath(`/clinic/${membership.clinicId}/billing`);
+    revalidatePath(`/clinic/${membership.clinicId}`);
     return {
-      success: "Cancellation requested for the end of this billing period.",
+      success:
+        outcome === "cancelled"
+          ? "Subscription cancelled. No further renewals are scheduled."
+          : "Cancellation requested for the end of this billing period.",
     };
   } catch (error) {
     if (error instanceof BillingSubscriptionNotFoundError) {
       return {
         error: "No cancellable subscription was found for this clinic.",
+      };
+    }
+    if (error instanceof BillingCheckoutConflictError) {
+      return {
+        error:
+          "Cancellation has not been confirmed. Refresh Billing and retry or contact support before the next charge.",
       };
     }
     console.error("Billing subscription cancellation failed", {

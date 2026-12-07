@@ -21,3 +21,12 @@ export function remainingTrialDays(trial: TrialWindow, now = new Date()) {
   if (end - start !== TRIAL_DURATION || now.getTime() < start) return 0;
   return Math.max(0, Math.ceil((end - now.getTime()) / DAY));
 }
+
+export function shouldCancelTrialImmediately(subscription: {
+  trialEndsAt: Date | null;
+  payments: readonly { id: string }[];
+}): boolean {
+  return (
+    subscription.trialEndsAt !== null && subscription.payments.length === 0
+  );
+}

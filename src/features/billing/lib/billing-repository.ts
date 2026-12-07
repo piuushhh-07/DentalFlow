@@ -3,7 +3,7 @@ import "server-only";
 import { BillingSubscriptionStatus, Prisma } from "@prisma/client";
 
 import { DENTALFLOW_COMMERCIAL_PLANS } from "./billing-commercial-plans";
-import { TRIAL_DURATION } from "./trial-window";
+import { shouldCancelTrialImmediately, TRIAL_DURATION } from "./trial-window";
 import { prisma } from "@/lib/db/prisma";
 import { hasBillingGracePeriodExpired } from "@/features/billing/lib/billing-validation";
 import {
@@ -554,7 +554,7 @@ export async function scheduleClinicPlanChange(
 
 export async function cancelClinicSubscriptionAtPeriodEnd(
   clinicId: string,
-): Promise<void> {
+): Promise<"cancelled" | "scheduled"> {
   const subscription = await prisma.clinicSubscription.findFirst({
     where: {
       clinicId,
@@ -566,15 +566,22 @@ export async function cancelClinicSubscriptionAtPeriodEnd(
       id: true,
       providerSubscriptionId: true,
       status: true,
+      trialEndsAt: true,
+      payments: {
+        where: { status: "SUCCEEDED" },
+        select: { id: true },
+        take: 1,
+      },
     },
   });
   if (!subscription?.providerSubscriptionId) {
     throw new BillingSubscriptionNotFoundError();
   }
 
+  const immediate = shouldCancelTrialImmediately(subscription);
   const providerResult = await cancelRazorpaySubscription(
     subscription.providerSubscriptionId,
-    true,
+    !immediate,
   );
   const where = {
     id: subscription.id,
@@ -590,7 +597,11 @@ export async function cancelClinicSubscriptionAtPeriodEnd(
         cancelledAt: new Date(),
       },
     });
-    return;
+    return "cancelled";
+  }
+  if (immediate) {
+    // Never claim an unpaid trial has been cancelled without confirmation.
+    throw new BillingCheckoutConflictError();
   }
 
   // Keep pending, paused and grace states on their existing access rules.
@@ -608,6 +619,7 @@ export async function cancelClinicSubscriptionAtPeriodEnd(
       data: { status: BillingSubscriptionStatus.CANCEL_AT_PERIOD_END },
     }),
   ]);
+  return "scheduled";
 }
 
 export async function getClinicBillingUsage(clinicId: string) {
