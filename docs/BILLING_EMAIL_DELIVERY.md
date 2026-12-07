@@ -86,3 +86,21 @@ current owner and Auth account and regenerates the exact message.
 No automatic scheduler is installed. A future guarded coordinator must page
 clinics and owners, handle scan-limit errors, and impose a runtime budget.
 Hosted migration and delivery activation remain separate gates.
+
+## Bounded coordinator
+
+The scan coordinator returns a continuation cursor for clinic and owner
+pages. A caller must persist that cursor until a complete sweep, restart
+after completion, and surface scan failures rather than losing progress.
+The processing coordinator handles up to 20 expired leases and 20 due jobs
+per call, with a cooperative 20-second budget between operations. An
+injected transport receives a stable delivery ID and a ten-second abort
+signal. The transport must honor that signal; it is not a hard runtime
+deadline for database or Auth requests.
+
+Preparation failures can retry because no send was attempted. A thrown
+transport error is ambiguous and quarantined. The coordinator records
+only aggregate counts and does not log message contents or recipients.
+Integration uses a synthetic transport, not an external email provider.
+A production caller, durable scan checkpoint, configured sender, guarded
+schedule and end-to-end hosted verification are still required.

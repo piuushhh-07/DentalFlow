@@ -563,7 +563,7 @@ after(async () => {
 });
 
 test("existing clinic workflows persist and enforce tenant boundaries", async (t) => {
-  await t.test("billing notification queue deduplicates and revalidates", () =>
+  await t.test("billing notification queue deduplicates, revalidates and processes", () =>
     exerciseBillingQueue(prisma, clinicAId, userAId, clinicBId),
   );
   await t.test("billing delivery claims are fenced and tenant scoped", () =>

@@ -5,6 +5,7 @@ import type { PrismaClient } from "@prisma/client";
 import { enqueueClinicBillingNotifications } from "@/features/billing/lib/billing-notification-queue";
 import { claimBillingDelivery } from "@/features/billing/lib/billing-delivery-state";
 import { resolveBillingDelivery } from "@/features/billing/lib/billing-delivery-recipient";
+import { processBillingNotificationBatch } from "@/features/billing/lib/billing-notification-coordinator";
 
 export async function exerciseBillingQueue(
   db: PrismaClient,
@@ -71,6 +72,40 @@ export async function exerciseBillingQueue(
       data: { status: "REFUNDED" },
     });
     assert.equal(await resolve(), null);
+    // A fresh queue entry exercises the coordinator with a synthetic transport.
+    const queued = await db.billingNotificationDelivery.create({
+      data: {
+        clinicId,
+        subscriptionId: subscription.id,
+        recipientUserId: userId,
+        intentKey: "coordinator:" + payment.id,
+        nextAttemptAt: now,
+      },
+    });
+    let sends = 0;
+    const stats = await processBillingNotificationBatch(
+      db,
+      {
+        prepare: async (current) =>
+          current.id === queued.id
+            ? { email: "fixture@example.test", subject: "Test", text: "Test" }
+            : null,
+        send: async (_message, key, signal) => {
+          assert.equal(key, "dentalflow-billing-" + queued.id);
+          assert.equal(signal.aborted, false);
+          sends++;
+          throw new Error("Synthetic ambiguous provider response");
+        },
+      },
+      () => now,
+    );
+    assert.equal(stats.processed, 1);
+    assert.equal(sends, 1);
+    const uncertain = await db.billingNotificationDelivery.findUniqueOrThrow({
+      where: { id: queued.id },
+    });
+    assert.equal(uncertain.status, "UNCERTAIN");
+
   } finally {
     await db.billingNotificationDelivery.deleteMany({ where });
     await db.billingPayment.delete({ where: { id: payment.id } });
