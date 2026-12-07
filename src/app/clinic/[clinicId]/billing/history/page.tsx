@@ -136,7 +136,7 @@ export default async function SubscriptionPaymentHistory({
                           className="text-sm font-medium text-teal-800 underline"
                           href={`${base}/history/${payment.id}/record`}
                         >
-                          Download payment record
+                          Download PDF payment record
                         </a>
                       )}
                   </div>

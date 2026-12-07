@@ -4,7 +4,7 @@ import { z } from "zod";
 import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
 import { requireClinicRole } from "@/features/auth/lib/server-auth";
 import { getSubscriptionPaymentRecord } from "@/features/billing/lib/subscription-payment-repository";
-import { subscriptionPaymentRecord } from "@/features/billing/lib/subscription-payment-record";
+import { subscriptionPaymentPdf } from "@/features/billing/lib/subscription-payment-pdf";
 
 export const dynamic = "force-dynamic";
 
@@ -30,17 +30,17 @@ export async function GET(
     input.data.paymentId,
   );
   if (!payment) notFound();
-  let record: string;
+  let record: Uint8Array<ArrayBuffer>;
   try {
-    record = subscriptionPaymentRecord(payment);
+    record = subscriptionPaymentPdf(payment);
   } catch {
     notFound();
   }
   return new Response(record, {
     headers: {
       "Cache-Control": "private, no-store, max-age=0",
-      "Content-Disposition": `attachment; filename="dentalflow-payment-${input.data.paymentId}.txt"`,
-      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Disposition": `attachment; filename="dentalflow-payment-${input.data.paymentId}.pdf"`,
+      "Content-Type": "application/pdf",
       "X-Content-Type-Options": "nosniff",
     },
   });
