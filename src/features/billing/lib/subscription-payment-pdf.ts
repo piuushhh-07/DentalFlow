@@ -62,9 +62,9 @@ export function subscriptionPaymentPdf(payment: Payment) {
   ];
   let output = "%PDF-1.4\n";
   const offsets = [0];
-  for (const [index, object] of objects.entries()) {
+  for (let index = 0; index < objects.length; index++) {
     offsets.push(output.length);
-    output += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    output += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
   }
   const startXref = output.length;
   output += `xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
