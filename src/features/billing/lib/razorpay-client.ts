@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { isRazorpayCheckoutUrl } from "@/features/billing/lib/razorpay-signature";
+import { TRIAL_DURATION } from "./trial-window";
 
 export class RazorpayRequestError extends Error {
   constructor(
@@ -18,6 +19,10 @@ const razorpaySubscriptionResponseSchema = z.object({
   id: z.string().min(1),
   status: z.string().min(1),
   customer_id: z.string().nullable().optional(),
+  plan_id: z.string().optional(),
+  start_at: z.number().int().nullable().optional(),
+  expire_by: z.number().int().nullable().optional(),
+  charge_at: z.number().int().nullable().optional(),
   short_url: z.string().url().nullable().optional(),
   current_start: z.number().int().nullable().optional(),
   current_end: z.number().int().nullable().optional(),
@@ -71,25 +76,66 @@ async function razorpayRequest(
   return response.json();
 }
 
+type TrialSchedule = {
+  trialEndsAt?: Date | null;
+  checkoutExpiresAt?: Date | null;
+};
+
+function trialScheduleSeconds(input: TrialSchedule) {
+  if (!input.trialEndsAt) return null;
+  const start = input.trialEndsAt.getTime();
+  const expiry = input.checkoutExpiresAt?.getTime();
+  if (
+    expiry === undefined ||
+    !Number.isSafeInteger(start) ||
+    !Number.isSafeInteger(expiry) ||
+    start % 1000 !== 0 ||
+    expiry % 1000 !== 0 ||
+    start - expiry < TRIAL_DURATION
+  ) {
+    throw new Error("The provider trial schedule is invalid.");
+  }
+  return { start_at: start / 1000, expire_by: expiry / 1000 };
+}
+
+function verifyTrialSchedule(
+  subscription: z.infer<typeof razorpaySubscriptionResponseSchema>,
+  planId: string,
+  schedule: ReturnType<typeof trialScheduleSeconds>,
+) {
+  if (
+    schedule &&
+    (subscription.plan_id !== planId ||
+      subscription.start_at !== schedule.start_at ||
+      subscription.expire_by !== schedule.expire_by ||
+      (subscription.charge_at != null &&
+        subscription.charge_at !== schedule.start_at))
+  ) {
+    throw new Error("The provider did not confirm the requested trial schedule.");
+  }
+}
+
 export async function createRazorpaySubscription(input: {
   planId: string;
   totalBillingCycles: number;
   trialEndsAt: Date | null;
+  checkoutExpiresAt?: Date | null;
   localSubscriptionId: string;
   clinicId: string;
   planCode: string;
   planVersion: number;
 }) {
   const nowSeconds = Math.floor(Date.now() / 1000);
+  const schedule = trialScheduleSeconds(input);
+  if (schedule && schedule.expire_by <= nowSeconds) {
+    throw new Error("The trial authorization window has expired.");
+  }
   const payload = {
     plan_id: input.planId,
     total_count: input.totalBillingCycles,
     quantity: 1,
     customer_notify: false,
-    ...(input.trialEndsAt
-      ? { start_at: Math.floor(input.trialEndsAt.getTime() / 1000) }
-      : {}),
-    expire_by: nowSeconds + 24 * 60 * 60,
+    ...(schedule ?? { expire_by: nowSeconds + 24 * 60 * 60 }),
     notes: {
       clinic_id: input.clinicId,
       local_subscription_id: input.localSubscriptionId,
@@ -105,6 +151,7 @@ export async function createRazorpaySubscription(input: {
     throw new Error("The billing provider returned an invalid subscription.");
   }
 
+  verifyTrialSchedule(result.data, input.planId, schedule);
   const checkoutUrl = result.data.short_url;
   if (!checkoutUrl || !isRazorpayCheckoutUrl(checkoutUrl)) {
     throw new Error(
@@ -161,7 +208,10 @@ export async function findRazorpaySubscriptionByLocalId(input: {
   localSubscriptionId: string;
   planId: string;
   createdAt: Date;
+  trialEndsAt?: Date | null;
+  checkoutExpiresAt?: Date | null;
 }) {
+  const schedule = trialScheduleSeconds(input);
   const from = Math.max(0, Math.floor(input.createdAt.getTime() / 1000) - 60);
   const to = Math.floor(Date.now() / 1000);
   const matches: z.infer<typeof razorpaySubscriptionListSchema>["items"] = [];
@@ -212,6 +262,7 @@ export async function findRazorpaySubscriptionByLocalId(input: {
       "The provider subscription plan does not match this checkout.",
     );
   }
+  verifyTrialSchedule(match, input.planId, schedule);
   return mapRazorpaySubscription(match);
 }
 
