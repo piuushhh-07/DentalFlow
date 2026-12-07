@@ -1566,10 +1566,29 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             const attemptedAt = new Date(
               Math.floor(Date.now() / 1000) * 1000,
             );
-            const deadline = new Date(
-              +attemptedAt + TRIAL_AUTHORIZATION_WINDOW,
-            );
+            const deadline = new Date(+attemptedAt + TRIAL_AUTHORIZATION_WINDOW);
             const endsAt = new Date(+deadline + TRIAL_DURATION);
+            await assert.rejects(
+              prisma.clinicSubscription.update({
+                where: { id: subscriptionB.id },
+                data: {
+                  checkoutExpiresAt: deadline,
+                  trialEndsAt: new Date(+endsAt - 1000),
+                },
+              }),
+              /clinic_subscriptions_trial_dates_check/,
+            );
+            await assert.rejects(
+              prisma.clinicSubscription.update({
+                where: { id: subscriptionB.id },
+                data: {
+                  status: "TRIALING",
+                  checkoutExpiresAt: deadline,
+                  trialEndsAt: endsAt,
+                },
+              }),
+              /clinic_subscriptions_trial_dates_check/,
+            );
             await prisma.clinicSubscription.update({
               where: { id: subscriptionB.id },
               data: {
