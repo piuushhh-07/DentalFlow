@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "@/features/billing/lib/billing-commercial-plans";
+import { isStagingBillingTarget } from "@/features/billing/lib/staging-webhook-target";
 import { Walkthrough } from "./walkthrough";
 
 export const dynamic = "force-dynamic";
@@ -10,13 +11,7 @@ export const metadata = {
 };
 
 export default function BillingWalkthroughPage() {
-  if (
-    process.env.VERCEL_ENV !== "preview" ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") !==
-      "https://zlloccntplmjtmqpntiy.supabase.co" ||
-    !process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test_")
-  )
-    notFound();
+  if (!isStagingBillingTarget(process.env)) notFound();
   const plans = DENTALFLOW_COMMERCIAL_PLANS.map(
     ({ code, displayName, interval, amountMinor, entitlements }) => ({
       code,
@@ -31,7 +26,7 @@ export default function BillingWalkthroughPage() {
       <div className="mx-auto max-w-4xl space-y-8">
         <header className="space-y-3">
           <p className="text-sm font-semibold text-teal-800">
-            DentalFlow staging
+            DentalFlow staging — isolated database target verified
           </p>
           <h1 className="text-4xl font-semibold tracking-tight">
             Billing walkthrough

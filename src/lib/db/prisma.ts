@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 import { createPrismaClient } from "@/lib/db/prisma-client";
+import { isStagingBillingTarget } from "@/features/billing/lib/staging-webhook-target";
 
 type PrismaClientWithQueryLogging = ReturnType<typeof createPrismaClient>;
 
@@ -17,6 +18,13 @@ const slowQueryThresholdMs = Number(
 function getPrismaClient(): PrismaClientWithQueryLogging {
   if (globalForPrisma.prisma) {
     return globalForPrisma.prisma;
+  }
+
+  if (
+    process.env.VERCEL_ENV === "preview" &&
+    !isStagingBillingTarget(process.env)
+  ) {
+    throw new Error("Preview requires isolated staging configuration.");
   }
 
   const client = createPrismaClient();
