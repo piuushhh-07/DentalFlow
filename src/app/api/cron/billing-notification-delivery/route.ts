@@ -13,10 +13,8 @@ export async function POST(request: NextRequest) {
     process.env,
   );
   if (access !== 200) {
-    return NextResponse.json(
-      { error: access === 401 ? "Unauthorized." : "Billing delivery disabled." },
-      { status: access, headers },
-    );
+    const error = access === 401 ? "Unauthorized." : "Billing delivery disabled.";
+    return NextResponse.json({ error }, { status: access, headers });
   }
   try {
     const { createBillingEmailTransport } =
