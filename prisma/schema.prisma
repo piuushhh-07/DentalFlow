@@ -535,6 +535,7 @@ model ClinicSubscription {
   pendingPlanVersionId        String?                   @db.Uuid
   pendingPlanChangeAt         DateTime?                 @db.Timestamptz(6)
   payments                   BillingPayment[]
+  notificationDeliveries     BillingNotificationDelivery[]
 
   @@unique([id, clinicId])
   @@index([clinicId, status, createdAt])
@@ -631,6 +632,8 @@ model ClinicMembership {
   permissionChangesAuthored         ClinicStaffAudit[]                  @relation("ClinicStaffAuditActor")
   permissionChangesTargeted         ClinicStaffAudit[]                  @relation("ClinicStaffAuditTarget")
   reviewedPatientAppointmentCancellationRequests PatientAppointmentCancellationRequest[] @relation("PatientAppointmentCancellationReviewer")
+
+  billingNotificationDeliveries BillingNotificationDelivery[]
 
   @@unique([userId, clinicId])
   @@index([clinicId, role])
@@ -2285,4 +2288,40 @@ model BillingTrialClaim {
   consent Json? @db.JsonB
 
   @@map("billing_trial_claims")
+}
+
+enum BillingNotificationStatus {
+  PENDING
+  PROCESSING
+  SENT
+  RETRY
+  UNCERTAIN
+  DEAD
+  SKIPPED
+}
+
+model BillingNotificationDelivery {
+  id                String                    @id @default(uuid()) @db.Uuid
+  clinicId          String                    @db.Uuid
+  subscriptionId    String                    @db.Uuid
+  recipientUserId   String                    @db.Uuid
+  intentKey         String                    @db.VarChar(200)
+  status            BillingNotificationStatus @default(PENDING)
+  attemptCount      Int                       @default(0)
+  nextAttemptAt     DateTime                  @default(now()) @db.Timestamptz(6)
+  processingToken   String?                   @db.Uuid
+  processingUntil   DateTime?                 @db.Timestamptz(6)
+  providerMessageId String?                   @db.VarChar(128)
+  sentAt            DateTime?                 @db.Timestamptz(6)
+  createdAt         DateTime                  @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime                  @updatedAt @db.Timestamptz(6)
+  subscription      ClinicSubscription        @relation(fields: [subscriptionId, clinicId], references: [id, clinicId], onDelete: Cascade, map: "bnd_subscription_fk")
+  recipient         ClinicMembership          @relation(fields: [recipientUserId, clinicId], references: [userId, clinicId], onDelete: Cascade, map: "bnd_recipient_fk")
+
+  @@unique([clinicId, recipientUserId, intentKey], map: "bnd_recipient_intent_key")
+  @@index([status, nextAttemptAt], map: "bnd_due_idx")
+  @@index([status, processingUntil], map: "bnd_lease_idx")
+  @@index([subscriptionId, clinicId], map: "bnd_subscription_idx")
+  @@index([recipientUserId, clinicId], map: "bnd_recipient_idx")
+  @@map("billing_notification_deliveries")
 }
