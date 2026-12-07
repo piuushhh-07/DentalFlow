@@ -16,6 +16,9 @@ import {
 import { z } from "zod";
 
 import { AppShell } from "@/components/layout/app-shell";
+import { BillingReminder } from "@/features/billing/components/billing-reminder";
+import { billingReminder } from "@/features/billing/lib/billing-reminder";
+import { getClinicBillingPortalData } from "@/features/billing/lib/billing-repository";
 import { ClinicSetupChecklist } from "@/features/onboarding/components/clinic-setup-checklist";
 import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
 import { requireClinicMembership } from "@/features/auth/lib/server-auth";
@@ -115,6 +118,7 @@ export default async function ClinicDashboardPage({
     reminderTemplate,
     financialSummary,
     appointmentsToday,
+    subscription,
   ] = await Promise.all([
     measureServerOperation("dashboard.follow_up_queue", () =>
       listFollowUpQueue(membership.clinicId, tab, query, page, clinicToday),
@@ -131,9 +135,17 @@ export default async function ClinicDashboardPage({
     measureServerOperation("dashboard.appointments_today", () =>
       countClinicAppointments(membership.clinicId, clinicToday),
     ),
+    membership.role === "OWNER"
+      ? measureServerOperation("dashboard.billing_reminder", () =>
+          getClinicBillingPortalData(membership.clinicId),
+        )
+      : Promise.resolve(null),
   ]);
   const { items, pagination } = queue;
   const basePath = `/clinic/${membership.clinicId}`;
+  const reminder = subscription
+    ? billingReminder(subscription, new Date())
+    : null;
 
   function tabHref(nextTab: string) {
     const params = new URLSearchParams();
@@ -192,6 +204,13 @@ export default async function ClinicDashboardPage({
             )}
           </div>
         </header>
+
+        {reminder && (
+          <BillingReminder
+            reminder={reminder}
+            billingHref={`${basePath}/billing`}
+          />
+        )}
 
         {membership.role === "OWNER" && (
           <ClinicSetupChecklist clinicId={membership.clinicId} />

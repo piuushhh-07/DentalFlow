@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { AppShell } from "@/components/layout/app-shell";
+import { BillingReminder } from "@/features/billing/components/billing-reminder";
+import { billingReminder } from "@/features/billing/lib/billing-reminder";
 import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
 import { requireClinicMembership } from "@/features/auth/lib/server-auth";
 import { BillingPortal } from "@/features/billing/components/billing-portal";
@@ -73,6 +75,11 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
       }
     : null;
 
+  const reminder =
+    membership.role === "OWNER" && subscription
+      ? billingReminder(subscription, new Date())
+      : null;
+
   return (
     <AppShell
       clinicId={membership.clinicId}
@@ -106,6 +113,7 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
             View subscription payment history
           </Link>
         )}
+        {reminder && <BillingReminder reminder={reminder} />}
         <BillingPortal
           clinicId={membership.clinicId}
           canManageBilling={membership.role === "OWNER"}
