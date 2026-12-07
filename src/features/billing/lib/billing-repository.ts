@@ -179,6 +179,8 @@ export async function getClinicBillingPortalData(clinicId: string) {
       providerSubscriptionId: true,
       checkoutUrl: true,
       checkoutExpiresAt: true,
+      providerCheckoutAttemptedAt: true,
+      trialStartedAt: true,
       trialEndsAt: true,
       currentPeriodStart: true,
       currentPeriodEnd: true,
