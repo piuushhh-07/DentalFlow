@@ -26,6 +26,10 @@ const dateFormat = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
 });
 
+function formatPaymentDate(date: Date) {
+  return dateFormat.format(date) + " IST";
+}
+
 export default async function SubscriptionPaymentHistory({
   params,
   searchParams,
@@ -108,7 +112,7 @@ export default async function SubscriptionPaymentHistory({
                       {payment.status.toLowerCase()}
                     </p>
                     <p className="text-sm text-slate-600">
-                      {dateFormat.format(payment.paidAt ?? payment.createdAt)} IST
+                      {formatPaymentDate(payment.paidAt ?? payment.createdAt)}
                     </p>
                     <p className="break-all text-xs text-slate-500">
                       {payment.providerPaymentId}
