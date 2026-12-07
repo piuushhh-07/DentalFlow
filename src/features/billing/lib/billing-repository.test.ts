@@ -421,3 +421,77 @@ test("requests immediate cancellation for unpaid provider trials and requires co
   );
   assert.equal(calls, 2);
 });
+
+test("delayed trial checkout preserves at least seven days after the authorization deadline", async (context) => {
+  installCheckoutMocks(context);
+  const { createRazorpaySubscription, findRazorpaySubscriptionByLocalId } =
+    await import("@/features/billing/lib/razorpay-client");
+  const expiry = Math.ceil(Date.now() / 1000) + 900;
+  const start = expiry + 7 * 86400;
+  const input = {
+    planId: "plan_test_123",
+    totalBillingCycles: 12,
+    trialEndsAt: new Date(start * 1000),
+    checkoutExpiresAt: new Date(expiry * 1000),
+    localSubscriptionId,
+    clinicId,
+    planCode: "STARTER_MONTHLY",
+    planVersion: 1,
+  };
+  const expected = {
+    ...providerSubscription,
+    start_at: start,
+    expire_by: expiry,
+    charge_at: start,
+  };
+  let response = expected;
+  let requests = 0;
+  globalThis.fetch = async (url, init) => {
+    requests++;
+    if (init?.method === "POST") {
+      assert.ok(String(url).endsWith("/subscriptions"));
+      const payload = JSON.parse(String(init.body));
+      assert.equal(payload.start_at, start);
+      assert.equal(payload.expire_by, expiry);
+      assert.equal(payload.addons, undefined);
+      return Response.json(response);
+    }
+    assert.ok(String(url).includes("/subscriptions?"));
+    return Response.json({ items: [response] });
+  };
+  await assert.rejects(
+    createRazorpaySubscription({ ...input, checkoutExpiresAt: undefined }),
+    /trial schedule is invalid/,
+  );
+  await assert.rejects(
+    createRazorpaySubscription({
+      ...input,
+      trialEndsAt: new Date((start - 1) * 1000),
+    }),
+    /trial schedule is invalid/,
+  );
+  assert.equal(requests, 0);
+  assert.equal(
+    (await createRazorpaySubscription(input)).checkoutUrl,
+    providerSubscription.short_url,
+  );
+  const recovery = { ...input, createdAt: new Date() };
+  assert.equal(
+    (await findRazorpaySubscriptionByLocalId(recovery))?.providerSubscriptionId,
+    providerSubscription.id,
+  );
+  response = { ...expected, start_at: start - 60 };
+  await assert.rejects(
+    createRazorpaySubscription(input),
+    /did not confirm the requested trial schedule/,
+  );
+  await assert.rejects(
+    findRazorpaySubscriptionByLocalId(recovery),
+    /did not confirm the requested trial schedule/,
+  );
+  response = { ...expected, charge_at: start - 60 };
+  await assert.rejects(
+    findRazorpaySubscriptionByLocalId(recovery),
+    /did not confirm the requested trial schedule/,
+  );
+});
