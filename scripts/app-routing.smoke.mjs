@@ -75,3 +75,13 @@ test("public liveness is available without authentication", async () => {
   assert.equal(response.status, 200);
   assert.equal((await response.json()).status, "ok");
 });
+
+test("billing scan rejects unauthenticated callers without session redirects", async () => {
+  const response = await fetch(origin + "/api/cron/billing-notification-scan", {
+    method: "POST",
+    redirect: "manual",
+  });
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get("cache-control"), /no-store/);
+  assert.deepEqual(await response.json(), { error: "Unauthorized." });
+});

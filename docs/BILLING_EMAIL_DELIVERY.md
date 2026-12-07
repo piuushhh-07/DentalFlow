@@ -119,3 +119,19 @@ No cron route or schedule is installed yet. A future caller must monitor
 failures and sweep duration, particularly the payment scan limit, and
 keep provider delivery disabled until hosted acceptance. The checkpoint
 contains no addresses, message bodies, or clinical data.
+
+## Guarded scan endpoint
+
+The POST-only endpoint at `/api/cron/billing-notification-scan` authenticates
+a dedicated bearer secret (`BILLING_NOTIFICATION_CRON_SECRET`, at least 32
+characters) before examining any other configuration. It additionally
+requires `DENTALFLOW_BILLING_SCAN_ENABLED=true` and the existing pinned
+Preview staging billing target. Production and unconfigured environments
+are denied. The endpoint returns aggregate scan results only, with a
+non-cacheable response and explicit busy or failure status.
+
+No automatic cron schedule has been installed. An approved staging job
+runner can invoke this endpoint after the additive migrations and
+synthetic fixtures are verified. This endpoint only populates the queue;
+it does not claim or send email. Provider transport, the delivery
+endpoint, scheduling cadence, and hosted acceptance remain separate work.

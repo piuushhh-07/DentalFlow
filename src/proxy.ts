@@ -43,6 +43,7 @@ export async function proxy(request: NextRequest) {
     isPatientPortalRoute ||
     isAuthCallbackRoute ||
     isWhatsAppReminderJob ||
+    pathname === "/api/cron/billing-notification-scan" ||
     pathname === "/api/webhooks/razorpay" ||
     isHealthCheck
   ) {
