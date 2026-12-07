@@ -1563,10 +1563,10 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         await billingTest.test(
           "a verified mandate activates only the reserved trial and rejects early billing",
           async () => {
-            const attemptedAt = new Date(
-              Math.floor(Date.now() / 1000) * 1000,
-            );
-            const deadline = new Date(+attemptedAt + TRIAL_AUTHORIZATION_WINDOW);
+            const epochSeconds = Math.floor(Date.now() / 1000);
+            const attemptedAt = new Date(epochSeconds * 1000);
+            const authorizationMs = TRIAL_AUTHORIZATION_WINDOW;
+            const deadline = new Date(+attemptedAt + authorizationMs);
             const endsAt = new Date(+deadline + TRIAL_DURATION);
             await assert.rejects(
               prisma.clinicSubscription.update({
@@ -1637,10 +1637,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
                 });
               assert.equal(authorized.status, "TRIALING");
               assert.equal(+authorized.trialStartedAt!, +attemptedAt);
-              assert.equal(
-                canUsePaidEntitlements(authorized, attemptedAt),
-                true,
-              );
+              const hasAccess = canUsePaidEntitlements(authorized, attemptedAt);
+              assert.equal(hasAccess, true);
               assert.equal(canUsePaidEntitlements(authorized, endsAt), false);
               await assert.rejects(
                 send(
