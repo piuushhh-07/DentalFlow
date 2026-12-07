@@ -1,6 +1,7 @@
 import { exerciseAutoPayLifecycle } from "./autopay-lifecycle";
 import { exerciseBillingDelivery } from "./billing-delivery";
 import { exerciseBillingQueue } from "./billing-queue";
+import { exerciseBillingScanCheckpoint } from "./billing-scan-checkpoint";
 import { rehearsePrivateDocumentRestore } from "./private-document-restore";
 import { exerciseCardFreeTrial } from "./card-free-trial";
 import assert from "node:assert/strict";
@@ -563,6 +564,10 @@ after(async () => {
 });
 
 test("existing clinic workflows persist and enforce tenant boundaries", async (t) => {
+  await t.test(
+    "billing scan checkpoint resumes and excludes concurrent scans",
+    () => exerciseBillingScanCheckpoint(prisma, freshReader, clinicAId),
+  );
   await t.test(
     "billing notification queue deduplicates, revalidates and processes",
     () => exerciseBillingQueue(prisma, clinicAId, userAId, clinicBId),
@@ -5500,6 +5505,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             'appointment_requests',
             'appointments',
             'billing_notification_deliveries',
+            'billing_notification_scan_checkpoint',
             'billing_plan_versions',
             'billing_payments',
             'billing_trial_claims',
@@ -5592,7 +5598,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
       assert.equal(
         access.length,
-        71 * 3,
+        72 * 3,
         "Every RLS-protected table must be checked against anon, authenticated, and service_role.",
       );
       for (const table of access) {

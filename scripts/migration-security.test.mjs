@@ -309,3 +309,26 @@ test("billing notification outbox is tenant-bound and denies API privileges", ()
   );
   assert.doesNotMatch(sql, /\bgrant\b/);
 });
+
+test("billing scan checkpoint is a private singleton", () => {
+  const sql = normalizeSql(
+    readFileSync(
+      new URL(
+        "../prisma/migrations/20261207220000_billing_notification_scan_checkpoint/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  assert.match(sql, /check \(id = 1\)/);
+  assert.match(sql, /check \(clinicid is not null or membershipid is null\)/);
+  assert.match(
+    sql,
+    /alter table public\.billing_notification_scan_checkpoint enable row level security;/,
+  );
+  assert.match(
+    sql,
+    /revoke all on table public\.billing_notification_scan_checkpoint from public, anon, authenticated, service_role;/,
+  );
+  assert.doesNotMatch(sql, /\bgrant\b/);
+});
