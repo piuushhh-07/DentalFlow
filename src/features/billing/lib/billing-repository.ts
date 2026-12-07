@@ -4,6 +4,12 @@ import { BillingSubscriptionStatus, Prisma } from "@prisma/client";
 
 import { DENTALFLOW_COMMERCIAL_PLANS } from "./billing-commercial-plans";
 import { shouldCancelTrialImmediately, TRIAL_DURATION } from "./trial-window";
+import {
+  matchesTrialConsent,
+  storedTrialConsentSchema,
+  type TrialConsent,
+} from "./trial-consent";
+import { isStagingBillingTarget } from "./staging-webhook-target";
 import { prisma } from "@/lib/db/prisma";
 import { hasBillingGracePeriodExpired } from "@/features/billing/lib/billing-validation";
 import {
@@ -32,6 +38,13 @@ const CURRENT_STATUSES = [
 ] as const;
 
 export class BillingTrialUnavailableError extends Error {}
+
+export function isAutoPayTrialEnabled() {
+  return (
+    process.env.DENTALFLOW_AUTOPAY_TRIALS_ENABLED === "true" &&
+    isStagingBillingTarget(process.env)
+  );
+}
 
 export async function canOfferClinicTrial(ownerId: string, clinicId: string) {
   try {
@@ -176,6 +189,7 @@ export async function getClinicBillingPortalData(clinicId: string) {
       createdAt: true,
       planVersion: {
         select: {
+          id: true,
           displayName: true,
           code: true,
           version: true,
@@ -208,8 +222,12 @@ export async function getClinicBillingPortalData(clinicId: string) {
 export async function startClinicSubscriptionCheckout(
   clinicId: string,
   planVersionId: string,
+  trial?: { ownerId: string; consent: TrialConsent },
 ): Promise<{ checkoutUrl: string }> {
   const now = new Date();
+  if (trial && !isAutoPayTrialEnabled()) {
+    throw new BillingTrialUnavailableError();
+  }
   const plan = await prisma.billingPlanVersion.findFirst({
     where: {
       id: planVersionId,
@@ -223,14 +241,33 @@ export async function startClinicSubscriptionCheckout(
       providerPlanId: true,
       totalBillingCycles: true,
       trialDays: true,
+      amountMinor: true,
+      currency: true,
+      interval: true,
+      intervalCount: true,
     },
   });
   if (!plan?.providerPlanId) throw new BillingPlanUnavailableError();
+
+  if (
+    trial &&
+    (!matchesTrialConsent(trial.consent, plan, now) ||
+      !DENTALFLOW_COMMERCIAL_PLANS.some(
+        (entry) =>
+          entry.code === plan.code &&
+          entry.amountMinor === plan.amountMinor &&
+          entry.interval === plan.interval &&
+          entry.intervalCount === plan.intervalCount,
+      ))
+  ) {
+    throw new BillingTrialUnavailableError();
+  }
 
   let reservation: {
     subscriptionId: string | null;
     checkoutUrl: string | null;
     trialEndsAt: Date | null;
+    checkoutExpiresAt: Date | null;
     providerAttempted: boolean;
     createdAt: Date;
   };
@@ -241,6 +278,20 @@ export async function startClinicSubscriptionCheckout(
       await transaction.$queryRaw`
         SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NULL
       `;
+
+      if (trial) {
+        const owner = await transaction.clinicMembership.findFirst({
+          where: {
+            clinicId,
+            userId: trial.ownerId,
+            role: "OWNER",
+            active: true,
+            revokedAt: null,
+          },
+          select: { id: true },
+        });
+        if (!owner) throw new BillingTrialUnavailableError();
+      }
 
       const activeSubscription = await transaction.clinicSubscription.findFirst(
         {
@@ -324,11 +375,34 @@ export async function startClinicSubscriptionCheckout(
           BillingSubscriptionStatus.CHECKOUT_PENDING &&
         activeSubscription.planVersionId === plan.id
       ) {
+        if (Boolean(activeSubscription.trialEndsAt) !== Boolean(trial)) {
+          throw new BillingCheckoutConflictError();
+        }
+        if (trial) {
+          const claim = await transaction.billingTrialClaim.findUnique({
+            where: { ownerId: trial.ownerId },
+            select: { clinicId: true, consent: true },
+          });
+          const stored = storedTrialConsentSchema.safeParse(claim?.consent);
+          if (
+            claim?.clinicId !== clinicId ||
+            !stored.success ||
+            stored.data.subscriptionId !== activeSubscription.id ||
+            !matchesTrialConsent(stored.data, plan, now) ||
+            stored.data.checkoutExpiresAt !== trial.consent.checkoutExpiresAt ||
+            +activeSubscription.checkoutExpiresAt! !==
+              trial.consent.checkoutExpiresAt ||
+            +activeSubscription.trialEndsAt! !== trial.consent.firstChargeAt
+          ) {
+            throw new BillingCheckoutConflictError();
+          }
+        }
         if (activeSubscription.checkoutUrl) {
           return {
             subscriptionId: null,
             checkoutUrl: activeSubscription.checkoutUrl,
-            trialEndsAt: null,
+            trialEndsAt: activeSubscription.trialEndsAt ?? null,
+            checkoutExpiresAt: activeSubscription.checkoutExpiresAt,
             providerAttempted: false,
             createdAt: activeSubscription.createdAt,
           };
@@ -339,7 +413,8 @@ export async function startClinicSubscriptionCheckout(
         return {
           subscriptionId: activeSubscription.id,
           checkoutUrl: null,
-          trialEndsAt: null,
+          trialEndsAt: activeSubscription.trialEndsAt ?? null,
+          checkoutExpiresAt: activeSubscription.checkoutExpiresAt,
           providerAttempted:
             activeSubscription.providerCheckoutAttemptedAt !== null ||
             activeSubscription.providerSubscriptionId !== null,
@@ -349,8 +424,20 @@ export async function startClinicSubscriptionCheckout(
         throw new BillingSubscriptionAlreadyExistsError();
       }
 
-      // Paid checkout is immediate and is never scheduled by a local trial.
-      const trialEndsAt = null;
+      // New trials reserve their disclosed charge date before contacting Razorpay.
+      if (
+        trial &&
+        (await transaction.clinicSubscription.findFirst({
+          where: { clinicId },
+          select: { id: true },
+        }))
+      ) {
+        throw new BillingTrialUnavailableError();
+      }
+      const trialEndsAt = trial ? new Date(trial.consent.firstChargeAt) : null;
+      const checkoutExpiresAt = trial
+        ? new Date(trial.consent.checkoutExpiresAt)
+        : new Date(now.getTime() + 24 * 60 * 60 * 1000);
 
       const created = await transaction.clinicSubscription.create({
         data: {
@@ -359,15 +446,30 @@ export async function startClinicSubscriptionCheckout(
           status: BillingSubscriptionStatus.CHECKOUT_PENDING,
           trialStartedAt: null,
           trialEndsAt,
-          checkoutExpiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+          checkoutExpiresAt,
         },
         select: { id: true, createdAt: true },
       });
+
+      if (trial) {
+        const claim = await transaction.billingTrialClaim.createMany({
+          data: [
+            {
+              ownerId: trial.ownerId,
+              clinicId,
+              consent: { ...trial.consent, subscriptionId: created.id },
+            },
+          ],
+          skipDuplicates: true,
+        });
+        if (claim.count !== 1) throw new BillingTrialUnavailableError();
+      }
 
       return {
         subscriptionId: created.id,
         checkoutUrl: null,
         trialEndsAt,
+        checkoutExpiresAt,
         providerAttempted: false,
         createdAt: created.createdAt,
       };
@@ -390,6 +492,9 @@ export async function startClinicSubscriptionCheckout(
   }
   const subscriptionId = reservation.subscriptionId;
   const trialEndsAt = reservation.trialEndsAt;
+  const schedule = trialEndsAt
+    ? { trialEndsAt, checkoutExpiresAt: reservation.checkoutExpiresAt }
+    : {};
 
   let ownsProviderAttempt = false;
   if (!reservation.providerAttempted) {
@@ -412,6 +517,7 @@ export async function startClinicSubscriptionCheckout(
           planId: plan.providerPlanId,
           totalBillingCycles: plan.totalBillingCycles,
           trialEndsAt,
+          ...schedule,
           localSubscriptionId: subscriptionId,
           clinicId,
           planCode: plan.code,
@@ -421,6 +527,7 @@ export async function startClinicSubscriptionCheckout(
           localSubscriptionId: subscriptionId,
           planId: plan.providerPlanId,
           createdAt: reservation.createdAt,
+          ...schedule,
         });
 
     if (!providerSubscription) {

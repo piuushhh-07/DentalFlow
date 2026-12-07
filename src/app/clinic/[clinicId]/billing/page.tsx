@@ -12,6 +12,7 @@ import {
   getClinicBillingPortalData,
   getClinicBillingUsage,
   listAvailableBillingPlans,
+  isAutoPayTrialEnabled,
 } from "@/features/billing/lib/billing-repository";
 import { measureServerOperation } from "@/lib/performance/server-timing";
 
@@ -49,7 +50,9 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
       getClinicBillingUsage(membership.clinicId),
     ),
   ]);
+  const autoPayEnabled = isAutoPayTrialEnabled();
   const offerTrial =
+    autoPayEnabled &&
     membership.role === "OWNER" &&
     !subscription &&
     (await canOfferClinicTrial(membership.userId, membership.clinicId));
@@ -100,6 +103,7 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
           usage={usage}
           plans={plans}
           offerTrial={offerTrial}
+          autoPayEnabled={autoPayEnabled}
           subscription={portalSubscription}
         />
       </div>

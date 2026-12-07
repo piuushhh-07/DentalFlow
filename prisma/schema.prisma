@@ -2282,6 +2282,7 @@ model BillingTrialClaim {
   ownerId String @id @db.Uuid
   clinicId String @unique @db.Uuid
   claimedAt DateTime @default(now()) @db.Timestamptz(6)
+  consent Json? @db.JsonB
 
   @@map("billing_trial_claims")
 }

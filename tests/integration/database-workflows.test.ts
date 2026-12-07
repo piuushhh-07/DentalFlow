@@ -587,6 +587,43 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
     "card-free enrollment, cross-clinic retries, expiry and data retention",
     () => exerciseCardFreeTrial(userAId, userBId),
   );
+  await t.test("AutoPay consent and unique claims", async () => {
+    const deadline = Math.floor(Date.now() / 1000) * 1000 + 900000;
+    const consent = {
+      termsVersion: "autopay-v1",
+      accepted: true,
+      planVersionId: randomUUID(),
+      subscriptionId: randomUUID(),
+      amountMinor: 49900,
+      currency: "INR",
+      interval: "MONTH",
+      intervalCount: 1,
+      checkoutExpiresAt: deadline,
+      firstChargeAt: deadline + TRIAL_DURATION,
+    };
+    try {
+      const claim = await prisma.billingTrialClaim.create({
+        data: { ownerId: userAId, clinicId: clinicAId, consent },
+      });
+      const stored = await freshReader.billingTrialClaim.findUniqueOrThrow({
+        where: { ownerId: claim.ownerId },
+      });
+      assert.deepEqual(stored.consent, consent);
+      const duplicates = await prisma.billingTrialClaim.createMany({
+        data: [
+          { ownerId: userAId, clinicId: clinicBId },
+          { ownerId: userBId, clinicId: clinicAId },
+        ],
+        skipDuplicates: true,
+      });
+      assert.equal(duplicates.count, 0);
+    } finally {
+      await prisma.billingTrialClaim.deleteMany({
+        where: { ownerId: userAId, clinicId: clinicAId },
+      });
+    }
+  });
+
   const patientInput = patientInputSchema.parse({
     fullName: `${marker} Patient A`,
     phoneNumber: syntheticPhone(),
