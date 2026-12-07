@@ -22,7 +22,9 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
       const endsAt = new Date(+deadline + TRIAL_DURATION);
       const nextPeriod = (start: Date) => {
         const end = new Date(start);
-        end.setUTCMonth(end.getUTCMonth() + (plan.interval === "MONTH" ? 1 : 12));
+        end.setUTCMonth(
+          end.getUTCMonth() + (plan.interval === "MONTH" ? 1 : 12),
+        );
         return end;
       };
       const providerPlanId = syntheticId("plan_");
@@ -124,8 +126,15 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
               }),
             );
           };
-          assert.equal(canUsePaidEntitlements(await read(), attemptedAt), false);
-          await send("subscription.authenticated", "authenticated", attemptedAt);
+          assert.equal(
+            canUsePaidEntitlements(await read(), attemptedAt),
+            false,
+          );
+          await send(
+            "subscription.authenticated",
+            "authenticated",
+            attemptedAt,
+          );
           const trial = await read();
           assert.equal(trial.status, "TRIALING");
           assert.equal(+trial.trialStartedAt!, +attemptedAt);
@@ -139,7 +148,10 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
             const cancelled = await read();
             assert.equal(cancelled.status, "CANCELLED");
             assert.equal(cancelled.payments.length, 0);
-            assert.equal(canUsePaidEntitlements(cancelled, beforeCharge), false);
+            assert.equal(
+              canUsePaidEntitlements(cancelled, beforeCharge),
+              false,
+            );
           } else {
             const payment = {
               id: syntheticId("pay_"),
