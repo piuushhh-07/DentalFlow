@@ -14,7 +14,13 @@ export function subscriptionPaymentPdf(payment: Payment) {
     throw new Error("Invalid payment reference.");
   }
   const lines: string[] = [];
-  function text(value: string, x: number, y: number, size: number, bold = false) {
+  function text(
+    value: string,
+    x: number,
+    y: number,
+    size: number,
+    bold = false,
+  ) {
     const font = bold ? "F2" : "F1";
     lines.push(
       `BT /${font} ${size} Tf 1 0 0 1 ${x} ${y} Tm ${pdfString(value)} Tj ET`,
@@ -39,7 +45,7 @@ export function subscriptionPaymentPdf(payment: Payment) {
   lines.push("0.95 0.96 0.97 rg 40 196 515 105 re f");
   lines.push("0.09 0.15 0.23 rg");
   text("Not a tax invoice or proof of tax credit.", 48, 275, 12, true);
-  text("This record reflects the stored payment, not a live refund", 48, 249, 11);
+  text("This record reflects stored payment, not a live refund", 48, 249, 11);
   text("or tax statement.", 48, 231, 11);
   text("DentalFlow | Subscription billing", 48, 64, 10);
 
