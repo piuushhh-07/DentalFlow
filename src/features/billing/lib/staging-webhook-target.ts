@@ -26,12 +26,7 @@ export function isStagingWebhookTarget(databaseUrl?: string, keyId?: string) {
   }
 }
 
-export function isStagingBillingTarget(env: {
-  VERCEL_ENV?: string;
-  NEXT_PUBLIC_SUPABASE_URL?: string;
-  DATABASE_URL?: string;
-  RAZORPAY_KEY_ID?: string;
-}) {
+export function isStagingBillingTarget(env: Record<string, string | undefined>) {
   return (
     env.VERCEL_ENV === "preview" &&
     env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") ===
