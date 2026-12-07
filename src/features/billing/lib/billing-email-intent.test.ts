@@ -25,11 +25,7 @@ const reminder: BillingReminderData = {
 test("reminder keys are stable across polls but change with billing periods", () => {
   const first = reminderEmailIntent(scope, reminder, now);
   assert.ok(first);
-  const repeat = reminderEmailIntent(
-    scope,
-    reminder,
-    new Date(+now + 60000),
-  );
+  const repeat = reminderEmailIntent(scope, reminder, new Date(+now + 60000));
   assert.equal(first.key, repeat?.key);
   assert.match(first.text, /INR 499.00/);
   assert.doesNotMatch(first.text, /Untrusted/);

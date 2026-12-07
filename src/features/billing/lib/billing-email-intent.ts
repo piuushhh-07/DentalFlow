@@ -13,7 +13,6 @@ type Scope = Readonly<{
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
-
 function validScope(scope: Scope) {
   return uuid.test(scope.clinicId) && uuid.test(scope.subscriptionId);
 }
