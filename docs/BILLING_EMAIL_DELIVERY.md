@@ -104,3 +104,18 @@ only aggregate counts and does not log message contents or recipients.
 Integration uses a synthetic transport, not an external email provider.
 A production caller, durable scan checkpoint, configured sender, guarded
 schedule and end-to-end hosted verification are still required.
+
+## Durable scan checkpoint
+
+The additive migration stores a single private scan checkpoint with clinic
+and membership cursors and the most recent completed sweep timestamp.
+A transaction-scoped advisory lock excludes overlapping scans without
+waiting. Queue inserts and checkpoint advancement commit together; an
+error rolls both back. The transaction is bounded to 30 seconds. A busy
+result is not a completed scan. The cursor deliberately has no foreign
+keys so deleted clinics or memberships do not prevent forward scanning.
+
+No cron route or schedule is installed yet. A future caller must monitor
+failures and sweep duration, particularly the payment scan limit, and
+keep provider delivery disabled until hosted acceptance. The checkpoint
+contains no addresses, message bodies, or clinical data.

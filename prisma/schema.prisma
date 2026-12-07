@@ -2325,3 +2325,13 @@ model BillingNotificationDelivery {
   @@index([recipientUserId, clinicId], map: "bnd_recipient_idx")
   @@map("billing_notification_deliveries")
 }
+
+model BillingNotificationScanCheckpoint {
+  id              Int       @id @default(1)
+  clinicId        String?   @db.Uuid
+  membershipId    String?   @db.Uuid
+  lastCompletedAt DateTime? @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@map("billing_notification_scan_checkpoint")
+}
