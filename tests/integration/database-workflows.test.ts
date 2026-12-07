@@ -587,7 +587,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
     "card-free enrollment, cross-clinic retries, expiry and data retention",
     () => exerciseCardFreeTrial(userAId, userBId),
   );
-  await t.test("AutoPay consent persists and prevents repeat claims", async () => {
+  await t.test("AutoPay consent and unique claims", async () => {
     const deadline = Math.floor(Date.now() / 1000) * 1000 + 900000;
     const consent = {
       termsVersion: "autopay-v1",
@@ -605,10 +605,10 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       const claim = await prisma.billingTrialClaim.create({
         data: { ownerId: userAId, clinicId: clinicAId, consent },
       });
-      const persisted = await freshReader.billingTrialClaim.findUniqueOrThrow({
+      const stored = await freshReader.billingTrialClaim.findUniqueOrThrow({
         where: { ownerId: claim.ownerId },
       });
-      assert.deepEqual(persisted.consent, consent);
+      assert.deepEqual(stored.consent, consent);
       const duplicates = await prisma.billingTrialClaim.createMany({
         data: [
           { ownerId: userAId, clinicId: clinicBId },
