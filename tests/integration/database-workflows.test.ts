@@ -1,5 +1,6 @@
 import { exerciseAutoPayLifecycle } from "./autopay-lifecycle";
 import { exerciseBillingDelivery } from "./billing-delivery";
+import { exerciseBillingQueue } from "./billing-queue";
 import { rehearsePrivateDocumentRestore } from "./private-document-restore";
 import { exerciseCardFreeTrial } from "./card-free-trial";
 import assert from "node:assert/strict";
@@ -562,6 +563,9 @@ after(async () => {
 });
 
 test("existing clinic workflows persist and enforce tenant boundaries", async (t) => {
+  await t.test("billing notification queue deduplicates and revalidates", () =>
+    exerciseBillingQueue(prisma, clinicAId, userAId, clinicBId),
+  );
   await t.test("billing delivery claims are fenced and tenant scoped", () =>
     exerciseBillingDelivery(prisma, clinicAId, userAId, clinicBId),
   );
