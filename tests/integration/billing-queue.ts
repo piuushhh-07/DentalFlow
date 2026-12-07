@@ -105,7 +105,6 @@ export async function exerciseBillingQueue(
       where: { id: queued.id },
     });
     assert.equal(uncertain.status, "UNCERTAIN");
-
   } finally {
     await db.billingNotificationDelivery.deleteMany({ where });
     await db.billingPayment.delete({ where: { id: payment.id } });
