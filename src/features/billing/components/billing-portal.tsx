@@ -776,22 +776,19 @@ export function BillingPortal({
                         First subscription charge:{" "}
                         {formatPrice(plan.amountMinor, plan.currency)} on{" "}
                         {formatDateTime(trialConsent.firstChargeAt)} IST.
-                        Recurs every {plan.interval.toLowerCase()}.
                       </p>
-                      <p>
-                        Cancel before the scheduled charge to avoid renewal.
-                        Razorpay may require an authorization payment. An
-                        abandoned reservation consumes trial eligibility.
+                      <p>Recurs every {plan.interval.toLowerCase()}.</p>
                       </p>
+                      <p>Cancel before the first charge to avoid renewal.</p>
+                      <p>Razorpay may require an authorization payment.</p>
+                      <p>Abandoned reservations consume trial eligibility.</p>
                       <label className="flex items-start gap-2">
                         <input
                           type="checkbox"
                           checked={accepted}
-                          onChange={(event) => setAccepted(event.target.checked)}
+                          onChange={(e) => setAccepted(e.target.checked)}
                         />
-                        <span>
-                          I agree to the stated schedule and recurring charges.
-                        </span>
+                        <span>I agree to the recurring payment terms.</span>
                       </label>
                       <button
                         type="button"
