@@ -56,7 +56,8 @@ export function billingPaymentSummary(
       return {
         ...base,
         label: "Trial access ended",
-        detail: "Await verified payment or contact support. No charge is assumed.",
+        detail:
+          "Await verified payment or contact support. No charge is assumed.",
       };
     if (!subscription.providerSubscriptionId)
       return {
@@ -86,13 +87,16 @@ export function billingPaymentSummary(
   if (status === "ACTIVE") {
     if (
       !subscription.providerSubscriptionId ||
-      !subscription.payments.some((payment) => payment.status === "SUCCEEDED") ||
+      !subscription.payments.some(
+        (payment) => payment.status === "SUCCEEDED",
+      ) ||
       !future(subscription.currentPeriodEnd)
     )
       return {
         ...base,
         label: "Renewal not confirmed",
-        detail: "Refresh billing or contact support for verified payment status.",
+        detail:
+          "Refresh billing or contact support for verified payment status.",
       };
     if (subscription.pendingPlanVersion)
       return {
@@ -104,7 +108,8 @@ export function billingPaymentSummary(
     return {
       ...base,
       label: "Expected renewal",
-      detail: "Estimated from the current paid period, not a provider guarantee.",
+      detail:
+        "Estimated from the current paid period, not a provider guarantee.",
       date: subscription.currentPeriodEnd,
       amountMinor: subscription.planVersion.amountMinor,
     };

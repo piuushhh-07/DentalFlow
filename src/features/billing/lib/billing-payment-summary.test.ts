@@ -79,10 +79,7 @@ test("failed payment recovery never promises a retry amount or access", () => {
     billingPaymentSummary(overdue, now).label,
     "Payment recovery overdue",
   );
-  const recovery = billingPaymentSummary(
-    { ...overdue, graceUntil: end },
-    now,
-  );
+  const recovery = billingPaymentSummary({ ...overdue, graceUntil: end }, now);
   assert.equal(recovery.label, "Payment recovery required");
   assert.equal(recovery.amountMinor, null);
 });
