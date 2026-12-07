@@ -111,7 +111,9 @@ function verifyTrialSchedule(
       (subscription.charge_at != null &&
         subscription.charge_at !== schedule.start_at))
   ) {
-    throw new Error("The provider did not confirm the requested trial schedule.");
+    throw new Error(
+      "The provider did not confirm the requested trial schedule.",
+    );
   }
 }
 
