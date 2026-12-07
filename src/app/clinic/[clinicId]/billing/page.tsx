@@ -98,6 +98,14 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
             payments.
           </p>
         </div>
+        {membership.role === "OWNER" && (
+          <Link
+            href={`/clinic/${membership.clinicId}/billing/history`}
+            className="mb-5 inline-flex min-h-10 items-center rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-teal-800 hover:bg-slate-50"
+          >
+            View subscription payment history
+          </Link>
+        )}
         <BillingPortal
           clinicId={membership.clinicId}
           canManageBilling={membership.role === "OWNER"}
