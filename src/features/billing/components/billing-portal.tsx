@@ -560,8 +560,10 @@ export function BillingPortal({
               {confirmCancellation ? (
                 <div className="space-y-3">
                   <p className="text-sm text-slate-700">
-                    Cancellation will take effect at the end of the current
-                    billing period. Existing clinical records remain available.
+                    Unpaid provider-backed trials are cancelled immediately
+                    when the provider confirms cancellation. Paid subscriptions
+                    normally end at the end of the current billing period.
+                    Existing clinical records are retained.
                   </p>
                   <div className="flex flex-wrap gap-3">
                     <button
