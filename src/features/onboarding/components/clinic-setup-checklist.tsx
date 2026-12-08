@@ -61,9 +61,7 @@ export async function ClinicSetupChecklist({
           aria-labelledby="welcome-heading"
           className="mt-6 rounded-2xl bg-slate-900 p-6 text-white sm:p-8"
         >
-          <p className="text-sm font-medium text-teal-200">
-            Your clinic workspace
-          </p>
+          <p className="text-sm font-medium text-teal-200">Your workspace</p>
           <h2
             id="welcome-heading"
             className="mt-2 break-words text-2xl font-semibold tracking-tight"
@@ -147,7 +145,10 @@ export async function ClinicSetupChecklist({
                 >
                   <span className="mt-0.5 shrink-0 text-teal-700">
                     {item.done ? (
-                      <CheckCircle2 aria-label="Completed" className="size-5" />
+                      <CheckCircle2
+                        aria-label="Completed"
+                        className="size-5"
+                      />
                     ) : (
                       <Icon aria-hidden="true" className="size-5" />
                     )}
@@ -237,13 +238,15 @@ export async function ClinicSetupChecklist({
           className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
           href={`/clinic/${clinicId}/setup`}
         >
-          {allRequiredComplete ? "Review clinic setup" : "Continue guided setup"}
+          {allRequiredComplete
+            ? "Review clinic setup"
+            : "Continue guided setup"}
           <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
 
         {allRequiredComplete && (
           <p className="mt-3 text-sm font-medium text-teal-800">
-            The essential setup steps are complete. You can revisit them anytime.
+            Essential setup is complete. Revisit these steps anytime.
           </p>
         )}
       </section>
