@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, HeartHandshake } from "lucide-react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { AppShell } from "@/components/layout/app-shell";
+import { signOut } from "@/features/auth/sign-out-action";
 import { BillingReminder } from "@/features/billing/components/billing-reminder";
 import { billingReminder } from "@/features/billing/lib/billing-reminder";
 import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
@@ -80,6 +81,71 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
       ? billingReminder(subscription, new Date())
       : null;
 
+  const portal = (
+    <BillingPortal
+      clinicId={membership.clinicId}
+      canManageBilling={membership.role === "OWNER"}
+      usage={usage}
+      plans={plans}
+      offerTrial={offerTrial}
+      autoPayEnabled={autoPayEnabled}
+      subscription={portalSubscription}
+      paymentSummary={
+        portalSubscription
+          ? billingPaymentSummary(portalSubscription, new Date())
+          : null
+      }
+    />
+  );
+
+  if (membership.role === "OWNER" && !subscription) {
+    return (
+      <div className="min-h-svh bg-slate-50">
+        <header className="border-b border-slate-200 bg-white">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-xl bg-teal-700 text-white">
+                <HeartHandshake aria-hidden="true" className="size-5" />
+              </span>
+              <span className="text-lg font-bold text-slate-900">
+                DentalFlow
+              </span>
+            </div>
+            <form action={signOut}>
+              <button
+                type="submit"
+                className="rounded-md px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Sign out
+              </button>
+            </form>
+          </div>
+        </header>
+        <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+          <div className="mb-8 space-y-3 text-center">
+            <p className="text-xs font-semibold uppercase tracking-widest text-teal-800">
+              Clinic setup · Subscription
+            </p>
+            <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+              Find the right plan for your clinic
+            </h1>
+            <p className="mx-auto max-w-xl text-sm leading-6 text-slate-600">
+              Compare pricing and capacity. Review the payment terms before
+              authorizing a subscription.
+            </p>
+            <Link
+              href="/clinics"
+              className="inline-block text-sm font-medium text-teal-800 underline"
+            >
+              Switch clinic
+            </Link>
+          </div>
+          {portal}
+        </main>
+      </div>
+    );
+  }
+
   return (
     <AppShell
       clinicId={membership.clinicId}
@@ -122,20 +188,7 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
           </Link>
         )}
         {reminder && <BillingReminder reminder={reminder} />}
-        <BillingPortal
-          clinicId={membership.clinicId}
-          canManageBilling={membership.role === "OWNER"}
-          usage={usage}
-          plans={plans}
-          offerTrial={offerTrial}
-          autoPayEnabled={autoPayEnabled}
-          subscription={portalSubscription}
-          paymentSummary={
-            portalSubscription
-              ? billingPaymentSummary(portalSubscription, new Date())
-              : null
-          }
-        />
+        {portal}
       </div>
     </AppShell>
   );

@@ -18,6 +18,7 @@ import {
 
 import {
   annualPlanSavings,
+  planComparisonValue,
   selectBillingInterval,
 } from "@/features/billing/lib/plan-selection";
 
@@ -209,6 +210,71 @@ function PlanEntitlementSummary({ entitlements }: { entitlements: unknown }) {
         </ul>
       </div>
     </div>
+  );
+}
+
+function PlanComparison({ plans }: { plans: readonly BillingPlan[] }) {
+  const limits = [
+    ["maxPatients", "Patient records"],
+    ["maxDentists", "Dentists"],
+    ["maxStaff", "Staff seats"],
+    ["maxMonthlyAppointments", "Appointments / month"],
+    ["maxBranches", "Branches"],
+  ] as const;
+
+  return (
+    <details className="mt-6 rounded-xl border border-slate-200 bg-white p-4">
+      <summary className="cursor-pointer text-sm font-semibold text-slate-900">
+        Compare plan limits and included modules
+      </summary>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[540px] text-left text-sm">
+          <caption className="sr-only">
+            Comparison of plans for the selected billing frequency
+          </caption>
+          <thead>
+            <tr className="border-b border-slate-200">
+              <th scope="col" className="p-3 text-slate-600">
+                Feature
+              </th>
+              {plans.map((plan) => (
+                <th key={plan.id} scope="col" className="p-3 text-slate-900">
+                  {plan.displayName}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ...limits.map(([key, label]) => ({
+                key,
+                label,
+                kind: "limit" as const,
+              })),
+              ...FEATURE_LABELS.map(([key, label]) => ({
+                key,
+                label,
+                kind: "feature" as const,
+              })),
+            ].map(({ key, label, kind }) => (
+              <tr key={key} className="border-b border-slate-100">
+                <th scope="row" className="p-3 font-medium text-slate-700">
+                  {label}
+                </th>
+                {plans.map((plan) => (
+                  <td key={plan.id} className="p-3 text-slate-700">
+                    {planComparisonValue(plan.entitlements, key, kind)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-xs text-slate-500">
+        Limits and module access reflect the configured subscription plans.
+      </p>
+    </details>
   );
 }
 
@@ -469,7 +535,9 @@ export function BillingPortal({
         </p>
       )}
 
-      <UsageSummary usage={usage} subscription={subscription} />
+      {subscription && (
+        <UsageSummary usage={usage} subscription={subscription} />
+      )}
 
       {subscription && (
         <section
@@ -776,6 +844,11 @@ export function BillingPortal({
                       {plan.intervalCount > 1 && "s"}
                     </span>
                   </p>
+                  {plan.interval === "YEAR" && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      Billed as a full annual payment, not monthly instalments.
+                    </p>
+                  )}
                   {plan.savings !== null && (
                     <p className="mt-2 text-sm font-medium text-teal-800">
                       Save {formatPrice(plan.savings, plan.currency)} per year
@@ -866,7 +939,13 @@ export function BillingPortal({
               ))}
             </div>
           )}
+          {displayPlans.length > 1 && <PlanComparison plans={displayPlans} />}
         </section>
+      )}
+      {!subscription && canManageBilling && (
+        <p className="text-sm text-slate-600">
+          Your workspace is ready. Choose an available plan to activate access.
+        </p>
       )}
       {checkoutUrl && (
         <a

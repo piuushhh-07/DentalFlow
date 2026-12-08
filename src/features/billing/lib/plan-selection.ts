@@ -52,3 +52,30 @@ export function annualPlanSavings(
   const savings = monthly.amountMinor * 12 - annual.amountMinor;
   return Number.isSafeInteger(savings) && savings > 0 ? savings : null;
 }
+
+export function planComparisonValue(
+  entitlements: unknown,
+  key: string,
+  kind: "limit" | "feature",
+): string {
+  if (!entitlements || typeof entitlements !== "object") {
+    return "Not specified";
+  }
+  const record = entitlements as Record<string, unknown>;
+  if (kind === "feature") {
+    const features = record.features;
+    if (!features || typeof features !== "object") return "Not specified";
+    const value = (features as Record<string, unknown>)[key];
+    return value === true
+      ? "Included"
+      : value === false
+        ? "Not included"
+        : "Not specified";
+  }
+  const value = record[key];
+  return typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value > 0
+    ? value.toLocaleString("en-IN")
+    : "Not specified";
+}
