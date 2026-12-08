@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { DENTALFLOW_COMMERCIAL_PLANS } from "./billing-commercial-plans";
-import { annualPlanSavings, selectBillingInterval } from "./plan-selection";
+import {
+  annualPlanSavings,
+  planComparisonValue,
+  selectBillingInterval,
+} from "./plan-selection";
 
 test("both billing intervals show the three corresponding checkout variants in price order", () => {
   const catalogue = [...DENTALFLOW_COMMERCIAL_PLANS].reverse();
@@ -52,4 +56,34 @@ test("annual savings use comparable configured prices rather than marketing clai
     null,
   );
   assert.equal(annualPlanSavings({ ...annual, intervalCount: 2 }, plans), null);
+});
+
+test("comparison reflects configured capacity and feature values only", () => {
+  const monthly = DENTALFLOW_COMMERCIAL_PLANS.filter(
+    (plan) => plan.interval === "MONTH",
+  );
+  assert.deepEqual(
+    monthly.map((plan) =>
+      planComparisonValue(plan.entitlements, "maxPatients", "limit"),
+    ),
+    ["300", "1,500", "5,000"],
+  );
+  assert.deepEqual(
+    monthly.map((plan) =>
+      planComparisonValue(plan.entitlements, "publicBooking", "feature"),
+    ),
+    ["Not included", "Included", "Included"],
+  );
+  assert.equal(
+    planComparisonValue({}, "maxPatients", "limit"),
+    "Not specified",
+  );
+  assert.equal(
+    planComparisonValue({}, "publicBooking", "feature"),
+    "Not specified",
+  );
+  assert.equal(
+    planComparisonValue({ maxPatients: null }, "maxPatients", "limit"),
+    "Not specified",
+  );
 });
