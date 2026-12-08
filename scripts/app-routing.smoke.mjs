@@ -101,3 +101,12 @@ test("registration page is reachable and disabled by default", async () => {
   const html = await response.text();
   assert.match(html, /New clinic registration is not open yet/);
 });
+
+test("password recovery is reachable and disabled by default", async () => {
+  for (const path of ["/forgot-password", "/reset-password"]) {
+    const response = await fetch(origin + path, { redirect: "manual" });
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /not available yet|recovery link is unavailable/);
+  }
+});
