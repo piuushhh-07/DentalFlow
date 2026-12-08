@@ -22,6 +22,7 @@ const actionInventory = {
     "removeClinicStaffAction",
     "revokeClinicInvitationAction",
   ],
+  "src/features/auth/register-owner-action.ts": ["registerClinicOwner"],
   "src/features/auth/sign-in-action.ts": ["signIn"],
   "src/features/auth/sign-out-action.ts": ["signOut"],
   "src/features/billing/actions.ts": [
@@ -161,6 +162,8 @@ const actionInventory = {
 const nonClinicAccess = {
   "src/features/appointments/actions.ts:createPublicBookingRequestAction":
     "public-booking",
+  "src/features/auth/register-owner-action.ts:registerClinicOwner":
+    "owner-registration",
   "src/features/auth/sign-in-action.ts:signIn": "authentication",
   "src/features/auth/sign-out-action.ts:signOut": "authentication",
   "src/features/onboarding/actions.ts:createClinic": "authenticated-bootstrap",
@@ -236,7 +239,7 @@ test("every Server Action module is present in the inventory", () => {
 });
 
 test("all exported Server Actions match the reviewed inventory", () => {
-  assert.equal(Object.keys(actionInventory).length, 32);
+  assert.equal(Object.keys(actionInventory).length, 33);
 
   let actionCount = 0;
   for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
@@ -253,7 +256,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
     actionCount += actualNames.length;
   }
 
-  assert.equal(actionCount, 106);
+  assert.equal(actionCount, 107);
 });
 
 test("each Server Action has a guard or explicit access exception", () => {
@@ -273,6 +276,13 @@ test("each Server Action has a guard or explicit access exception", () => {
       if (classification === "public-booking") {
         assert.ok(entry.body.includes("getPublicBookingClinic"));
         assert.ok(entry.body.includes("createPublicAppointmentRequest"));
+        continue;
+      }
+
+      if (classification === "owner-registration") {
+        assert.ok(entry.body.includes("registrationCallback(process.env)"));
+        assert.ok(entry.body.includes("auth.signUp"));
+        assert.ok(entry.body.includes("auth.signOut"));
         continue;
       }
 
@@ -345,7 +355,7 @@ test("each Server Action has a guard or explicit access exception", () => {
     }
   }
 
-  assert.equal(Object.keys(nonClinicAccess).length, 8);
+  assert.equal(Object.keys(nonClinicAccess).length, 9);
   for (const exceptionKey of Object.keys(nonClinicAccess)) {
     assert.ok(
       actualActionKeys.has(exceptionKey),
