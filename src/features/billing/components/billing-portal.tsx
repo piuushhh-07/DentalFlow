@@ -909,58 +909,60 @@ export function BillingPortal({
                     canManageBilling &&
                     canStart &&
                     trialConsent?.planVersionId === plan.id && (
-                    <div className="mt-4 space-y-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm">
-                      <p className="font-semibold">Payment terms</p>
-                      <p>
-                        Authorize by{" "}
-                        {formatDateTime(trialConsent.checkoutExpiresAt)} IST.
-                      </p>
-                      <p>
-                        First subscription charge:{" "}
-                        {formatPrice(plan.amountMinor, plan.currency)} on{" "}
-                        {formatDateTime(trialConsent.firstChargeAt)} IST.
-                      </p>
-                      <p>Recurs every {plan.interval.toLowerCase()}.</p>
-                      <p>
-                        Cancel in Billing before the first subscription charge.
-                        Cancellation must be confirmed by the provider.
-                      </p>
-                      <p>Razorpay may require an authorization payment.</p>
-                      <p>Abandoned reservations consume trial eligibility.</p>
-                      <p>
-                        Review the exact authorization deadline and charge date.
-                        No workspace access is granted until confirmation.
-                      </p>
-                      <label className="flex items-start gap-2">
-                        <input
-                          type="checkbox"
-                          checked={accepted}
+                      <div className="mt-4 space-y-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm">
+                        <p className="font-semibold">Payment terms</p>
+                        <p>
+                          Authorize by{" "}
+                          {formatDateTime(trialConsent.checkoutExpiresAt)} IST.
+                        </p>
+                        <p>
+                          First subscription charge:{" "}
+                          {formatPrice(plan.amountMinor, plan.currency)} on{" "}
+                          {formatDateTime(trialConsent.firstChargeAt)} IST.
+                        </p>
+                        <p>Recurs every {plan.interval.toLowerCase()}.</p>
+                        <p>
+                          Cancel in Billing before the first subscription charge.
+                          Cancellation must be confirmed by the provider.
+                        </p>
+                        <p>Razorpay may require an authorization payment.</p>
+                        <p>Abandoned reservations consume trial eligibility.</p>
+                        <p>
+                          Review the exact authorization deadline and charge date.
+                          No workspace access is granted until confirmation.
+                        </p>
+                        <label className="flex items-start gap-2">
+                          <input
+                            type="checkbox"
+                            checked={accepted}
+                            disabled={isPending}
+                            onChange={(e) => setAccepted(e.target.checked)}
+                          />
+                          <span>I agree to the recurring payment terms.</span>
+                        </label>
+                        <button
+                          type="button"
+                          disabled={isPending || !accepted}
+                          onClick={() => void beginTrial(trialConsent)}
+                          className="min-h-11 w-full rounded-lg bg-teal-800 px-3 font-semibold text-white disabled:opacity-60"
+                        >
+                          {isPending
+                            ? "Preparing checkout…"
+                            : "Authorize AutoPay"}
+                        </button>
+                        <button
+                          type="button"
                           disabled={isPending}
-                          onChange={(e) => setAccepted(e.target.checked)}
-                        />
-                        <span>I agree to the recurring payment terms.</span>
-                      </label>
-                      <button
-                        type="button"
-                        disabled={isPending || !accepted}
-                        onClick={() => void beginTrial(trialConsent)}
-                        className="min-h-11 w-full rounded-lg bg-teal-800 px-3 font-semibold text-white disabled:opacity-60"
-                      >
-                        {isPending ? "Preparing checkout…" : "Authorize AutoPay"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => {
-                          setTrialConsent(null);
-                          setAccepted(false);
-                        }}
-                        className="min-h-10 w-full rounded-lg border border-teal-700 px-3 font-medium text-teal-900 disabled:opacity-60"
-                      >
-                        Back to plans
-                      </button>
-                    </div>
-                  )}
+                          onClick={() => {
+                            setTrialConsent(null);
+                            setAccepted(false);
+                          }}
+                          className="min-h-10 w-full rounded-lg border border-teal-700 px-3 font-medium text-teal-900 disabled:opacity-60"
+                        >
+                          Back to plans
+                        </button>
+                      </div>
+                    )}
                   {plan.purchasable &&
                     !trialConsent &&
                     canManageBilling &&
