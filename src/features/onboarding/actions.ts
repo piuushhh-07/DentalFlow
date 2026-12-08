@@ -80,7 +80,10 @@ export async function createClinic(
       parsed.data,
       prismaClinicOnboardingRepository,
     );
-    redirectTo = result.redirectTo;
+    redirectTo =
+      result.kind === "created"
+        ? `/clinic/${result.clinicId}/billing?required=1`
+        : result.redirectTo;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       console.error("Clinic onboarding database operation failed", {

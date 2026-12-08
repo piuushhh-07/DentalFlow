@@ -10,6 +10,7 @@ import {
 import {
   clinicOnboardingSchema,
   normalizeIndianPhoneNumber,
+  validateClinicRegistrationStep,
 } from "@/features/onboarding/lib/validation";
 
 const input = clinicOnboardingSchema.parse({
@@ -146,4 +147,28 @@ test("defaults timezone and accepts optional clinic contact details", () => {
   assert.equal(parsed.timeZone, "Asia/Kolkata");
   assert.equal(parsed.contactEmail, null);
   assert.equal(parsed.address, null);
+});
+
+test("guided registration validates each step and the complete draft", () => {
+  const draft = {
+    name: "Bright Dental",
+    phoneNumber: "",
+    timeZone: "Asia/Kolkata",
+    contactEmail: "",
+    address: "",
+  };
+  assert.deepEqual(validateClinicRegistrationStep(0, draft), {});
+  assert.ok(validateClinicRegistrationStep(1, draft).phoneNumber);
+  assert.ok(validateClinicRegistrationStep(2, draft).phoneNumber);
+  const complete = { ...draft, phoneNumber: "9876543210" };
+  assert.deepEqual(validateClinicRegistrationStep(1, complete), {});
+  assert.deepEqual(validateClinicRegistrationStep(2, complete), {});
+  assert.ok(
+    validateClinicRegistrationStep(0, { ...complete, timeZone: "invalid" })
+      .timeZone,
+  );
+  assert.ok(
+    validateClinicRegistrationStep(1, { ...complete, contactEmail: "invalid" })
+      .contactEmail,
+  );
 });
