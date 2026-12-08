@@ -51,6 +51,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           Resend verification email
         </Link>
       </p>
+      <p className="mt-3 text-center text-sm text-slate-600">
+        <Link className="font-medium text-teal-800" href="/product">
+          Explore DentalFlow
+        </Link>
+      </p>
       <p className="mt-5 text-center text-xs leading-5 text-slate-500">
         Clinic access is granted only after your clinic membership is verified.
       </p>

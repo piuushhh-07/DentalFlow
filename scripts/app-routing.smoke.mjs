@@ -129,3 +129,22 @@ test("authentication pages share branding and accessible headings", async () => 
     }
   }
 });
+
+test("public marketing is reachable while the clinic workspace stays private", async () => {
+  const response = await fetch(origin + "/product", { redirect: "manual" });
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /A better flow for every clinic/);
+  assert.match(html, /New clinic registration is not open yet/);
+  assert.match(html, /Starter/);
+  assert.match(html, /Professional/);
+  assert.match(html, /Clinic Plus/);
+  const protectedResponse = await fetch(origin + "/product/private", {
+    redirect: "manual",
+  });
+  assert.equal(protectedResponse.status, 307);
+  assert.equal(
+    new URL(protectedResponse.headers.get("location"), origin).pathname,
+    "/login",
+  );
+});
