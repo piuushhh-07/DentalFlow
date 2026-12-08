@@ -547,13 +547,17 @@ export function BillingPortal({
           aria-labelledby="authorization-heading"
           className="rounded-xl border border-teal-200 bg-teal-50 p-5"
         >
-          <h2 id="authorization-heading" className="font-semibold text-teal-950">
+          <h2
+            id="authorization-heading"
+            className="font-semibold text-teal-950"
+          >
             Complete your subscription
           </h2>
           <p className="mt-2 text-sm leading-6 text-teal-900">
             Complete the provider checkout below, then return and refresh
             billing. A successful browser redirect is not proof of payment or
-            authorization. Clinic access requires verified provider confirmation.
+            authorization. Clinic access requires verified provider
+            confirmation.
           </p>
           <button
             type="button"
@@ -922,14 +926,16 @@ export function BillingPortal({
                         </p>
                         <p>Recurs every {plan.interval.toLowerCase()}.</p>
                         <p>
-                          Cancel in Billing before the first subscription charge.
-                          Cancellation must be confirmed by the provider.
+                          Cancel in Billing before the first subscription
+                          charge. Cancellation must be confirmed by the
+                          provider.
                         </p>
                         <p>Razorpay may require an authorization payment.</p>
                         <p>Abandoned reservations consume trial eligibility.</p>
                         <p>
-                          Review the exact authorization deadline and charge date.
-                          No workspace access is granted until confirmation.
+                          Review the exact authorization deadline and charge
+                          date. No workspace access is granted until
+                          confirmation.
                         </p>
                         <label className="flex items-start gap-2">
                           <input
