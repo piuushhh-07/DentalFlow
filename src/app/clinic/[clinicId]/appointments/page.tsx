@@ -251,7 +251,10 @@ export default async function ClinicAppointmentsPage({
         </section>
 
         {membership.role === ClinicRole.OWNER && (
-          <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <section
+            id="schedule-resources"
+            className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+          >
             <h2 className="mb-3 text-sm font-semibold text-slate-900">
               Schedule resources
             </h2>

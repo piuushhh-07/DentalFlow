@@ -162,6 +162,7 @@ export async function createScheduleResourceAction(
     };
   }
   revalidatePath(`/clinic/${membership.clinicId}/appointments`);
+  revalidatePath(`/clinic/${membership.clinicId}/setup`);
   return {
     success:
       kind.data === "dentist"
@@ -218,6 +219,7 @@ export async function renameScheduleResourceAction(
     return { error: "We couldn't rename this resource. Please try again." };
   }
   revalidatePath(`/clinic/${membership.clinicId}/appointments`);
+  revalidatePath(`/clinic/${membership.clinicId}/setup`);
   return { success: "Resource renamed successfully." };
 }
 
@@ -253,6 +255,7 @@ export async function setScheduleResourceActiveAction(
     return { error: "We couldn't update this resource. Please try again." };
   }
   revalidatePath(`/clinic/${membership.clinicId}/appointments`);
+  revalidatePath(`/clinic/${membership.clinicId}/setup`);
   return {
     success:
       active.data === "true"

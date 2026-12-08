@@ -1,0 +1,57 @@
+export const setupSteps = [
+  {
+    id: "resources",
+    title: "Dentists and chairs",
+    description: "Configure at least one active dentist and treatment chair.",
+    optional: false,
+  },
+  {
+    id: "patient",
+    title: "First patient",
+    description: "Create a patient record using authorized patient details.",
+    optional: false,
+  },
+  {
+    id: "appointment",
+    title: "First appointment",
+    description: "Schedule a visit using the clinic calendar.",
+    optional: false,
+  },
+  {
+    id: "team",
+    title: "Team access",
+    description: "Invite staff when your clinic needs additional team members.",
+    optional: true,
+  },
+] as const;
+
+export type SetupStepId = (typeof setupSteps)[number]["id"];
+
+export type SetupCounts = {
+  dentists: number;
+  chairs: number;
+  patients: number;
+  appointments: number;
+  staff: number;
+};
+
+export function setupWizard(counts: SetupCounts, requested?: string) {
+  const steps = setupSteps.map((step) => ({
+    ...step,
+    done:
+      step.id === "resources"
+        ? counts.dentists > 0 && counts.chairs > 0
+        : step.id === "patient"
+          ? counts.patients > 0
+          : step.id === "appointment"
+            ? counts.appointments > 0
+            : counts.staff > 0,
+  }));
+  const required = steps.filter((step) => !step.optional);
+  const completed = required.filter((step) => step.done).length;
+  const current =
+    steps.find((step) => step.id === requested) ??
+    required.find((step) => !step.done) ??
+    steps[steps.length - 1];
+  return { steps, current, completed, total: required.length };
+}
