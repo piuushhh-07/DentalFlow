@@ -422,6 +422,9 @@ export function BillingPortal({
       if (result.error) setError(result.error);
       else {
         setCheckoutUrl(result.checkoutUrl ?? null);
+        setNotice(
+          "Checkout reserved. Complete authorization with Razorpay, then refresh billing. Access is not active until confirmed.",
+        );
         setTrialConsent(null);
         setAccepted(false);
         router.refresh();
@@ -537,6 +540,30 @@ export function BillingPortal({
 
       {subscription && (
         <UsageSummary usage={usage} subscription={subscription} />
+      )}
+
+      {subscription?.status === "CHECKOUT_PENDING" && canManageBilling && (
+        <section
+          aria-labelledby="authorization-heading"
+          className="rounded-xl border border-teal-200 bg-teal-50 p-5"
+        >
+          <h2 id="authorization-heading" className="font-semibold text-teal-950">
+            Complete your subscription
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-teal-900">
+            Complete the provider checkout below, then return and refresh
+            billing. A successful browser redirect is not proof of payment or
+            authorization. Clinic access requires verified provider confirmation.
+          </p>
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={() => router.refresh()}
+            className="mt-3 min-h-10 rounded-md border border-teal-700 bg-white px-4 text-sm font-semibold text-teal-900 disabled:opacity-60"
+          >
+            Refresh authorization status
+          </button>
+        </section>
       )}
 
       {subscription && (
@@ -878,7 +905,10 @@ export function BillingPortal({
                       Review 7-day free trial
                     </button>
                   )}
-                  {trialConsent?.planVersionId === plan.id && (
+                  {plan.trial &&
+                    canManageBilling &&
+                    canStart &&
+                    trialConsent?.planVersionId === plan.id && (
                     <div className="mt-4 space-y-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm">
                       <p className="font-semibold">Payment terms</p>
                       <p>
@@ -891,13 +921,21 @@ export function BillingPortal({
                         {formatDateTime(trialConsent.firstChargeAt)} IST.
                       </p>
                       <p>Recurs every {plan.interval.toLowerCase()}.</p>
-                      <p>Cancel before the first charge to avoid renewal.</p>
+                      <p>
+                        Cancel in Billing before the first subscription charge.
+                        Cancellation must be confirmed by the provider.
+                      </p>
                       <p>Razorpay may require an authorization payment.</p>
                       <p>Abandoned reservations consume trial eligibility.</p>
+                      <p>
+                        Review the exact authorization deadline and charge date.
+                        No workspace access is granted until confirmation.
+                      </p>
                       <label className="flex items-start gap-2">
                         <input
                           type="checkbox"
                           checked={accepted}
+                          disabled={isPending}
                           onChange={(e) => setAccepted(e.target.checked)}
                         />
                         <span>I agree to the recurring payment terms.</span>
@@ -908,11 +946,23 @@ export function BillingPortal({
                         onClick={() => void beginTrial(trialConsent)}
                         className="min-h-11 w-full rounded-lg bg-teal-800 px-3 font-semibold text-white disabled:opacity-60"
                       >
-                        Authorize AutoPay
+                        {isPending ? "Preparing checkout…" : "Authorize AutoPay"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => {
+                          setTrialConsent(null);
+                          setAccepted(false);
+                        }}
+                        className="min-h-10 w-full rounded-lg border border-teal-700 px-3 font-medium text-teal-900 disabled:opacity-60"
+                      >
+                        Back to plans
                       </button>
                     </div>
                   )}
                   {plan.purchasable &&
+                    !trialConsent &&
                     canManageBilling &&
                     (canStart ||
                       (canChange &&
@@ -930,7 +980,9 @@ export function BillingPortal({
                         {isPending
                           ? "Please wait…"
                           : canStart
-                            ? "Continue to checkout"
+                            ? plan.trial
+                              ? "Pay now (skip free trial)"
+                              : "Continue to checkout"
                             : "Schedule plan change"}
                       </button>
                     )}
@@ -954,7 +1006,7 @@ export function BillingPortal({
           rel="noreferrer"
           target="_blank"
         >
-          Continue to provider checkout
+          Open Razorpay checkout
         </a>
       )}
       <p className="text-xs leading-5 text-slate-500">
