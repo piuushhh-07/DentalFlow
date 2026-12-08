@@ -11,7 +11,7 @@ verification; existing access JWTs may remain valid until expiry.
 Before enabling, configure the approved staging Auth recovery template
 to link to the fixed reset page:
 
-```html
+```text
 <a href="{{ .SiteURL }}/reset-password?token_hash={{ .TokenHash }}&type=recovery">
   Reset password
 </a>
