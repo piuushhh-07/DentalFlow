@@ -27,3 +27,24 @@ export function registrationCallback(env: Record<string, string | undefined>) {
     return null;
   }
 }
+
+export const verificationEmailSchema = z
+  .string()
+  .trim()
+  .email()
+  .max(254)
+  .transform((email) => email.toLowerCase());
+
+export function verificationResendOutcome(
+  error: { status?: number; code?: string } | null,
+): "resend-submitted" | "rate-limited" {
+  if (
+    error?.status === 429 ||
+    error?.code === "over_email_send_rate_limit" ||
+    error?.code === "over_request_rate_limit"
+  ) {
+    return "rate-limited";
+  }
+  // Identical responses for unknown, confirmed and unconfirmed accounts.
+  return "resend-submitted";
+}

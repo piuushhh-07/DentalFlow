@@ -37,6 +37,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             Create an account
           </Link>
         </p>
+        <p className="mt-2 text-center text-sm text-slate-600">
+          <Link
+            className="font-medium text-teal-800"
+            href="/register?status=resend"
+          >
+            Resend verification email
+          </Link>
+        </p>
         <p className="mt-5 text-center text-xs leading-5 text-slate-500">
           Clinic access is granted only after your clinic membership is
           verified.

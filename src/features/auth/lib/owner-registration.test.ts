@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { registrationCallback, registrationSchema } from "./owner-registration";
+import {
+  registrationCallback,
+  registrationSchema,
+  verificationEmailSchema,
+  verificationResendOutcome,
+} from "./owner-registration";
 
 test("owner registration is disabled unless explicitly configured", () => {
   assert.equal(registrationCallback({}), null);
@@ -46,5 +51,28 @@ test("owner registration requires valid email and matching long passwords", () =
       confirmation: "short",
     }).success,
     false,
+  );
+});
+
+test("verification resend validates and normalizes the email", () => {
+  assert.equal(
+    verificationEmailSchema.parse(" Owner@Example.test "),
+    "owner@example.test",
+  );
+  assert.equal(verificationEmailSchema.safeParse("invalid").success, false);
+});
+
+test("verification resend masks account existence and preserves rate limits", () => {
+  for (const error of [
+    null,
+    { status: 400, code: "user_not_found" },
+    { status: 422, code: "email_already_confirmed" },
+  ]) {
+    assert.equal(verificationResendOutcome(error), "resend-submitted");
+  }
+  assert.equal(verificationResendOutcome({ status: 429 }), "rate-limited");
+  assert.equal(
+    verificationResendOutcome({ code: "over_email_send_rate_limit" }),
+    "rate-limited",
   );
 });
