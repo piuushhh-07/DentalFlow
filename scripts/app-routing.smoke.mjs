@@ -250,3 +250,26 @@ test("public sales enquiries remain disabled without approved configuration", as
   );
   assert.equal(privateRoute.status, 307);
 });
+
+test("legal pages expose publication status but not unapproved terms", async () => {
+  for (const slug of [
+    "privacy",
+    "terms",
+    "subscription",
+    "refunds",
+    "data-retention",
+  ]) {
+    const response = await fetch(origin + "/product/legal/" + slug, {
+      redirect: "manual",
+    });
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /Publication pending/);
+    assert.match(html, /noindex/);
+    assert.doesNotMatch(html, /The proposed notice covers/);
+  }
+  const privateRoute = await fetch(origin + "/product/legal/privacy/private", {
+    redirect: "manual",
+  });
+  assert.equal(privateRoute.status, 307);
+});
