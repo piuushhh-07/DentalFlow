@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { setupWizard } from "@/features/onboarding/lib/setup-wizard";
 import { prisma } from "@/lib/db/prisma";
 
 type ClinicSetupChecklistProps = Readonly<{ clinicId: string }>;
@@ -32,34 +33,22 @@ export async function ClinicSetupChecklist({
       }),
     ]);
 
-  const requiredItems = [
-    {
-      id: "resources",
-      title: "Set up dentists and chairs",
-      description: "Add at least one active dentist and one treatment chair.",
-      href: `/clinic/${clinicId}/appointments`,
-      done: dentists > 0 && chairs > 0,
-      icon: Users,
-    },
-    {
-      id: "patient",
-      title: "Add your first patient",
-      description: "Create a patient record to start managing care.",
-      href: `/clinic/${clinicId}/patients`,
-      done: patients > 0,
-      icon: UserPlus,
-    },
-    {
-      id: "appointment",
-      title: "Schedule your first appointment",
-      description: "Put your clinic schedule into action.",
-      href: `/clinic/${clinicId}/appointments`,
-      done: appointments > 0,
-      icon: CalendarPlus,
-    },
-  ];
-  const completed = requiredItems.filter((item) => item.done).length;
-  const allRequiredComplete = completed === requiredItems.length;
+  const progress = setupWizard({
+    dentists,
+    chairs,
+    patients,
+    appointments,
+    staff,
+  });
+  const requiredItems = progress.steps.filter((item) => !item.optional);
+  const icons = {
+    resources: Users,
+    patient: UserPlus,
+    appointment: CalendarPlus,
+    team: Users,
+  };
+  const completed = progress.completed;
+  const allRequiredComplete = progress.nextRequired === null;
   const onlineBookingEnabled = bookingSettings?.publicBookingEnabled ?? false;
 
   return (
@@ -101,14 +90,21 @@ export async function ClinicSetupChecklist({
         />
       </div>
 
+      {progress.nextRequired && (
+        <p className="mt-4 rounded-lg bg-teal-100/60 px-3 py-2 text-sm text-teal-900">
+          Next: {progress.nextRequired.title}. Completed steps are saved
+          automatically.
+        </p>
+      )}
+
       <ul className="mt-4 grid gap-2 md:grid-cols-3">
         {requiredItems.map((item) => {
-          const Icon = item.icon;
+          const Icon = icons[item.id];
           return (
             <li key={item.id}>
               <Link
                 className="group flex h-full gap-3 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-teal-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
-                href={item.href}
+                href={`/clinic/${clinicId}/setup?step=${item.id}`}
               >
                 <span className="mt-0.5 shrink-0 text-teal-700">
                   {item.done ? (
@@ -127,6 +123,11 @@ export async function ClinicSetupChecklist({
                   </span>
                   <span className="mt-1 block text-xs leading-5 text-slate-500">
                     {item.done ? "Completed" : item.description}
+                    {item.id === progress.nextRequired?.id && (
+                      <span className="mt-1 block font-semibold text-teal-800">
+                        Recommended next step
+                      </span>
+                    )}
                   </span>
                 </span>
               </Link>
@@ -203,7 +204,7 @@ export async function ClinicSetupChecklist({
 
       {allRequiredComplete && (
         <p className="mt-3 text-sm font-medium text-teal-800">
-          Your clinic is ready to go. You can revisit these sections anytime.
+          The essential setup steps are complete. You can revisit them anytime.
         </p>
       )}
     </section>

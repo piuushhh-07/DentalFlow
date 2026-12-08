@@ -49,9 +49,10 @@ export function setupWizard(counts: SetupCounts, requested?: string) {
   }));
   const required = steps.filter((step) => !step.optional);
   const completed = required.filter((step) => step.done).length;
+  const nextRequired = required.find((step) => !step.done) ?? null;
   const current =
     steps.find((step) => step.id === requested) ??
-    required.find((step) => !step.done) ??
+    nextRequired ??
     steps[steps.length - 1];
-  return { steps, current, completed, total: required.length };
+  return { steps, current, completed, total: required.length, nextRequired };
 }

@@ -102,6 +102,11 @@ export default async function ClinicSetupPage({
             max={wizard.total}
             value={wizard.completed}
           />
+          {wizard.nextRequired && (
+            <p className="text-sm text-teal-800">
+              Recommended next step: {wizard.nextRequired.title}
+            </p>
+          )}
           <nav aria-label="Clinic setup steps">
             <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {wizard.steps.map((step) => (
@@ -159,7 +164,7 @@ export default async function ClinicSetupPage({
                 href={`${base}/setup?step=${next.id}`}
                 className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700"
               >
-                Next step
+                {wizard.current.done ? "Next step" : "Skip for now"}
               </Link>
             )}
             <Link
