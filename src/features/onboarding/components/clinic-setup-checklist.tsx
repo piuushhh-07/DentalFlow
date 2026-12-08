@@ -145,10 +145,7 @@ export async function ClinicSetupChecklist({
                 >
                   <span className="mt-0.5 shrink-0 text-teal-700">
                     {item.done ? (
-                      <CheckCircle2
-                        aria-label="Completed"
-                        className="size-5"
-                      />
+                      <CheckCircle2 aria-label="Completed" className="size-5" />
                     ) : (
                       <Icon aria-hidden="true" className="size-5" />
                     )}
