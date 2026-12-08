@@ -1,6 +1,7 @@
 import { exerciseAutoPayLifecycle } from "./autopay-lifecycle";
 import { exerciseBillingDelivery } from "./billing-delivery";
 import { exerciseBillingQueue } from "./billing-queue";
+import { exerciseBillingNotificationLifecycle } from "./billing-notification-lifecycle";
 import { exerciseBillingScanCheckpoint } from "./billing-scan-checkpoint";
 import { rehearsePrivateDocumentRestore } from "./private-document-restore";
 import { exerciseCardFreeTrial } from "./card-free-trial";
@@ -567,6 +568,16 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
   await t.test(
     "billing scan checkpoint resumes and excludes concurrent scans",
     () => exerciseBillingScanCheckpoint(prisma, freshReader, clinicAId),
+  );
+  await t.test(
+    "billing notification lifecycle retries and records provider acceptance",
+    () =>
+      exerciseBillingNotificationLifecycle(
+        prisma,
+        clinicAId,
+        userAId,
+        clinicBId,
+      ),
   );
   await t.test("billing notification queue, processing and owner history", () =>
     exerciseBillingQueue(prisma, clinicAId, userAId, clinicBId),

@@ -169,3 +169,21 @@ and omits recipient addresses, message contents and provider references.
 Provider acceptance is explicitly distinguished from inbox delivery.
 The page handles an unapplied outbox migration without treating it as an
 empty history. It does not enable sending or permit manual retries.
+
+## Disposable lifecycle acceptance
+
+A synthetic lifecycle test exercises the actual queue, recipient resolution,
+worker, HTTP transport adapter and owner history against the disposable
+database. The injected HTTP implementation returns a rate-limit response
+followed by acceptance; no external request is made. It checks retry
+eligibility, stable idempotency key and payload, persisted acceptance,
+duplicate scan suppression and cross-clinic history isolation. Existing
+tests cover ambiguous outcomes and revoked or invalid eligibility.
+
+Passing disposable integration is not hosted provider acceptance. Before
+commercial activation, verify the sending domain and approved test inbox,
+apply the additive migrations to the approved staging target, exercise
+both authenticated endpoints with synthetic fixtures, confirm provider
+acceptance and inbox receipt separately, and reconcile uncertain records.
+Record evidence without email addresses, message contents or secrets.
+Production delivery remains disabled.
