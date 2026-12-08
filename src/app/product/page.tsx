@@ -80,9 +80,9 @@ export default function ProductPage() {
             <Link className="hover:text-teal-800" href="/product/features">
               Features
             </Link>
-            <a className="hover:text-teal-800" href="#pricing">
+            <Link className="hover:text-teal-800" href="/product/pricing">
               Pricing
-            </a>
+            </Link>
             <Link className="hover:text-teal-800" href="/login">
               Sign in
             </Link>
@@ -211,8 +211,8 @@ export default function ProductPage() {
               date, recurring terms and cancellation conditions before
               authorizing.
             </p>
-            <Link className={`${primaryLink} mt-6`} href={primaryHref}>
-              {primaryLabel}
+            <Link className={`${primaryLink} mt-6`} href="/product/pricing">
+              Compare plans
             </Link>
           </div>
         </section>

@@ -10,6 +10,7 @@ export async function proxy(request: NextRequest) {
   if (
     pathname === "/product" ||
     pathname === "/product/features" ||
+    pathname === "/product/pricing" ||
     pathname === "/staging/billing-walkthrough" ||
     pathname === "/manifest.webmanifest" ||
     /^\/app-icons\/dentalflow-(180|192|512)\.png$/.test(pathname)
