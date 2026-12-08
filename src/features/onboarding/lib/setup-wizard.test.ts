@@ -40,3 +40,26 @@ test("explicit valid steps are selectable and unknown steps fall back", () => {
   assert.equal(setupWizard(empty, "team").current.id, "team");
   assert.equal(setupWizard(empty, "unknown").current.id, "resources");
 });
+
+test("resume recommends incomplete essentials independently of the open step", () => {
+  const state = setupWizard({ ...empty, staff: 2 }, "team");
+  assert.equal(state.current.id, "team");
+  assert.equal(state.nextRequired?.id, "resources");
+  assert.equal(state.completed, 0);
+  const finished = setupWizard({
+    ...empty,
+    dentists: 1,
+    chairs: 1,
+    patients: 1,
+    appointments: 1,
+  });
+  assert.equal(finished.nextRequired, null);
+});
+
+test("removing an active resource reopens the corresponding requirement", () => {
+  const counts = { ...empty, dentists: 1, patients: 1, appointments: 1 };
+  const state = setupWizard(counts);
+  assert.equal(state.completed, 2);
+  assert.equal(state.nextRequired?.id, "resources");
+  assert.equal(state.total, 3);
+});
