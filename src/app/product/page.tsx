@@ -83,6 +83,9 @@ export default function ProductPage() {
             <Link className="hover:text-teal-800" href="/product/pricing">
               Pricing
             </Link>
+            <Link className="hover:text-teal-800" href="/product/demo">
+              Demo
+            </Link>
             <Link className="hover:text-teal-800" href="/login">
               Sign in
             </Link>
@@ -110,9 +113,9 @@ export default function ProductPage() {
                 </Link>
                 <Link
                   className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 px-5 text-sm font-semibold hover:bg-slate-800"
-                  href="/product/features"
+                  href="/product/demo"
                 >
-                  Explore features
+                  Explore demo
                 </Link>
               </div>
               {!registrationOpen && (
