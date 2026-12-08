@@ -22,6 +22,10 @@ const actionInventory = {
     "removeClinicStaffAction",
     "revokeClinicInvitationAction",
   ],
+  "src/features/auth/password-recovery-actions.ts": [
+    "requestPasswordRecovery",
+    "resetRecoveredPassword",
+  ],
   "src/features/auth/register-owner-action.ts": [
     "registerClinicOwner",
     "resendOwnerVerification",
@@ -165,6 +169,10 @@ const actionInventory = {
 const nonClinicAccess = {
   "src/features/appointments/actions.ts:createPublicBookingRequestAction":
     "public-booking",
+  "src/features/auth/password-recovery-actions.ts:requestPasswordRecovery":
+    "password-recovery-request",
+  "src/features/auth/password-recovery-actions.ts:resetRecoveredPassword":
+    "password-recovery-reset",
   "src/features/auth/register-owner-action.ts:registerClinicOwner":
     "owner-registration",
   "src/features/auth/register-owner-action.ts:resendOwnerVerification":
@@ -244,7 +252,7 @@ test("every Server Action module is present in the inventory", () => {
 });
 
 test("all exported Server Actions match the reviewed inventory", () => {
-  assert.equal(Object.keys(actionInventory).length, 33);
+  assert.equal(Object.keys(actionInventory).length, 34);
 
   let actionCount = 0;
   for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
@@ -261,7 +269,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
     actionCount += actualNames.length;
   }
 
-  assert.equal(actionCount, 108);
+  assert.equal(actionCount, 110);
 });
 
 test("each Server Action has a guard or explicit access exception", () => {
@@ -296,6 +304,22 @@ test("each Server Action has a guard or explicit access exception", () => {
         assert.ok(entry.body.includes("verificationEmailSchema.safeParse"));
         assert.ok(entry.body.includes("auth.resend"));
         assert.ok(entry.body.includes('type: "signup"'));
+        continue;
+      }
+
+      if (classification === "password-recovery-request") {
+        assert.ok(entry.body.includes("recoveryUrl(process.env)"));
+        assert.ok(entry.body.includes("auth.resetPasswordForEmail"));
+        continue;
+      }
+
+      if (classification === "password-recovery-reset") {
+        assert.ok(entry.body.includes("recoveryUrl(process.env)"));
+        assert.ok(entry.body.includes("resetPasswordSchema.safeParse"));
+        assert.ok(entry.body.includes("completePasswordRecovery"));
+        assert.ok(entry.body.includes('type: "recovery"'));
+        assert.ok(entry.body.includes("auth.updateUser"));
+        assert.ok(entry.body.includes("auth.signOut"));
         continue;
       }
 
@@ -368,7 +392,7 @@ test("each Server Action has a guard or explicit access exception", () => {
     }
   }
 
-  assert.equal(Object.keys(nonClinicAccess).length, 10);
+  assert.equal(Object.keys(nonClinicAccess).length, 12);
   for (const exceptionKey of Object.keys(nonClinicAccess)) {
     assert.ok(
       actualActionKeys.has(exceptionKey),

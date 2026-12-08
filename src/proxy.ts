@@ -42,6 +42,8 @@ export async function proxy(request: NextRequest) {
     isPublicBookingRoute ||
     isPatientPortalRoute ||
     isAuthCallbackRoute ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
     isWhatsAppReminderJob ||
     pathname === "/api/cron/billing-notification-scan" ||
     pathname === "/api/cron/billing-notification-delivery" ||

@@ -6,6 +6,7 @@ import { SignInForm } from "@/features/auth/components/sign-in-form";
 type LoginPageProps = Readonly<{
   searchParams: Promise<{
     error?: string;
+    reset?: string;
   }>;
 }>;
 
@@ -29,7 +30,24 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          {resolvedSearchParams.reset === "reset" && (
+            <p role="status" className="mb-4 text-sm text-teal-800">
+              Password updated. Sign in with your new password.
+            </p>
+          )}
+          {resolvedSearchParams.reset === "reset-review" && (
+            <p role="alert" className="mb-4 text-sm text-amber-800">
+              Password updated, but session revocation could not be confirmed.
+              Contact support if needed.
+            </p>
+          )}
           <SignInForm error={resolvedSearchParams.error} />
+          <Link
+            href="/forgot-password"
+            className="mt-4 block text-center text-sm font-medium text-teal-800"
+          >
+            Forgot password?
+          </Link>
         </div>
         <p className="mt-4 text-center text-sm text-slate-600">
           New clinic?{" "}
