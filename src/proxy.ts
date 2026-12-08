@@ -14,6 +14,11 @@ export async function proxy(request: NextRequest) {
     pathname === "/product/demo" ||
     pathname === "/product/faq" ||
     pathname === "/product/contact" ||
+    pathname === "/product/legal/privacy" ||
+    pathname === "/product/legal/terms" ||
+    pathname === "/product/legal/subscription" ||
+    pathname === "/product/legal/refunds" ||
+    pathname === "/product/legal/data-retention" ||
     pathname === "/api/public/sales-enquiry" ||
     pathname === "/staging/billing-walkthrough" ||
     pathname === "/manifest.webmanifest" ||
