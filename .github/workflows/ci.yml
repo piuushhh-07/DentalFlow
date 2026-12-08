@@ -39,12 +39,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Report notification page formatting diff
-        run: |
-          file='src/app/clinic/[clinicId]/billing/notifications/page.tsx'
-          npx prettier "$file" > "$RUNNER_TEMP/notification-page.tsx"
-          diff -u "$file" "$RUNNER_TEMP/notification-page.tsx" || test "$?" -eq 1
-
       - name: Run unit tests
         run: npm test
 

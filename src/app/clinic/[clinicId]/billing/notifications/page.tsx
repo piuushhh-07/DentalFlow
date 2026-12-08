@@ -72,7 +72,8 @@ export default async function BillingNotificationHistory({
           </h1>
           <p className="mt-2 text-sm text-slate-600">
             Your subscription email history for this clinic. Provider acceptance
-            does not confirm inbox delivery. This is not a patient messaging log.
+            does not confirm inbox delivery. This is not a patient messaging
+            log.
           </p>
         </div>
         {!data.available ? (
@@ -87,7 +88,9 @@ export default async function BillingNotificationHistory({
                 ["Provider accepted", data.counts.SENT],
                 [
                   "Queued",
-                  data.counts.PENDING + data.counts.PROCESSING + data.counts.RETRY,
+                  data.counts.PENDING +
+                    data.counts.PROCESSING +
+                    data.counts.RETRY,
                 ],
                 ["Needs attention", data.counts.UNCERTAIN + data.counts.DEAD],
               ].map(([label, count]) => (
@@ -102,7 +105,10 @@ export default async function BillingNotificationHistory({
                 </div>
               ))}
             </div>
-            <nav aria-label="Notification status" className="flex flex-wrap gap-2">
+            <nav
+              aria-label="Notification status"
+              className="flex flex-wrap gap-2"
+            >
               {(["ALL", ...notificationStatuses] as const).map((status) => (
                 <Link
                   key={status}
