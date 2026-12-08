@@ -48,3 +48,36 @@ export function normalizeIndianPhoneNumber(phone: string): string | null {
   const result = indianMobilePhoneSchema.safeParse(phone);
   return result.success ? result.data : null;
 }
+
+export type ClinicRegistrationDraft = Record<
+  keyof ClinicOnboardingInput,
+  string
+>;
+
+export const clinicRegistrationSteps = [
+  "Clinic details",
+  "Contact details",
+  "Review",
+] as const;
+
+export function validateClinicRegistrationStep(
+  step: number,
+  draft: ClinicRegistrationDraft,
+) {
+  const schema =
+    step === 0
+      ? clinicOnboardingSchema.pick({ name: true, timeZone: true })
+      : step === 1
+        ? clinicOnboardingSchema.pick({
+            phoneNumber: true,
+            contactEmail: true,
+            address: true,
+          })
+        : clinicOnboardingSchema;
+  const parsed = schema.safeParse(draft);
+  return parsed.success
+    ? {}
+    : (parsed.error.flatten().fieldErrors as Partial<
+        Record<keyof ClinicRegistrationDraft, string[]>
+      >);
+}
