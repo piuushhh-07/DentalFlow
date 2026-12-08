@@ -18,6 +18,7 @@ import {
 const initialState: ClinicOnboardingState = {};
 
 type FieldName = keyof ClinicRegistrationDraft;
+type FieldErrors = Partial<Record<FieldName, string[]>>;
 
 const initialDraft: ClinicRegistrationDraft = {
   name: "",
@@ -91,12 +92,13 @@ function TextField({
 }
 
 export function OnboardingForm() {
-  const [state, formAction, pending] = useActionState(createClinic, initialState);
+  const [state, formAction, pending] = useActionState(
+    createClinic,
+    initialState,
+  );
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState(initialDraft);
-  const [errors, setErrors] = useState<Partial<Record<FieldName, string[]>>>(
-    {},
-  );
+  const [errors, setErrors] = useState<FieldErrors>({});
 
   function update(name: FieldName, value: string) {
     setDraft((current) => ({ ...current, [name]: value }));
@@ -122,6 +124,9 @@ export function OnboardingForm() {
     error: errors[name]?.[0],
   });
   const reviewed = clinicOnboardingSchema.safeParse(draft);
+  const reviewedPhone = reviewed.success
+    ? reviewed.data.phoneNumber
+    : draft.phoneNumber;
 
   return (
     <div className="space-y-6">
@@ -246,10 +251,7 @@ export function OnboardingForm() {
           <dl className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
             {[
               ["Clinic name", draft.name.trim()],
-              [
-                "Clinic phone",
-                reviewed.success ? reviewed.data.phoneNumber : draft.phoneNumber,
-              ],
+              ["Clinic phone", reviewedPhone],
               ["Timezone", draft.timeZone],
               ["Contact email", draft.contactEmail.trim() || "Not provided"],
               ["Clinic address", draft.address.trim() || "Not provided"],
