@@ -41,8 +41,8 @@ export default function ProductPricingPage() {
             Choose the right plan for your clinic
           </h1>
           <p className="mx-auto mt-4 max-w-xl leading-7 text-slate-600">
-            Compare planned subscription prices in Indian rupees. The
-            available price and payment terms are confirmed in Billing.
+            Compare planned subscription prices in Indian rupees. The available
+            price and payment terms are confirmed in Billing.
           </p>
           {!registrationOpen && (
             <p className="mt-4 text-sm font-medium text-slate-600">
@@ -52,19 +52,21 @@ export default function ProductPricingPage() {
         </div>
         <PublicPricing registrationOpen={registrationOpen} />
         <section className="mt-12 rounded-2xl bg-slate-950 p-6 text-white sm:p-8">
-          <h2 className="text-2xl font-semibold">Seven-day trial and billing</h2>
+          <h2 className="text-2xl font-semibold">
+            Seven-day trial and billing
+          </h2>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-300">
             When offered to eligible new clinics, the seven-day trial requires
             verified recurring payment authorization. The first subscription
             charge is scheduled after the trial. Review the exact amount,
             scheduled charge date and recurring interval in Billing before
-            authorizing. The payment provider may require a verification
-            payment for authorization.
+            authorizing. The payment provider may require a verification payment
+            for authorization.
           </p>
           <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-300">
             Request cancellation before the first scheduled charge and confirm
-            the cancellation status. Trial and paid checkout availability
-            depend on eligibility and payment provider configuration.
+            the cancellation status. Trial and paid checkout availability depend
+            on eligibility and payment provider configuration.
           </p>
         </section>
       </main>

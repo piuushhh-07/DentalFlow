@@ -39,12 +39,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Report exact pricing page formatting diff
-        run: |
-          file=src/app/product/pricing/page.tsx
-          npx prettier "$file" > "$RUNNER_TEMP/formatted.tsx"
-          diff -u "$file" "$RUNNER_TEMP/formatted.tsx" || test "$?" -eq 1
-
       - name: Run unit tests
         run: npm test
 
