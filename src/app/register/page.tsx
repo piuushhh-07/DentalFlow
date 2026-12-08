@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 const statusMessages: Record<string, string> = {
   submitted:
     "If registration is available for this address, check your inbox for a confirmation link. Already registered? Sign in instead.",
-  invalid: "Enter a valid email and matching passwords of at least 12 characters.",
+  invalid:
+    "Enter a valid email and matching passwords of at least 12 characters.",
   unavailable: "Registration is temporarily unavailable.",
   "rate-limited": "Too many requests. Please try again later.",
 };

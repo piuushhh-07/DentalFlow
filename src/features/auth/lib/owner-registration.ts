@@ -8,9 +8,7 @@ export const registrationSchema = z
   })
   .refine((value) => value.password === value.confirmation);
 
-export function registrationCallback(
-  env: Record<string, string | undefined>,
-) {
+export function registrationCallback(env: Record<string, string | undefined>) {
   if (env.DENTALFLOW_OWNER_SIGNUP_ENABLED !== "true") return null;
   try {
     const url = new URL(env.NEXT_PUBLIC_SITE_URL ?? "");
