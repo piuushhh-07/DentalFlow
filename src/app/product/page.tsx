@@ -149,10 +149,7 @@ export default function ProductPage() {
             </div>
           </div>
         </section>
-        <section
-          className="mx-auto max-w-6xl px-5 py-16 sm:px-8"
-          id="features"
-        >
+        <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8" id="features">
           <h2 className="text-3xl font-semibold tracking-tight">
             Less admin. More continuity of care.
           </h2>
@@ -210,9 +207,9 @@ export default function ProductPage() {
             </div>
             <p className="mt-5 text-sm leading-6 text-slate-600">
               Features vary by plan. Trial availability is subject to
-              eligibility and verified payment authorization. Review the
-              charge date, recurring terms and cancellation conditions
-              before authorizing.
+              eligibility and verified payment authorization. Review the charge
+              date, recurring terms and cancellation conditions before
+              authorizing.
             </p>
             <Link className={`${primaryLink} mt-6`} href={primaryHref}>
               {primaryLabel}
