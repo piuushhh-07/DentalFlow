@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -12,13 +11,18 @@ import {
 import { registrationCallback } from "@/features/auth/lib/owner-registration";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "@/features/billing/lib/billing-commercial-plans";
 
+import { marketingMetadata } from "@/features/marketing/lib/marketing-seo";
+
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Dental clinic management software",
-  description:
+export function generateMetadata() {
+  return marketingMetadata(
+    "/product",
+    "Dental clinic management software",
     "Manage appointments, patient records, treatment plans and follow-ups in one DentalFlow clinic workspace.",
-};
+    process.env,
+  );
+}
 
 const features = [
   {

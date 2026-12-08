@@ -1,16 +1,20 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 
 import { SalesEnquiryForm } from "@/features/marketing/components/sales-enquiry-form";
 import { salesEnquiryConfig } from "@/features/marketing/lib/sales-enquiry";
 
+import { marketingMetadata } from "@/features/marketing/lib/marketing-seo";
+
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Contact sales",
-  description:
+export function generateMetadata() {
+  return marketingMetadata(
+    "/product/contact",
+    "Contact sales",
     "Contact DentalFlow about clinic subscriptions and product demos.",
-};
+    process.env,
+  );
+}
 
 export default function ProductContactPage() {
   const enabled = salesEnquiryConfig(process.env) !== null;

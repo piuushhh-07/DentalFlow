@@ -273,3 +273,17 @@ test("legal pages expose publication status but not unapproved terms", async () 
   });
   assert.equal(privateRoute.status, 307);
 });
+
+test("marketing SEO is closed by default without exposing protected routes", async () => {
+  const robots = await fetch(origin + "/robots.txt", { redirect: "manual" });
+  assert.equal(robots.status, 200);
+  assert.match(await robots.text(), /Disallow: \//);
+  const sitemap = await fetch(origin + "/sitemap.xml", { redirect: "manual" });
+  assert.equal(sitemap.status, 200);
+  assert.doesNotMatch(await sitemap.text(), /<loc>/);
+  for (const path of ["/product", "/product/pricing", "/login", "/register"]) {
+    const response = await fetch(origin + path, { redirect: "manual" });
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /noindex/);
+  }
+});
