@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import {
   CalendarCheck2,
   CalendarClock,
+  CalendarPlus,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -12,6 +13,7 @@ import {
   CreditCard,
   MessageCircle,
   Search,
+  UserPlus,
 } from "lucide-react";
 import { z } from "zod";
 
@@ -213,8 +215,42 @@ export default async function ClinicDashboardPage({
         )}
 
         {membership.role === "OWNER" && (
-          <ClinicSetupChecklist clinicId={membership.clinicId} />
+          <ClinicSetupChecklist
+            clinicId={membership.clinicId}
+            clinicName={clinic.name}
+          />
         )}
+
+        <section
+          aria-labelledby="quick-actions-heading"
+          className="mt-6 space-y-3"
+        >
+          <h2
+            id="quick-actions-heading"
+            className="text-sm font-semibold text-slate-900"
+          >
+            Quick actions
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Link
+              className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-800 hover:border-teal-300"
+              href={`${basePath}/patients/new`}
+            >
+              <UserPlus aria-hidden="true" className="size-5 text-teal-700" />
+              Add a patient
+            </Link>
+            <Link
+              className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-800 hover:border-teal-300"
+              href={`${basePath}/appointments`}
+            >
+              <CalendarPlus
+                aria-hidden="true"
+                className="size-5 text-teal-700"
+              />
+              Open appointment calendar
+            </Link>
+          </div>
+        </section>
 
         <section
           aria-label="Follow-up summary"
@@ -384,7 +420,7 @@ export default async function ClinicDashboardPage({
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">
                 {query
                   ? "Try another patient name, phone number or treatment."
-                  : "There are no records in this queue right now. Cancelled and paused records are not included in active follow-ups."}
+                  : "There are no records in this queue right now. Follow-ups appear when treatment visits or recalls are recorded. Cancelled and paused records are excluded from active follow-ups."}
               </p>
             </div>
           ) : (

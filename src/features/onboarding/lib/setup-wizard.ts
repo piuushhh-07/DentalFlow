@@ -56,3 +56,20 @@ export function setupWizard(counts: SetupCounts, requested?: string) {
     steps[steps.length - 1];
   return { steps, current, completed, total: required.length, nextRequired };
 }
+
+export function dashboardSetupAction(counts: SetupCounts) {
+  const progress = setupWizard(counts);
+  if (!progress.nextRequired) return null;
+  const actions = {
+    resources: "Configure dentists and chairs",
+    patient: "Register your first patient",
+    appointment: "Schedule your first appointment",
+    team: "Manage staff access",
+  };
+  return {
+    step: progress.nextRequired.id,
+    label: actions[progress.nextRequired.id],
+    completed: progress.completed,
+    total: progress.total,
+  };
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { setupWizard } from "./setup-wizard";
+import { dashboardSetupAction, setupWizard } from "./setup-wizard";
 
 const empty = {
   dentists: 0,
@@ -62,4 +62,13 @@ test("removing an active resource reopens the corresponding requirement", () => 
   assert.equal(state.completed, 2);
   assert.equal(state.nextRequired?.id, "resources");
   assert.equal(state.total, 3);
+});
+
+test("dashboard recommends real setup tasks and retires the welcome panel", () => {
+  assert.equal(dashboardSetupAction(empty)?.step, "resources");
+  const resources = { ...empty, dentists: 1, chairs: 1 };
+  assert.equal(dashboardSetupAction(resources)?.step, "patient");
+  const patient = { ...resources, patients: 1 };
+  assert.equal(dashboardSetupAction(patient)?.step, "appointment");
+  assert.equal(dashboardSetupAction({ ...patient, appointments: 1 }), null);
 });
