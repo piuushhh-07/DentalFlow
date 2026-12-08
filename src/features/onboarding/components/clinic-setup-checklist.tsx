@@ -193,6 +193,14 @@ export async function ClinicSetupChecklist({
         </Link>
       </div>
 
+      <Link
+        className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
+        href={`/clinic/${clinicId}/setup`}
+      >
+        {allRequiredComplete ? "Review clinic setup" : "Continue guided setup"}
+        <ArrowRight aria-hidden="true" className="size-4" />
+      </Link>
+
       {allRequiredComplete && (
         <p className="mt-3 text-sm font-medium text-teal-800">
           Your clinic is ready to go. You can revisit these sections anytime.
