@@ -61,7 +61,11 @@ export const demoSteps = [
 ] as const;
 
 export function demoStepIndex(current: number, direction: -1 | 1) {
-  if (!Number.isInteger(current) || current < 0 || current >= demoSteps.length) {
+  if (
+    !Number.isInteger(current) ||
+    current < 0 ||
+    current >= demoSteps.length
+  ) {
     return 0;
   }
   return Math.max(0, Math.min(demoSteps.length - 1, current + direction));
