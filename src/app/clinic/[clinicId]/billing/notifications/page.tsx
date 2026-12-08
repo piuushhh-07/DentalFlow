@@ -87,9 +87,7 @@ export default async function BillingNotificationHistory({
                 ["Provider accepted", data.counts.SENT],
                 [
                   "Queued",
-                  data.counts.PENDING +
-                    data.counts.PROCESSING +
-                    data.counts.RETRY,
+                  data.counts.PENDING + data.counts.PROCESSING + data.counts.RETRY,
                 ],
                 ["Needs attention", data.counts.UNCERTAIN + data.counts.DEAD],
               ].map(([label, count]) => (
@@ -104,10 +102,7 @@ export default async function BillingNotificationHistory({
                 </div>
               ))}
             </div>
-            <nav
-              aria-label="Notification status"
-              className="flex flex-wrap gap-2"
-            >
+            <nav aria-label="Notification status" className="flex flex-wrap gap-2">
               {(["ALL", ...notificationStatuses] as const).map((status) => (
                 <Link
                   key={status}
@@ -163,7 +158,8 @@ export default async function BillingNotificationHistory({
                         )}
                         {record.status === "RETRY" && (
                           <p className="text-xs text-slate-600">
-                            Eligible {dateFormat.format(record.nextAttemptAt)} IST
+                            Eligible {dateFormat.format(record.nextAttemptAt)}{" "}
+                            IST
                           </p>
                         )}
                         {record.status === "UNCERTAIN" && (

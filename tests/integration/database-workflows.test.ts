@@ -568,9 +568,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
     "billing scan checkpoint resumes and excludes concurrent scans",
     () => exerciseBillingScanCheckpoint(prisma, freshReader, clinicAId),
   );
-  await t.test(
-    "billing notification queue, processing and owner history",
-    () => exerciseBillingQueue(prisma, clinicAId, userAId, clinicBId),
+  await t.test("billing notification queue, processing and owner history", () =>
+    exerciseBillingQueue(prisma, clinicAId, userAId, clinicBId),
   );
   await t.test("billing delivery claims are fenced and tenant scoped", () =>
     exerciseBillingDelivery(prisma, clinicAId, userAId, clinicBId),
