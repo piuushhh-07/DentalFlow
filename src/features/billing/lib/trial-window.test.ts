@@ -6,6 +6,7 @@ import {
   TRIAL_AUTHORIZATION_WINDOW,
   canConfirmTrialAuthorization,
   remainingTrialDays,
+  trialDashboardNotice,
   shouldCancelTrialImmediately,
 } from "./trial-window";
 
@@ -129,5 +130,26 @@ test("only timely authenticated mandates can activate a reserved provider trial"
       start,
     ),
     false,
+  );
+});
+
+test("dashboard distinguishes legacy trials from authorized AutoPay trials", () => {
+  const deadline = new Date(+start + TRIAL_AUTHORIZATION_WINDOW);
+  const authorized = {
+    ...trial,
+    providerSubscriptionId: "sub_test",
+    providerCheckoutAttemptedAt: start,
+    checkoutExpiresAt: deadline,
+    trialEndsAt: new Date(+deadline + TRIAL_DURATION),
+  };
+  assert.match(trialDashboardNotice(trial, start)!.detail, /No automatic/);
+  assert.match(
+    trialDashboardNotice(authorized, start)!.detail,
+    /charge is scheduled/,
+  );
+  assert.equal(trialDashboardNotice(authorized, authorized.trialEndsAt), null);
+  assert.equal(
+    trialDashboardNotice({ ...authorized, status: "CHECKOUT_PENDING" }, start),
+    null,
   );
 });

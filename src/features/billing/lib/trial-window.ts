@@ -86,3 +86,14 @@ export function shouldCancelTrialImmediately(subscription: {
     subscription.trialEndsAt !== null && subscription.payments.length === 0
   );
 }
+
+export function trialDashboardNotice(trial: TrialWindow, now = new Date()) {
+  const days = remainingTrialDays(trial, now);
+  if (days === 0) return null;
+  return {
+    days,
+    detail: hasScheduledProviderTrial(trial)
+      ? "Your subscription charge is scheduled after the trial. Review billing to cancel before the first charge."
+      : "No automatic subscription charge is scheduled by this trial.",
+  };
+}
