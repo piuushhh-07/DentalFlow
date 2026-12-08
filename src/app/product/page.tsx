@@ -77,9 +77,9 @@ export default function ProductPage() {
             aria-label="Product navigation"
             className="flex flex-wrap items-center gap-4 text-sm font-medium"
           >
-            <a className="hover:text-teal-800" href="#features">
+            <Link className="hover:text-teal-800" href="/product/features">
               Features
-            </a>
+            </Link>
             <a className="hover:text-teal-800" href="#pricing">
               Pricing
             </a>
@@ -108,12 +108,12 @@ export default function ProductPage() {
                   {primaryLabel}
                   <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>
-                <a
+                <Link
                   className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 px-5 text-sm font-semibold hover:bg-slate-800"
-                  href="#features"
+                  href="/product/features"
                 >
                   Explore features
-                </a>
+                </Link>
               </div>
               {!registrationOpen && (
                 <p className="mt-4 text-sm text-slate-400">

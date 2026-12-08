@@ -148,3 +148,23 @@ test("public marketing is reachable while the clinic workspace stays private", a
     "/login",
   );
 });
+
+test("marketing features are public without opening other routes", async () => {
+  const response = await fetch(origin + "/product/features", {
+    redirect: "manual",
+  });
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Connected clinic workflows/);
+  assert.match(html, /Plan-specific features/);
+  assert.match(html, /Insurance management/);
+  assert.match(html, /Professional/);
+  const protectedResponse = await fetch(origin + "/product/features/private", {
+    redirect: "manual",
+  });
+  assert.equal(protectedResponse.status, 307);
+  assert.equal(
+    new URL(protectedResponse.headers.get("location"), origin).pathname,
+    "/login",
+  );
+});
