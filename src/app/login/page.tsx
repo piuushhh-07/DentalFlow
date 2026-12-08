@@ -52,8 +52,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         </Link>
       </p>
       <p className="mt-5 text-center text-xs leading-5 text-slate-500">
-        Clinic access is granted only after your clinic membership is
-        verified.
+        Clinic access is granted only after your clinic membership is verified.
       </p>
       <p className="mt-3 text-center text-sm text-slate-600">
         Patient?{" "}

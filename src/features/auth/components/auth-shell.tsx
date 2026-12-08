@@ -30,10 +30,10 @@ export function AuthShell({
         </div>
         <div className="relative max-w-md space-y-8">
           <div className="space-y-4">
-            <p className="text-xs font-semibold tracking-widest text-teal-300 uppercase">
+            <p className="text-xs font-semibold uppercase tracking-widest text-teal-300">
               Dental practice management
             </p>
-            <h2 className="text-4xl leading-tight font-semibold tracking-tight xl:text-5xl">
+            <h2 className="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
               More time for care. Less time managing it.
             </h2>
             <p className="text-base leading-7 text-slate-300">
@@ -66,7 +66,7 @@ export function AuthShell({
                 DentalFlow
               </span>
             </div>
-            <p className="text-xs font-semibold tracking-widest text-teal-800 uppercase">
+            <p className="text-xs font-semibold uppercase tracking-widest text-teal-800">
               Clinic workspace
             </p>
             <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
