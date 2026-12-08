@@ -189,3 +189,22 @@ test("public pricing shows planned prices and trial terms without opening privat
     "/login",
   );
 });
+
+test("public product tour is fictional and does not expose development demo routes", async () => {
+  const response = await fetch(origin + "/product/demo", {
+    redirect: "manual",
+  });
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Explore a day at an example clinic/);
+  assert.match(html, /Fictional data only/);
+  assert.match(html, /Next workflow/);
+  const protectedResponse = await fetch(origin + "/product/demo/private", {
+    redirect: "manual",
+  });
+  assert.equal(protectedResponse.status, 307);
+  assert.equal(
+    new URL(protectedResponse.headers.get("location"), origin).pathname,
+    "/login",
+  );
+});

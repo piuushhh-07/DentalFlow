@@ -39,6 +39,7 @@ export default function ProductFeaturesPage() {
           >
             <Link href="/product">Overview</Link>
             <Link href="/product/pricing">Pricing</Link>
+            <Link href="/product/demo">Demo</Link>
             <Link href="/login">Sign in</Link>
           </nav>
         </div>
