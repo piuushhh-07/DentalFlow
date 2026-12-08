@@ -229,3 +229,24 @@ test("public FAQ explains trial terms and preserves private route protection", a
     "/login",
   );
 });
+
+test("public sales enquiries remain disabled without approved configuration", async () => {
+  const response = await fetch(origin + "/product/contact", {
+    redirect: "manual",
+  });
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Online enquiries are not available yet/);
+  const submit = await fetch(origin + "/api/public/sales-enquiry", {
+    method: "POST",
+    redirect: "manual",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  assert.equal(submit.status, 503);
+  assert.match(submit.headers.get("cache-control"), /no-store/);
+  const privateRoute = await fetch(
+    origin + "/api/public/sales-enquiry/private",
+    { redirect: "manual" },
+  );
+  assert.equal(privateRoute.status, 307);
+});
