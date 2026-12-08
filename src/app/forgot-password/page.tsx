@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { Button } from "@/components/ui/button";
+import { AuthShell } from "@/features/auth/components/auth-shell";
+import { AuthSubmitButton } from "@/features/auth/components/auth-form-controls";
 import { requestPasswordRecovery } from "@/features/auth/password-recovery-actions";
 import { recoveryUrl } from "@/features/auth/lib/password-recovery";
 
@@ -26,10 +27,11 @@ export default async function ForgotPasswordPage({
       ? messages[status]
       : null;
   return (
-    <main className="grid min-h-svh place-items-center bg-slate-50 px-4 py-10">
-      <div className="w-full max-w-[440px] space-y-5 rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <p className="font-bold text-teal-800">DentalFlow</p>
-        <h1 className="text-2xl font-semibold">Reset your password</h1>
+    <AuthShell
+      title="Reset your password"
+      description="Request a recovery link for your account email."
+    >
+      <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         {message && (
           <p role="status" className="text-sm text-slate-600">
             {message}
@@ -49,9 +51,10 @@ export default async function ForgotPasswordPage({
               required
               className="h-11 w-full rounded-md border border-input px-3"
             />
-            <Button type="submit" className="w-full">
-              Send reset link
-            </Button>
+            <AuthSubmitButton
+              label="Send reset link"
+              pendingLabel="Sending request..."
+            />
           </form>
         ) : (
           <p className="text-sm text-slate-600">
@@ -62,6 +65,6 @@ export default async function ForgotPasswordPage({
           Back to sign in
         </Link>
       </div>
-    </main>
+    </AuthShell>
   );
 }

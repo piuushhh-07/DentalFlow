@@ -110,3 +110,22 @@ test("password recovery is reachable and disabled by default", async () => {
     assert.match(html, /not available yet|recovery link is unavailable/);
   }
 });
+
+test("authentication pages share branding and accessible headings", async () => {
+  for (const [path, heading] of [
+    ["/login", "Welcome back"],
+    ["/register", "Create your account"],
+    ["/forgot-password", "Reset your password"],
+    ["/reset-password", "Choose a new password"],
+  ]) {
+    const response = await fetch(origin + path, { redirect: "manual" });
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /DentalFlow/);
+    assert.match(html, new RegExp(heading));
+    if (path === "/login") {
+      assert.match(html, /aria-label="Show password"/);
+      assert.match(html, /autocomplete="current-password"/i);
+    }
+  }
+});
