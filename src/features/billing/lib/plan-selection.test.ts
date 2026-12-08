@@ -74,7 +74,10 @@ test("comparison reflects configured capacity and feature values only", () => {
     ),
     ["Not included", "Included", "Included"],
   );
-  assert.equal(planComparisonValue({}, "maxPatients", "limit"), "Not specified");
+  assert.equal(
+    planComparisonValue({}, "maxPatients", "limit"),
+    "Not specified",
+  );
   assert.equal(
     planComparisonValue({}, "publicBooking", "feature"),
     "Not specified",

@@ -73,9 +73,8 @@ export function planComparisonValue(
         : "Not specified";
   }
   const value = record[key];
-  return typeof value === "number" &&
-    Number.isSafeInteger(value) &&
-    value > 0
-    ? value.toLocaleString("en-IN")
-    : "Not specified";
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
+    return value.toLocaleString("en-IN");
+  }
+  return "Not specified";
 }
