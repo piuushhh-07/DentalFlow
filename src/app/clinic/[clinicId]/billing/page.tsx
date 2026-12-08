@@ -113,6 +113,14 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
             View subscription payment history
           </Link>
         )}
+        {membership.role === "OWNER" && (
+          <Link
+            href={`/clinic/${membership.clinicId}/billing/notifications`}
+            className="mb-5 ml-2 inline-flex min-h-10 items-center rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-teal-800 hover:bg-slate-50"
+          >
+            View billing notifications
+          </Link>
+        )}
         {reminder && <BillingReminder reminder={reminder} />}
         <BillingPortal
           clinicId={membership.clinicId}

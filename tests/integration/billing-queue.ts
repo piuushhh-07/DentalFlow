@@ -6,6 +6,7 @@ import { enqueueClinicBillingNotifications } from "@/features/billing/lib/billin
 import { claimBillingDelivery } from "@/features/billing/lib/billing-delivery-state";
 import { resolveBillingDelivery } from "@/features/billing/lib/billing-delivery-recipient";
 import { processBillingNotificationBatch } from "@/features/billing/lib/billing-notification-coordinator";
+import { getBillingNotificationHistory } from "@/features/billing/lib/billing-notification-history";
 
 export async function exerciseBillingQueue(
   db: PrismaClient,
@@ -105,6 +106,28 @@ export async function exerciseBillingQueue(
       where: { id: queued.id },
     });
     assert.equal(uncertain.status, "UNCERTAIN");
+    const history = await getBillingNotificationHistory(
+      db,
+      clinicId,
+      userId,
+      "UNCERTAIN",
+      1,
+    );
+    assert.ok(history.available);
+    assert.equal(history.count, 1);
+    assert.equal(history.records[0].id, queued.id);
+    assert.equal(history.records[0].category, "Billing notification");
+    assert.equal("intentKey" in history.records[0], false);
+    assert.equal("recipientUserId" in history.records[0], false);
+    const isolated = await getBillingNotificationHistory(
+      db,
+      otherClinicId,
+      userId,
+      "ALL",
+      1,
+    );
+    assert.ok(isolated.available);
+    assert.equal(isolated.total, 0);
   } finally {
     await db.billingNotificationDelivery.deleteMany({ where });
     await db.billingPayment.delete({ where: { id: payment.id } });
