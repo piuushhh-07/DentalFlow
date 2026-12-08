@@ -36,9 +36,8 @@ export default async function LegalPolicyPage({
       <section className="mt-8 rounded-2xl border border-slate-200 p-6">
         <h2 className="text-xl font-semibold">Publication pending</h2>
         <p className="mt-3 leading-7 text-slate-600">
-          This policy is under review and has not been published. This page
-          does not establish contractual terms or provide a final privacy
-          notice.
+          This policy is under review and has not been published. This page does
+          not establish contractual terms or provide a final privacy notice.
         </p>
       </section>
       <nav aria-label="Policy navigation" className="mt-8 flex flex-wrap gap-4">
