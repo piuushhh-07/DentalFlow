@@ -208,3 +208,24 @@ test("public product tour is fictional and does not expose development demo rout
     "/login",
   );
 });
+
+test("public FAQ explains trial terms and preserves private route protection", async () => {
+  const response = await fetch(origin + "/product/faq", {
+    redirect: "manual",
+  });
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Frequently asked questions/);
+  assert.match(html, /How does the seven-day trial work/);
+  assert.match(html, /verified recurring payment authorization/);
+  assert.match(html, /New clinic registration is not open yet/);
+  assert.match(html, /<details/);
+  const protectedResponse = await fetch(origin + "/product/faq/private", {
+    redirect: "manual",
+  });
+  assert.equal(protectedResponse.status, 307);
+  assert.equal(
+    new URL(protectedResponse.headers.get("location"), origin).pathname,
+    "/login",
+  );
+});
