@@ -158,3 +158,14 @@ shared real customer data. No secrets or schedule are provisioned here.
 Production remains blocked. Hosted synthetic acceptance, operational
 reconciliation of UNCERTAIN records, retention and provider approval are
 required before enabling a real delivery schedule.
+
+## Owner notification history
+
+The billing notification page is accessible only to an active owner,
+including expired subscriptions, and is scoped to that owner's recipient
+ID and selected clinic. It provides counts, fixed status filters and
+20-record pages. It exposes fixed categories rather than raw intent keys,
+and omits recipient addresses, message contents and provider references.
+Provider acceptance is explicitly distinguished from inbox delivery.
+The page handles an unapplied outbox migration without treating it as an
+empty history. It does not enable sending or permit manual retries.
