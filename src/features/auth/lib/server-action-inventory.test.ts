@@ -22,7 +22,10 @@ const actionInventory = {
     "removeClinicStaffAction",
     "revokeClinicInvitationAction",
   ],
-  "src/features/auth/register-owner-action.ts": ["registerClinicOwner"],
+  "src/features/auth/register-owner-action.ts": [
+    "registerClinicOwner",
+    "resendOwnerVerification",
+  ],
   "src/features/auth/sign-in-action.ts": ["signIn"],
   "src/features/auth/sign-out-action.ts": ["signOut"],
   "src/features/billing/actions.ts": [
@@ -164,6 +167,8 @@ const nonClinicAccess = {
     "public-booking",
   "src/features/auth/register-owner-action.ts:registerClinicOwner":
     "owner-registration",
+  "src/features/auth/register-owner-action.ts:resendOwnerVerification":
+    "owner-verification-resend",
   "src/features/auth/sign-in-action.ts:signIn": "authentication",
   "src/features/auth/sign-out-action.ts:signOut": "authentication",
   "src/features/onboarding/actions.ts:createClinic": "authenticated-bootstrap",
@@ -256,7 +261,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
     actionCount += actualNames.length;
   }
 
-  assert.equal(actionCount, 107);
+  assert.equal(actionCount, 108);
 });
 
 test("each Server Action has a guard or explicit access exception", () => {
@@ -283,6 +288,14 @@ test("each Server Action has a guard or explicit access exception", () => {
         assert.ok(entry.body.includes("registrationCallback(process.env)"));
         assert.ok(entry.body.includes("auth.signUp"));
         assert.ok(entry.body.includes("auth.signOut"));
+        continue;
+      }
+
+      if (classification === "owner-verification-resend") {
+        assert.ok(entry.body.includes("registrationCallback(process.env)"));
+        assert.ok(entry.body.includes("verificationEmailSchema.safeParse"));
+        assert.ok(entry.body.includes("auth.resend"));
+        assert.ok(entry.body.includes('type: "signup"'));
         continue;
       }
 
@@ -355,7 +368,7 @@ test("each Server Action has a guard or explicit access exception", () => {
     }
   }
 
-  assert.equal(Object.keys(nonClinicAccess).length, 9);
+  assert.equal(Object.keys(nonClinicAccess).length, 10);
   for (const exceptionKey of Object.keys(nonClinicAccess)) {
     assert.ok(
       actualActionKeys.has(exceptionKey),

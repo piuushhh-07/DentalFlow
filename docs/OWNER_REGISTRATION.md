@@ -18,3 +18,16 @@ hosted confirmation settings remain a mandatory activation gate.
 
 No Auth settings, customer accounts, emails, production secrets or billing
 activation were changed. Public registration is not commercially approved.
+
+## Confirmation resend
+
+The registration and login pages link to a guarded resend form. It validates
+the email, uses the existing fixed HTTPS callback and invokes only the Auth
+signup resend operation. Unknown and already confirmed account responses
+are masked. Rate-limit responses advise the user to retry later; actual
+cooldown enforcement is provided by Supabase Auth and must be verified on
+the hosted target before activation. An expired callback directs the user
+to sign in or request a fresh verification link.
+
+No emails were sent in repository tests. CAPTCHA, hosted rate limits,
+email templates, redirect allowlist, and delivery acceptance remain gates.
