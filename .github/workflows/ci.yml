@@ -39,13 +39,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Report exact sales enquiry formatting diffs
-        run: |
-          for file in src/app/product/contact/page.tsx src/features/marketing/components/sales-enquiry-form.tsx; do
-            npx prettier "$file" > "$RUNNER_TEMP/formatted.tsx"
-            diff -u "$file" "$RUNNER_TEMP/formatted.tsx" || test "$?" -eq 1
-          done
-
       - name: Run unit tests
         run: npm test
 

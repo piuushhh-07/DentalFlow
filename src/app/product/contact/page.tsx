@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Contact sales",
-  description: "Contact DentalFlow about clinic subscriptions and product demos.",
+  description:
+    "Contact DentalFlow about clinic subscriptions and product demos.",
 };
 
 export default function ProductContactPage() {

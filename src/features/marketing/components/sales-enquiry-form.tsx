@@ -85,7 +85,12 @@ export function SalesEnquiryForm() {
         <input autoComplete="off" name="website" tabIndex={-1} />
       </div>
       <label className="flex items-start gap-3 text-sm leading-6">
-        <input className="mt-1 size-4" name="consent" required type="checkbox" />
+        <input
+          className="mt-1 size-4"
+          name="consent"
+          required
+          type="checkbox"
+        />
         <span>I agree to be contacted about this business enquiry.</span>
       </label>
       <button
