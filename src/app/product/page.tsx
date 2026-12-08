@@ -86,6 +86,9 @@ export default function ProductPage() {
             <Link className="hover:text-teal-800" href="/product/demo">
               Demo
             </Link>
+            <Link className="hover:text-teal-800" href="/product/faq">
+              FAQ
+            </Link>
             <Link className="hover:text-teal-800" href="/login">
               Sign in
             </Link>

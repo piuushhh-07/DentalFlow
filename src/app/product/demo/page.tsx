@@ -28,6 +28,7 @@ export default function ProductDemoPage() {
           >
             <Link href="/product/features">Features</Link>
             <Link href="/product/pricing">Pricing</Link>
+            <Link href="/product/faq">FAQ</Link>
             <Link href="/login">Sign in</Link>
           </nav>
         </div>
