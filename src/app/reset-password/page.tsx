@@ -1,6 +1,10 @@
 import Link from "next/link";
 
-import { Button } from "@/components/ui/button";
+import { AuthShell } from "@/features/auth/components/auth-shell";
+import {
+  AuthPasswordInput,
+  AuthSubmitButton,
+} from "@/features/auth/components/auth-form-controls";
 import { resetRecoveredPassword } from "@/features/auth/password-recovery-actions";
 import {
   recoveryTokenSchema,
@@ -21,39 +25,37 @@ export default async function ResetPasswordPage({
     recoveryUrl(process.env) && params.type === "recovery" && token.success;
 
   return (
-    <main className="grid min-h-svh place-items-center bg-slate-50 px-4 py-10">
-      <div className="w-full max-w-[440px] space-y-5 rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <p className="font-bold text-teal-800">DentalFlow</p>
-        <h1 className="text-2xl font-semibold">Choose a new password</h1>
+    <AuthShell
+      title="Choose a new password"
+      description="Set a new password before returning to your workspace."
+    >
+      <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         {enabled && token.success ? (
           <form action={resetRecoveredPassword} className="space-y-4">
             <input type="hidden" name="token" value={token.data} />
-            {[
-              ["password", "New password"],
-              ["confirmation", "Confirm new password"],
-            ].map(([name, label]) => (
-              <div key={name} className="space-y-2">
-                <label htmlFor={name} className="block text-sm font-medium">
-                  {label}
-                </label>
-                <input
-                  id={name}
-                  name={name}
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={12}
-                  maxLength={72}
-                  required
-                  className="h-11 w-full rounded-md border border-input px-3"
-                />
-              </div>
-            ))}
+            <AuthPasswordInput
+              id="password"
+              name="password"
+              label="New password"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={72}
+            />
+            <AuthPasswordInput
+              id="confirmation"
+              name="confirmation"
+              label="Confirm new password"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={72}
+            />
             <p className="text-xs text-slate-600">
               Use at least 12 characters. You will need to sign in again.
             </p>
-            <Button type="submit" className="w-full">
-              Reset password
-            </Button>
+            <AuthSubmitButton
+              label="Reset password"
+              pendingLabel="Resetting password..."
+            />
           </form>
         ) : (
           <p className="text-sm text-slate-600">
@@ -67,6 +69,6 @@ export default async function ResetPasswordPage({
           Request a new link
         </Link>
       </div>
-    </main>
+    </AuthShell>
   );
 }

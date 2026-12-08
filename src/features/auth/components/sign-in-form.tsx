@@ -1,5 +1,8 @@
 import { signIn } from "@/features/auth/sign-in-action";
-import { Button } from "@/components/ui/button";
+import {
+  AuthPasswordInput,
+  AuthSubmitButton,
+} from "@/features/auth/components/auth-form-controls";
 
 type SignInFormProps = Readonly<{
   error?: string;
@@ -48,26 +51,14 @@ export function SignInForm({ error }: SignInFormProps) {
           type="email"
         />
       </div>
-      <div className="space-y-2">
-        <label
-          className="text-sm font-medium text-slate-700"
-          htmlFor="password"
-        >
-          Password
-        </label>
-        <input
-          autoComplete="current-password"
-          className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring"
-          id="password"
-          maxLength={256}
-          name="password"
-          required
-          type="password"
-        />
-      </div>
-      <Button className="w-full" type="submit">
-        Sign in
-      </Button>
+      <AuthPasswordInput
+        id="password"
+        name="password"
+        label="Password"
+        autoComplete="current-password"
+        maxLength={256}
+      />
+      <AuthSubmitButton label="Sign in" pendingLabel="Signing in..." />
     </form>
   );
 }
