@@ -13,6 +13,8 @@ export async function proxy(request: NextRequest) {
     pathname === "/product/pricing" ||
     pathname === "/product/demo" ||
     pathname === "/product/faq" ||
+    pathname === "/product/contact" ||
+    pathname === "/api/public/sales-enquiry" ||
     pathname === "/staging/billing-walkthrough" ||
     pathname === "/manifest.webmanifest" ||
     /^\/app-icons\/dentalflow-(180|192|512)\.png$/.test(pathname)
