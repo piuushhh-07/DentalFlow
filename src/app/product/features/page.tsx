@@ -38,7 +38,7 @@ export default function ProductFeaturesPage() {
             className="flex flex-wrap gap-4 text-sm font-medium"
           >
             <Link href="/product">Overview</Link>
-            <Link href="/product#pricing">Pricing</Link>
+            <Link href="/product/pricing">Pricing</Link>
             <Link href="/login">Sign in</Link>
           </nav>
         </div>
@@ -110,7 +110,7 @@ export default function ProductFeaturesPage() {
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
               className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800"
-              href="/product#pricing"
+              href="/product/pricing"
             >
               Explore pricing
               <ArrowRight aria-hidden="true" className="size-4" />

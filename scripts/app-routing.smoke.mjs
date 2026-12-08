@@ -168,3 +168,24 @@ test("marketing features are public without opening other routes", async () => {
     "/login",
   );
 });
+
+test("public pricing shows planned prices and trial terms without opening private routes", async () => {
+  const response = await fetch(origin + "/product/pricing", {
+    redirect: "manual",
+  });
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Choose the right plan for your clinic/);
+  assert.match(html, /Compare plan capabilities/);
+  assert.match(html, /Seven-day trial and billing/);
+  assert.match(html, /verified recurring payment authorization/);
+  assert.match(html, /New clinic registration is not open yet/);
+  const protectedResponse = await fetch(origin + "/product/pricing/private", {
+    redirect: "manual",
+  });
+  assert.equal(protectedResponse.status, 307);
+  assert.equal(
+    new URL(protectedResponse.headers.get("location"), origin).pathname,
+    "/login",
+  );
+});
