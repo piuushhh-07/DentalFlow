@@ -102,7 +102,7 @@ export async function proxy(request: NextRequest) {
     error = null;
   }
 
-  const isLoginPage = pathname === "/login";
+  const isLoginPage = pathname === "/login" || pathname === "/register";
 
   const destination = request.nextUrl.clone();
   destination.search = "";

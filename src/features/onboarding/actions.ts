@@ -26,6 +26,9 @@ export async function createClinic(
   formData: FormData,
 ): Promise<ClinicOnboardingState> {
   const user = await getAuthenticatedUser();
+  if (!user.email || !user.email_confirmed_at || user.is_anonymous) {
+    return { formError: "Verify your email before creating a clinic." };
+  }
   let memberships: ExistingClinicMembership[];
 
   try {

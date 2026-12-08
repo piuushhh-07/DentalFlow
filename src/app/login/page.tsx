@@ -31,6 +31,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <SignInForm error={resolvedSearchParams.error} />
         </div>
+        <p className="mt-4 text-center text-sm text-slate-600">
+          New clinic?{" "}
+          <Link className="font-medium text-teal-800" href="/register">
+            Create an account
+          </Link>
+        </p>
         <p className="mt-5 text-center text-xs leading-5 text-slate-500">
           Clinic access is granted only after your clinic membership is
           verified.

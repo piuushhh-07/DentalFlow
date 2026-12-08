@@ -94,3 +94,9 @@ test("billing delivery rejects unauthorized callers", async () => {
   assert.equal(response.status, 401);
   assert.match(response.headers.get("cache-control"), /no-store/);
 });
+
+test("registration page is reachable and disabled by default", async () => {
+  const response = await fetch(origin + "/register", { redirect: "manual" });
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /New clinic registration is not open yet/);
+});
