@@ -23,7 +23,11 @@ export default function ProductDemoPage() {
   return (
     <div className="bg-slate-50 text-slate-900">
       <MarketingHeader currentPath="/product/demo" />
-      <main className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16" id="marketing-main" tabIndex={-1}>
+      <main
+        className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16"
+        id="marketing-main"
+        tabIndex={-1}
+      >
         <p className="text-sm font-semibold text-teal-800">
           Interactive product tour
         </p>

@@ -21,7 +21,11 @@ export default function ProductPricingPage() {
   return (
     <div className="bg-white text-slate-900">
       <MarketingHeader currentPath="/product/pricing" />
-      <main className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-20" id="marketing-main" tabIndex={-1}>
+      <main
+        className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-20"
+        id="marketing-main"
+        tabIndex={-1}
+      >
         <div className="text-center">
           <p className="text-sm font-semibold text-teal-800">
             Plans and pricing

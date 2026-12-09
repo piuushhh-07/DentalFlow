@@ -95,7 +95,11 @@ export default function ProductFaqPage() {
   return (
     <div className="bg-white text-slate-900">
       <MarketingHeader currentPath="/product/faq" />
-      <main className="mx-auto max-w-4xl px-5 py-14 sm:px-8 sm:py-20" id="marketing-main" tabIndex={-1}>
+      <main
+        className="mx-auto max-w-4xl px-5 py-14 sm:px-8 sm:py-20"
+        id="marketing-main"
+        tabIndex={-1}
+      >
         <p className="text-sm font-semibold text-teal-800">DentalFlow FAQ</p>
         <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
           Frequently asked questions

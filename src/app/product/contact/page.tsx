@@ -23,7 +23,11 @@ export default function ProductContactPage() {
   return (
     <div className="bg-slate-50 text-slate-900">
       <MarketingHeader currentPath="/product/contact" />
-      <main className="mx-auto max-w-3xl px-5 py-14 sm:px-8" id="marketing-main" tabIndex={-1}>
+      <main
+        className="mx-auto max-w-3xl px-5 py-14 sm:px-8"
+        id="marketing-main"
+        tabIndex={-1}
+      >
         <h1 className="text-4xl font-semibold tracking-tight">Contact sales</h1>
         <p className="mt-4 leading-7 text-slate-600">
           Ask about clinic plans, product demos or business enquiries.
