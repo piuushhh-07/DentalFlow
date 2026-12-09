@@ -41,3 +41,22 @@ test("platform permission requires a matching unrevoked viewer grant", () => {
     );
   }
 });
+
+test("clinic directory requires a matching unrevoked viewer grant", () => {
+  assert.equal(
+    permitsPlatformOperation("operator-a", grant, "VIEW_CLINIC_DIRECTORY"),
+    true,
+  );
+  assert.equal(
+    permitsPlatformOperation("operator-a", null, "VIEW_CLINIC_DIRECTORY"),
+    false,
+  );
+  assert.equal(
+    permitsPlatformOperation(
+      "operator-a",
+      { ...grant, revokedAt: new Date() },
+      "VIEW_CLINIC_DIRECTORY",
+    ),
+    false,
+  );
+});

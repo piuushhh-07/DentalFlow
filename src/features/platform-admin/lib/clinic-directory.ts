@@ -1,0 +1,73 @@
+import type { PrismaClient } from "@prisma/client";
+
+import { platformSubscriptionStates } from "./overview-repository";
+
+const PAGE_SIZE = 25;
+const MAX_PAGE = 1000;
+
+type SearchParams = Record<string, string | string[] | undefined>;
+
+export function clinicDirectoryFilters(params: SearchParams) {
+  const search = typeof params.q === "string" ? params.q.trim() : "";
+  const q = search.length <= 80 ? search : "";
+  const status =
+    typeof params.status === "string" &&
+    platformSubscriptionStates.some((state) => state === params.status)
+      ? params.status
+      : "";
+  const page =
+    typeof params.page === "string" && /^[1-9][0-9]{0,3}$/.test(params.page)
+      ? Math.min(MAX_PAGE, Number(params.page))
+      : 1;
+  return { q, status, page };
+}
+
+export function clinicDirectoryHref(
+  filters: ReturnType<typeof clinicDirectoryFilters>,
+  page: number,
+) {
+  const params = new URLSearchParams();
+  if (filters.q) params.set("q", filters.q);
+  if (filters.status) params.set("status", filters.status);
+  params.set("page", String(page));
+  return `/platform-admin/clinics?${params.toString()}`;
+}
+
+type DirectoryRow = {
+  id: string;
+  name: string;
+  createdAt: Date;
+  status: string;
+};
+
+export async function readClinicDirectory(
+  db: Pick<PrismaClient, "$queryRaw">,
+  filters: ReturnType<typeof clinicDirectoryFilters>,
+) {
+  const { q, status, page } = clinicDirectoryFilters({
+    q: filters.q,
+    status: filters.status,
+    page: String(filters.page),
+  });
+  const rows = await db.$queryRaw<DirectoryRow[]>`
+    SELECT clinic.id, clinic.name, clinic."createdAt",
+           COALESCE(latest.status::text, 'NO_SUBSCRIPTION') AS status
+    FROM public.clinics clinic
+    LEFT JOIN LATERAL (
+      SELECT subscription.status
+      FROM public.clinic_subscriptions subscription
+      WHERE subscription."clinicId" = clinic.id
+      ORDER BY subscription."createdAt" DESC, subscription.id DESC
+      LIMIT 1
+    ) latest ON true
+    WHERE strpos(lower(clinic.name), lower(${q})) > 0
+      AND (${status} = '' OR COALESCE(latest.status::text, 'NO_SUBSCRIPTION') = ${status})
+    ORDER BY clinic."createdAt" DESC, clinic.id DESC
+    LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}
+  `;
+  return {
+    rows: rows.slice(0, PAGE_SIZE),
+    hasNext: rows.length > PAGE_SIZE && page < MAX_PAGE,
+    page,
+  };
+}

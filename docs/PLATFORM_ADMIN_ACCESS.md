@@ -37,7 +37,7 @@ and no production access enabled.
 
 Every request must pass both the verified identity/MFA gate and a fresh
 database lookup of the exact operator grant. The only supported role is
-VIEWER and the only permission is VIEW_OVERVIEW. The migration enables
+VIEWER, with explicit VIEW_OVERVIEW and VIEW_CLINIC_DIRECTORY permissions. The migration enables
 RLS without API policies and revokes all API-role table privileges.
 No client-facing grant or revocation endpoint exists. Provisioning and
 revocation require a separately approved privileged database operation.
@@ -63,3 +63,22 @@ The query is an intentional cross-tenant aggregate exception, not a
 clinic-scoped loader. Benchmark its query plan and runtime before scaling.
 Access remains disabled until the audit, MFA and runtime-role acceptance
 gates are met.
+
+## Restricted clinic directory
+
+The separate directory route remains disabled by default through
+DENTALFLOW_PLATFORM_CLINIC_DIRECTORY_ENABLED, in addition to the global
+operator gate. It authorizes each load separately. Only clinic ID, name,
+registration date and latest stored status are selected. IDs are used
+for list keys, not links into tenant workspaces. No contact fields,
+patient data, impersonation, writes or exports are available.
+
+Search is literal and parameterized, limited to 80 characters. Status
+filters are allowlisted; stable ordering and 25-row pages are bounded
+to 1,000 pages. Search terms are in URLs, so operators must not enter
+patient data; review request logging and retention before activation.
+Benchmark the directory query and replace bounded offset pagination
+with a cursor if needed. The viewer role now permits both read-only
+operations, subject to the separate directory flag. Audit controls,
+operator MFA and hosted authorization acceptance remain prerequisites
+for either flag. No hosted configuration was changed.

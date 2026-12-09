@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 
-const states = [
+export const platformSubscriptionStates = [
   "ACTIVE",
   "TRIALING",
   "CHECKOUT_PENDING",
@@ -14,13 +14,13 @@ const states = [
   "NO_SUBSCRIPTION",
 ] as const;
 
-type State = (typeof states)[number];
+type State = (typeof platformSubscriptionStates)[number];
 
 export function summarizePlatformOverview(
   rows: readonly { status: string; count: bigint }[],
 ) {
   const counts = Object.fromEntries(
-    states.map((status) => [status, 0]),
+    platformSubscriptionStates.map((status) => [status, 0]),
   ) as Record<State, number>;
   const seen = new Set<string>();
   let total = 0;

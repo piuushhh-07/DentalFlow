@@ -12,6 +12,7 @@ test("the installed app starts at sign-in and routes protected requests through 
     "/clinics",
     "/onboarding",
     "/platform-admin",
+    "/platform-admin/clinics",
     "/platform-admin/private",
     clinic,
     clinic + "/patients",

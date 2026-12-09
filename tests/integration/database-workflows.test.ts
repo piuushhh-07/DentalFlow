@@ -40,6 +40,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createPrismaClient } from "@/lib/db/prisma-client";
 import { hasPlatformPermission } from "@/features/platform-admin/lib/platform-permissions";
 import { readPlatformOverview } from "@/features/platform-admin/lib/overview-repository";
+import {
+  clinicDirectoryFilters,
+  readClinicDirectory,
+} from "@/features/platform-admin/lib/clinic-directory";
 
 import {
   AppointmentConflictError,
@@ -567,6 +571,38 @@ after(async () => {
 });
 
 test("existing clinic workflows persist and enforce tenant boundaries", async (t) => {
+  await t.test(
+    "platform directory returns only bounded clinic registration fields",
+    async () => {
+      const clinic = await freshReader.clinic.findUniqueOrThrow({
+        where: { id: clinicAId },
+        select: { name: true },
+      });
+      const result = await readClinicDirectory(
+        freshReader,
+        clinicDirectoryFilters({ q: clinic.name }),
+      );
+      assert.ok(result.rows.length <= 25);
+      const row = result.rows.find((entry) => entry.id === clinicAId);
+      assert.ok(row);
+      assert.deepEqual(Object.keys(row).sort(), [
+        "createdAt",
+        "id",
+        "name",
+        "status",
+      ]);
+      const filtered = await readClinicDirectory(
+        freshReader,
+        clinicDirectoryFilters({ q: clinic.name, status: "NO_SUBSCRIPTION" }),
+      );
+      assert.ok(!filtered.rows.some((entry) => entry.id === clinicAId));
+      const literal = await readClinicDirectory(
+        freshReader,
+        clinicDirectoryFilters({ q: "' OR 1=1 --" }),
+      );
+      assert.equal(literal.rows.length, 0);
+    },
+  );
   await t.test(
     "platform overview counts each existing clinic once",
     async () => {
