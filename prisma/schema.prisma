@@ -2348,3 +2348,15 @@ model PlatformOperatorGrant {
 
   @@map("platform_operator_grants")
 }
+
+model PlatformOperatorAudit {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String   @db.Uuid
+  permission  String   @db.VarChar(40)
+  outcome     String   @db.VarChar(16)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([actorUserId, createdAt], map: "platform_audit_actor_time_idx")
+  @@index([createdAt], map: "platform_audit_time_idx")
+  @@map("platform_operator_audits")
+}

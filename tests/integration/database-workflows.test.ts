@@ -38,6 +38,7 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createPrismaClient } from "@/lib/db/prisma-client";
+import { recordPlatformAccess } from "@/features/platform-admin/lib/access-audit";
 import { hasPlatformPermission } from "@/features/platform-admin/lib/platform-permissions";
 import { readPlatformOverview } from "@/features/platform-admin/lib/overview-repository";
 import { readRecordedReceipts } from "@/features/platform-admin/lib/recorded-receipts";
@@ -741,6 +742,45 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       }
     },
   );
+  await t.test("platform audit is private and append-only", async () => {
+    const actor = randomUUID();
+    const denied = await supabaseA
+      .from("platform_operator_audits")
+      .select("id");
+    assert.equal(denied.error?.code, "42501");
+    const rollback = new Error("Rollback synthetic audit records.");
+    await assert.rejects(
+      prisma.$transaction(async (tx) => {
+        await recordPlatformAccess(tx, actor, "VIEW_OVERVIEW", "AUTHORIZED");
+        await recordPlatformAccess(tx, actor, "VIEW_OVERVIEW", "DENIED");
+        const rows = await tx.platformOperatorAudit.findMany({
+          where: { actorUserId: actor },
+          orderBy: { outcome: "asc" },
+        });
+        assert.deepEqual(
+          rows.map((row) => row.outcome),
+          ["AUTHORIZED", "DENIED"],
+        );
+        throw rollback;
+      }),
+      (error) => error === rollback,
+    );
+    await assert.rejects(
+      prisma.$transaction(async (tx) => {
+        await recordPlatformAccess(tx, actor, "VIEW_OVERVIEW", "AUTHORIZED");
+        await tx.platformOperatorAudit.deleteMany({
+          where: { actorUserId: actor },
+        });
+      }),
+      /append-only/,
+    );
+    assert.equal(
+      await freshReader.platformOperatorAudit.count({
+        where: { actorUserId: actor },
+      }),
+      0,
+    );
+  });
   await t.test(
     "billing scan checkpoint resumes and excludes concurrent scans",
     () => exerciseBillingScanCheckpoint(prisma, freshReader, clinicAId),
@@ -5750,6 +5790,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             'patient_lead_activities',
             'patient_leads',
             'patients',
+            'platform_operator_audits',
             'platform_operator_grants',
             'prescription_medicine_catalogue_items',
             'preventive_recalls',
@@ -5790,7 +5831,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
       assert.equal(
         access.length,
-        73 * 3,
+        74 * 3,
         "Every RLS-protected table must be checked against anon, authenticated, and service_role.",
       );
       for (const table of access) {

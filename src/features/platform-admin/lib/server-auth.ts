@@ -5,45 +5,65 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db/prisma";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+import { recordPlatformAccess } from "./access-audit";
 import { authorizePlatformAdmin, platformAdminIds } from "./authorization";
 import {
   hasPlatformPermission,
   type PlatformPermission,
 } from "./platform-permissions";
 
-async function verifiedPlatformAdmin(permission: PlatformPermission) {
+async function verifiedPlatformAdmin(
+  permission: PlatformPermission,
+  additionalIds?: readonly string[],
+) {
   const ids = platformAdminIds(process.env);
   if (ids.length === 0) return null;
 
+  const supabase = await createSupabaseServerClient();
+  const identity = await supabase.auth.getUser();
+  if (identity.error || !identity.data.user) return null;
+  const actorUserId = identity.data.user.id;
+  // Do not persist anonymous or arbitrary non-operator requests.
+  if (!ids.includes(actorUserId)) return null;
+
   try {
-    const supabase = await createSupabaseServerClient();
-    const identity = await supabase.auth.getUser();
-    if (identity.error || !identity.data.user) return null;
-
-    // Verify the assurance level on a signed token, not on caller metadata.
-    // The subject must match the independently verified Auth user.
     const token = await supabase.auth.getClaims();
-    if (token.error || !token.data?.claims) return null;
-
     const admin = authorizePlatformAdmin(
       ids,
       identity.data.user,
-      token.data.claims,
+      token.error ? null : (token.data?.claims ?? null),
     );
-    if (!admin) return null;
+    if (!admin || (additionalIds && !additionalIds.includes(actorUserId))) {
+      return { actorUserId, admin: null };
+    }
     const permitted = await hasPlatformPermission(
       prisma,
       admin.userId,
       permission,
     );
-    return permitted ? admin : null;
+    return { actorUserId, admin: permitted ? admin : null };
   } catch {
-    return null;
+    return { actorUserId, admin: null };
   }
 }
 
-export async function requirePlatformAdmin(permission: PlatformPermission) {
-  const admin = await verifiedPlatformAdmin(permission);
-  if (!admin) notFound();
-  return admin;
+export async function requirePlatformAdmin(
+  permission: PlatformPermission,
+  additionalIds?: readonly string[],
+) {
+  const result = await verifiedPlatformAdmin(permission, additionalIds).catch(
+    () => null,
+  );
+  if (!result) notFound();
+
+  // An audit insert must succeed before protected data can be read.
+  // AUTHORIZED means the access gate passed, not that a report was delivered.
+  await recordPlatformAccess(
+    prisma,
+    result.actorUserId,
+    permission,
+    result.admin ? "AUTHORIZED" : "DENIED",
+  );
+  if (!result.admin) notFound();
+  return result.admin;
 }
