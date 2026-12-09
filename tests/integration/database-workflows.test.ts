@@ -39,6 +39,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createPrismaClient } from "@/lib/db/prisma-client";
 import { hasPlatformPermission } from "@/features/platform-admin/lib/platform-permissions";
+import { readPlatformOverview } from "@/features/platform-admin/lib/overview-repository";
 
 import {
   AppointmentConflictError,
@@ -566,6 +567,33 @@ after(async () => {
 });
 
 test("existing clinic workflows persist and enforce tenant boundaries", async (t) => {
+  await t.test(
+    "platform overview counts each existing clinic once",
+    async () => {
+      const result = await readPlatformOverview(freshReader);
+      assert.equal(result.total, await freshReader.clinic.count());
+      assert.ok(result.total >= 2);
+      const clinics = await freshReader.clinic.findMany({
+        select: {
+          billingSubscriptions: {
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: 1,
+            select: { status: true },
+          },
+        },
+      });
+      for (const [status, count] of Object.entries(result.counts)) {
+        assert.equal(
+          count,
+          clinics.filter(
+            (clinic) =>
+              (clinic.billingSubscriptions[0]?.status ?? "NO_SUBSCRIPTION") ===
+              status,
+          ).length,
+        );
+      }
+    },
+  );
   await t.test(
     "platform operator grants require fresh read-only authorization",
     async () => {

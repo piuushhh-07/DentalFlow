@@ -1,7 +1,7 @@
 # Platform administrator access foundation
 
-The protected platform-admin route is a restricted placeholder. It does not
-read clinic records or execute administrative mutations. Tenant access rules
+The protected platform-admin route is a read-only aggregate overview. It does
+not expose individual clinic records or execute administrative mutations. Tenant access rules
 remain unchanged. The separate operator grant table is server-only.
 
 The server checks a separately configured allowlist of exact Auth user UUIDs
@@ -49,3 +49,17 @@ The guarded disposable integration suite exercises missing grants,
 successful lookup, browser denial and immediate subsequent denial after
 revocation. Hosted migration, audit controls, dedicated operator identity
 and MFA acceptance are still required. Do not enable the feature.
+
+## Aggregate overview
+
+The guarded loader authorizes VIEW_OVERVIEW before performing the fixed
+aggregate-only query in overview-repository.ts. It counts existing clinics
+once, taking the latest stored subscription by createdAt and id. The
+NO_SUBSCRIPTION bucket covers clinics without a record. These stored
+statuses are not entitlement checks, current provider confirmation,
+trial eligibility, MRR or verified payments. Synthetic clinics may be
+included. No identifiers or contact or clinical data are returned.
+The query is an intentional cross-tenant aggregate exception, not a
+clinic-scoped loader. Benchmark its query plan and runtime before scaling.
+Access remains disabled until the audit, MFA and runtime-role acceptance
+gates are met.
