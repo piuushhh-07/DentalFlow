@@ -1,6 +1,12 @@
 import type { PrismaClient } from "@prisma/client";
 
-export type PlatformPermission = "VIEW_OVERVIEW" | "VIEW_CLINIC_DIRECTORY";
+const platformPermissions = [
+  "VIEW_OVERVIEW",
+  "VIEW_CLINIC_DIRECTORY",
+  "VIEW_RECORDED_RECEIPTS",
+] as const;
+
+export type PlatformPermission = (typeof platformPermissions)[number];
 
 export function permitsPlatformOperation(
   userId: string,
@@ -16,7 +22,7 @@ export function permitsPlatformOperation(
     grant.userId === userId &&
     grant.role === "VIEWER" &&
     grant.revokedAt === null &&
-    (permission === "VIEW_OVERVIEW" || permission === "VIEW_CLINIC_DIRECTORY")
+    platformPermissions.includes(permission)
   );
 }
 

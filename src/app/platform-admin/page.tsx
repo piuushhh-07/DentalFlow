@@ -55,6 +55,14 @@ export default async function PlatformAdminPage() {
                 Clinics
               </Link>
             )}
+            {process.env.DENTALFLOW_PLATFORM_RECEIPTS_ENABLED === "true" && (
+              <Link
+                className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium"
+                href="/platform-admin/receipts"
+              >
+                Recorded payments
+              </Link>
+            )}
           </nav>
         </div>
       </header>
