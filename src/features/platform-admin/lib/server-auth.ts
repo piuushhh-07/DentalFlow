@@ -2,11 +2,16 @@ import "server-only";
 
 import { notFound } from "next/navigation";
 
+import { prisma } from "@/lib/db/prisma";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { authorizePlatformAdmin, platformAdminIds } from "./authorization";
+import {
+  hasPlatformPermission,
+  type PlatformPermission,
+} from "./platform-permissions";
 
-async function verifiedPlatformAdmin() {
+async function verifiedPlatformAdmin(permission: PlatformPermission) {
   const ids = platformAdminIds(process.env);
   if (ids.length === 0) return null;
 
@@ -20,14 +25,25 @@ async function verifiedPlatformAdmin() {
     const token = await supabase.auth.getClaims();
     if (token.error || !token.data?.claims) return null;
 
-    return authorizePlatformAdmin(ids, identity.data.user, token.data.claims);
+    const admin = authorizePlatformAdmin(
+      ids,
+      identity.data.user,
+      token.data.claims,
+    );
+    if (!admin) return null;
+    const permitted = await hasPlatformPermission(
+      prisma,
+      admin.userId,
+      permission,
+    );
+    return permitted ? admin : null;
   } catch {
     return null;
   }
 }
 
-export async function requirePlatformAdmin() {
-  const admin = await verifiedPlatformAdmin();
+export async function requirePlatformAdmin(permission: PlatformPermission) {
+  const admin = await verifiedPlatformAdmin(permission);
   if (!admin) notFound();
   return admin;
 }

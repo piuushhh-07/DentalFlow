@@ -332,3 +332,25 @@ test("billing scan checkpoint is a private singleton", () => {
   );
   assert.doesNotMatch(sql, /\bgrant\b/);
 });
+
+test("platform operator grants are inaccessible through the Data API", () => {
+  const sql = normalizeSql(
+    readFileSync(
+      new URL(
+        "../prisma/migrations/20261209110000_platform_operator_grants/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  assert.match(
+    sql,
+    /alter table public\.platform_operator_grants enable row level security;/,
+  );
+  assert.match(
+    sql,
+    /revoke all on table public\.platform_operator_grants from public, anon, authenticated, service_role;/,
+  );
+  assert.doesNotMatch(sql, /\bgrant\b/);
+  assert.doesNotMatch(sql, /\bcreate policy\b/);
+});

@@ -2335,3 +2335,16 @@ model BillingNotificationScanCheckpoint {
 
   @@map("billing_notification_scan_checkpoint")
 }
+
+enum PlatformOperatorRole {
+  VIEWER
+}
+
+model PlatformOperatorGrant {
+  userId    String               @id @db.Uuid
+  role      PlatformOperatorRole
+  grantedAt DateTime             @default(now()) @db.Timestamptz(6)
+  revokedAt DateTime?            @db.Timestamptz(6)
+
+  @@map("platform_operator_grants")
+}

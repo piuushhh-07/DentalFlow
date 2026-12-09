@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PlatformAdminPage() {
-  await requirePlatformAdmin();
+  await requirePlatformAdmin("VIEW_OVERVIEW");
 
   return (
     <main className="mx-auto min-h-screen max-w-4xl px-5 py-14 sm:px-8">
