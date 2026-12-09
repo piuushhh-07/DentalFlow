@@ -6,11 +6,13 @@ on:
     paths:
       - "tests/integration/private-document-restore.ts"
       - "tests/integration/database-workflows.test.ts"
+      - "tests/integration/autopay-lifecycle.ts"
   push:
     branches: [master]
     paths:
       - "tests/integration/private-document-restore.ts"
       - "tests/integration/database-workflows.test.ts"
+      - "tests/integration/autopay-lifecycle.ts"
   workflow_dispatch:
     inputs:
       confirm_disposable_target:

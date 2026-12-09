@@ -4,6 +4,7 @@ import type { TestContext } from "node:test";
 import { prisma } from "@/lib/db/prisma";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "@/features/billing/lib/billing-commercial-plans";
 import { canUsePaidEntitlements } from "@/features/billing/lib/billing-validation";
+import { readLifecycleAnalytics } from "@/features/platform-admin/lib/lifecycle-analytics";
 import { processRazorpayWebhook } from "@/features/billing/lib/razorpay-webhook";
 import {
   TRIAL_AUTHORIZATION_WINDOW,
@@ -47,6 +48,8 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
       });
       const clinicIds: string[] = [];
       const eventIds: string[] = [];
+      const cohortAsOf = new Date(+endsAt + 8 * 24 * 60 * 60 * 1000);
+      const baseline = await readLifecycleAnalytics(prisma, cohortAsOf);
       try {
         for (const cancel of [true, false]) {
           const clinicId = randomUUID();
@@ -76,6 +79,20 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
               providerCheckoutAttemptedAt: attemptedAt,
               checkoutExpiresAt: deadline,
               trialEndsAt: endsAt,
+            },
+          });
+          await prisma.billingTrialClaim.create({
+            data: {
+              ownerId: randomUUID(),
+              clinicId,
+              claimedAt: attemptedAt,
+              consent: {
+                termsVersion: "autopay-v1",
+                accepted: true,
+                subscriptionId: subscription.id,
+                currency: "INR",
+                amountMinor: plan.amountMinor,
+              },
             },
           });
           const read = () =>
@@ -228,7 +245,13 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
             }),
           );
         }
+        const cohort = await readLifecycleAnalytics(prisma, cohortAsOf);
+        assert.equal(cohort.matured - baseline.matured, BigInt(2));
+        assert.equal(cohort.converted - baseline.converted, BigInt(1));
       } finally {
+        await prisma.billingTrialClaim.deleteMany({
+          where: { clinicId: { in: clinicIds } },
+        });
         await prisma.billingWebhookEvent.deleteMany({
           where: { providerEventId: { in: eventIds } },
         });
