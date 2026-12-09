@@ -32,7 +32,10 @@ test("platform admin configuration fails closed", () => {
     [],
   );
   assert.deepEqual(
-    platformAdminIds({ ...enabled, DENTALFLOW_PLATFORM_ADMIN_ENABLED: "false" }),
+    platformAdminIds({
+      ...enabled,
+      DENTALFLOW_PLATFORM_ADMIN_ENABLED: "false",
+    }),
     [],
   );
 });
