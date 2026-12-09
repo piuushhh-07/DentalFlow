@@ -38,6 +38,7 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createPrismaClient } from "@/lib/db/prisma-client";
+import { hasPlatformPermission } from "@/features/platform-admin/lib/platform-permissions";
 
 import {
   AppointmentConflictError,
@@ -565,6 +566,45 @@ after(async () => {
 });
 
 test("existing clinic workflows persist and enforce tenant boundaries", async (t) => {
+  await t.test(
+    "platform operator grants require fresh read-only authorization",
+    async () => {
+      const operatorId = randomUUID();
+      try {
+        assert.equal(
+          await hasPlatformPermission(freshReader, userAId, "VIEW_OVERVIEW"),
+          false,
+        );
+        assert.equal(
+          await hasPlatformPermission(freshReader, userBId, "VIEW_OVERVIEW"),
+          false,
+        );
+        await prisma.platformOperatorGrant.create({
+          data: { userId: operatorId, role: "VIEWER" },
+        });
+        assert.equal(
+          await hasPlatformPermission(freshReader, operatorId, "VIEW_OVERVIEW"),
+          true,
+        );
+        const denied = await supabaseA
+          .from("platform_operator_grants")
+          .select("userId");
+        assert.equal(denied.error?.code, "42501");
+        await prisma.platformOperatorGrant.update({
+          where: { userId: operatorId },
+          data: { revokedAt: new Date() },
+        });
+        assert.equal(
+          await hasPlatformPermission(freshReader, operatorId, "VIEW_OVERVIEW"),
+          false,
+        );
+      } finally {
+        await prisma.platformOperatorGrant.deleteMany({
+          where: { userId: operatorId },
+        });
+      }
+    },
+  );
   await t.test(
     "billing scan checkpoint resumes and excludes concurrent scans",
     () => exerciseBillingScanCheckpoint(prisma, freshReader, clinicAId),
@@ -5569,6 +5609,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             'patient_lead_activities',
             'patient_leads',
             'patients',
+            'platform_operator_grants',
             'prescription_medicine_catalogue_items',
             'preventive_recalls',
             'sterilisation_cycles',
@@ -5608,7 +5649,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
       assert.equal(
         access.length,
-        72 * 3,
+        73 * 3,
         "Every RLS-protected table must be checked against anon, authenticated, and service_role.",
       );
       for (const table of access) {

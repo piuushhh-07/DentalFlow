@@ -1,8 +1,8 @@
 # Platform administrator access foundation
 
 The protected platform-admin route is a restricted placeholder. It does not
-read clinic records or execute administrative mutations. No database
-permissions, roles or tenant access rules have been changed.
+read clinic records or execute administrative mutations. Tenant access rules
+remain unchanged. The separate operator grant table is server-only.
 
 The server checks a separately configured allowlist of exact Auth user UUIDs
 and an explicit disabled-by-default flag. It verifies the user through
@@ -18,12 +18,13 @@ Before activation:
 - Complete the MFA enrollment and challenge workflow in the application;
   the current increment checks AAL2 but does not implement enrollment or
   challenge screens. Keep the flag disabled.
-- Add durable access grants/revocation and security audit evidence before
+- Review durable grant provisioning and security audit evidence before
   allowing platform data access. Do not rely on token metadata as a grant.
 - Test hosted anonymous, clinic owner, staff, allowlisted AAL1, allowlisted
   AAL2, mismatched, expired and revoked sessions using synthetic accounts.
 - Review factor lifecycle, session revocation and emergency disable
-  procedures. Removing an ID requires deployment of the revised config.
+  procedures. Revoking the database grant blocks subsequent requests; removing
+  an allowlisted ID requires deployment of the revised config.
 - Independently authorize every future platform loader and mutation.
   Provide aggregate-only views initially, no impersonation, no clinical
   records and no unrestricted account or billing changes.
@@ -31,3 +32,20 @@ Before activation:
 This is a foundation, not a completed platform role-management system.
 No account was created, no MFA factor enrolled, no environment configured
 and no production access enabled.
+
+## Durable read-only permission
+
+Every request must pass both the verified identity/MFA gate and a fresh
+database lookup of the exact operator grant. The only supported role is
+VIEWER and the only permission is VIEW_OVERVIEW. The migration enables
+RLS without API policies and revokes all API-role table privileges.
+No client-facing grant or revocation endpoint exists. Provisioning and
+revocation require a separately approved privileged database operation.
+No grant is seeded. The runtime database role must be reviewed for
+read-only access to this table before activation. Revocation affects
+subsequent requests, not work already in progress.
+
+The guarded disposable integration suite exercises missing grants,
+successful lookup, browser denial and immediate subsequent denial after
+revocation. Hosted migration, audit controls, dedicated operator identity
+and MFA acceptance are still required. Do not enable the feature.

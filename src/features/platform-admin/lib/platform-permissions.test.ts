@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { permitsPlatformOperation } from "./platform-permissions";
+
+const grant = {
+  userId: "operator-a",
+  role: "VIEWER",
+  revokedAt: null,
+};
+
+test("platform permission requires a matching unrevoked viewer grant", () => {
+  assert.equal(
+    permitsPlatformOperation("operator-a", grant, "VIEW_OVERVIEW"),
+    true,
+  );
+  assert.equal(
+    permitsPlatformOperation("operator-b", grant, "VIEW_OVERVIEW"),
+    false,
+  );
+  assert.equal(
+    permitsPlatformOperation("operator-a", null, "VIEW_OVERVIEW"),
+    false,
+  );
+  assert.equal(
+    permitsPlatformOperation(
+      "operator-a",
+      { ...grant, revokedAt: new Date() },
+      "VIEW_OVERVIEW",
+    ),
+    false,
+  );
+  for (const role of ["OWNER", "STAFF", "PLATFORM_ADMIN", "UNKNOWN"]) {
+    assert.equal(
+      permitsPlatformOperation(
+        "operator-a",
+        { ...grant, role },
+        "VIEW_OVERVIEW",
+      ),
+      false,
+    );
+  }
+});
