@@ -10,6 +10,7 @@ import {
 } from "@/features/marketing/lib/product-pricing";
 
 import { commercialFeatureGroups } from "../lib/product-features";
+import { registrationInterestHref } from "../lib/registration-interest";
 
 const formatPrice = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -49,6 +50,9 @@ export function PublicPricing({
       <div aria-live="polite" className="mt-8 grid gap-5 lg:grid-cols-3">
         {plans.map((plan) => {
           const amount = annual ? plan.annualAmount : plan.monthlyAmount;
+          const code = annual
+            ? plan.code.replace(/_MONTHLY$/, "_ANNUAL")
+            : plan.code;
           return (
             <article
               className={
@@ -86,9 +90,9 @@ export function PublicPricing({
               </ul>
               <Link
                 className="mt-6 flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
-                href={registrationOpen ? "/register" : "/login"}
+                href={registrationInterestHref(code)}
               >
-                {registrationOpen ? "Create your account" : "Sign in"}
+                {registrationOpen ? "Continue with" : "Explore"} {plan.name}
               </Link>
             </article>
           );
