@@ -1,16 +1,20 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 
 import { registrationCallback } from "@/features/auth/lib/owner-registration";
 import { ProductDemo } from "@/features/marketing/components/product-demo";
 
+import { marketingMetadata } from "@/features/marketing/lib/marketing-seo";
+
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Interactive product tour",
-  description:
+export function generateMetadata() {
+  return marketingMetadata(
+    "/product/demo",
+    "Interactive product tour",
     "Explore a fictional DentalFlow clinic workflow without creating an account.",
-};
+    process.env,
+  );
+}
 
 export default function ProductDemoPage() {
   const registrationOpen = registrationCallback(process.env) !== null;

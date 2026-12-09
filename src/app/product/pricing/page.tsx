@@ -1,16 +1,20 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 
 import { registrationCallback } from "@/features/auth/lib/owner-registration";
 import { PublicPricing } from "@/features/marketing/components/public-pricing";
 
+import { marketingMetadata } from "@/features/marketing/lib/marketing-seo";
+
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Plans and pricing",
-  description:
+export function generateMetadata() {
+  return marketingMetadata(
+    "/product/pricing",
+    "Plans and pricing",
     "Compare DentalFlow monthly and yearly subscription prices, clinic limits and plan-specific capabilities.",
-};
+    process.env,
+  );
+}
 
 export default function ProductPricingPage() {
   const registrationOpen = registrationCallback(process.env) !== null;

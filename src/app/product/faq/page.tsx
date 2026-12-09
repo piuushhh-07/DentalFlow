@@ -1,15 +1,19 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 
 import { registrationCallback } from "@/features/auth/lib/owner-registration";
 
+import { marketingMetadata } from "@/features/marketing/lib/marketing-seo";
+
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Frequently asked questions",
-  description:
+export function generateMetadata() {
+  return marketingMetadata(
+    "/product/faq",
+    "Frequently asked questions",
     "Find answers about DentalFlow clinic setup, plans, trials and data access.",
-};
+    process.env,
+  );
+}
 
 const groups = [
   {

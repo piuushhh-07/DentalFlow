@@ -22,6 +22,7 @@ export const metadata: Metadata = {
   },
   description:
     "A calmer way for Indian dental clinics to manage treatment follow-ups and preventive recalls.",
+  robots: { index: false, follow: false },
   applicationName: "DentalFlow",
   keywords: ["dental clinic", "patient follow-up", "clinic workspace"],
   appleWebApp: {

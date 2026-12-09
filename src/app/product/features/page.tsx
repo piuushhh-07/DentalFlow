@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, HeartHandshake } from "lucide-react";
 
@@ -8,13 +7,18 @@ import {
   coreWorkflows,
 } from "@/features/marketing/lib/product-features";
 
+import { marketingMetadata } from "@/features/marketing/lib/marketing-seo";
+
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Clinic management features",
-  description:
+export function generateMetadata() {
+  return marketingMetadata(
+    "/product/features",
+    "Clinic management features",
     "Explore DentalFlow patient, clinical, scheduling and clinic management workflows, including plan-specific features.",
-};
+    process.env,
+  );
+}
 
 export default function ProductFeaturesPage() {
   const registrationOpen = registrationCallback(process.env) !== null;
