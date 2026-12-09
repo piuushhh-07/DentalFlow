@@ -14,10 +14,10 @@ export function ProductDemo() {
         <p className="font-semibold">Example clinic workspace</p>
         <p className="text-xs text-teal-200">Fictional data only</p>
       </div>
-      <div className="grid lg:grid-cols-[220px_1fr]">
+      <div className="grid min-w-0 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav
           aria-label="Demo workflows"
-          className="flex flex-wrap gap-2 bg-slate-50 p-4 lg:flex-col"
+          className="flex flex-wrap gap-2 bg-slate-50 p-3 sm:p-4 lg:flex-col"
         >
           {demoSteps.map((item, position) => (
             <button
@@ -35,7 +35,7 @@ export function ProductDemo() {
             </button>
           ))}
         </nav>
-        <section className="min-w-0 p-5 sm:p-8">
+        <section className="min-w-0 p-4 sm:p-8">
           <p className="text-xs font-semibold text-teal-800">
             Step {index + 1} of {demoSteps.length}
           </p>
@@ -45,8 +45,13 @@ export function ProductDemo() {
               {step.description}
             </p>
           </div>
-          <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full text-left text-sm">
+          <div
+            aria-label="Scrollable fictional clinic table"
+            className="mt-6 overflow-x-auto rounded-xl border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+            role="region"
+            tabIndex={0}
+          >
+            <table className="w-full min-w-max text-left text-sm">
               <caption className="sr-only">Fictional {step.title} data</caption>
               <thead className="bg-slate-50 text-slate-600">
                 <tr>

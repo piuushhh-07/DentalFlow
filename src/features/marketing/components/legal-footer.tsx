@@ -7,11 +7,11 @@ export function LegalFooter() {
     <footer className="border-t border-slate-200 bg-white">
       <nav
         aria-label="Legal policies"
-        className="mx-auto flex max-w-6xl flex-wrap gap-4 px-5 py-6 text-sm text-slate-600 sm:px-8"
+        className="mx-auto flex max-w-6xl flex-wrap gap-x-4 gap-y-1 px-5 py-6 text-sm text-slate-600 sm:px-8"
       >
         {legalPolicies.map((policy) => (
           <Link
-            className="hover:text-teal-800 hover:underline"
+            className="inline-flex min-h-11 items-center hover:text-teal-800 hover:underline"
             href={"/product/legal/" + policy.slug}
             key={policy.slug}
           >

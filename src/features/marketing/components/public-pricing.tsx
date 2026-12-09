@@ -46,20 +46,20 @@ export function PublicPricing({
           </button>
         ))}
       </div>
-      <div aria-live="polite" className="mt-8 grid gap-5 md:grid-cols-3">
+      <div aria-live="polite" className="mt-8 grid gap-5 lg:grid-cols-3">
         {plans.map((plan) => {
           const amount = annual ? plan.annualAmount : plan.monthlyAmount;
           return (
             <article
               className={
                 plan.name === "Professional"
-                  ? "rounded-2xl border-2 border-teal-600 bg-white p-6"
-                  : "rounded-2xl border border-slate-200 bg-white p-6"
+                  ? "rounded-2xl border-2 border-teal-600 bg-white p-5 sm:p-6"
+                  : "rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
               }
               key={plan.code}
             >
               <h2 className="text-xl font-semibold">{plan.name}</h2>
-              <p className="mt-3 min-h-12 text-sm text-slate-600">
+              <p className="mt-3 text-sm text-slate-600 lg:min-h-12">
                 {plan.description}
               </p>
               <p className="mt-5 text-3xl font-semibold tracking-tight">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, HeartHandshake } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 
 import { registrationCallback } from "@/features/auth/lib/owner-registration";
 import {
@@ -7,6 +7,7 @@ import {
   coreWorkflows,
 } from "@/features/marketing/lib/product-features";
 
+import { MarketingHeader } from "@/features/marketing/components/marketing-header";
 import { marketingMetadata } from "@/features/marketing/lib/marketing-seo";
 
 export const dynamic = "force-dynamic";
@@ -24,33 +25,9 @@ export default function ProductFeaturesPage() {
   const registrationOpen = registrationCallback(process.env) !== null;
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
-      <header className="border-b border-slate-100">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
-          <Link
-            className="flex items-center gap-2 text-lg font-semibold"
-            href="/product"
-          >
-            <HeartHandshake
-              aria-hidden="true"
-              className="size-8 rounded-lg bg-teal-700 p-1.5 text-white"
-            />
-            DentalFlow
-          </Link>
-          <nav
-            aria-label="Product navigation"
-            className="flex flex-wrap gap-4 text-sm font-medium"
-          >
-            <Link href="/product">Overview</Link>
-            <Link href="/product/pricing">Pricing</Link>
-            <Link href="/product/demo">Demo</Link>
-            <Link href="/product/faq">FAQ</Link>
-            <Link href="/product/contact">Contact</Link>
-            <Link href="/login">Sign in</Link>
-          </nav>
-        </div>
-      </header>
-      <main>
+    <div className="bg-white text-slate-900">
+      <MarketingHeader currentPath="/product/features" />
+      <main id="marketing-main" tabIndex={-1}>
         <section className="bg-slate-950 text-white">
           <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-24">
             <p className="text-sm font-semibold text-teal-300">

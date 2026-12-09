@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 
 const fieldClass =
-  "mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600";
+  "mt-2 min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600";
 
 export function SalesEnquiryForm() {
   const [pending, setPending] = useState(false);
@@ -86,7 +86,7 @@ export function SalesEnquiryForm() {
       </div>
       <label className="flex items-start gap-3 text-sm leading-6">
         <input
-          className="mt-1 size-4"
+          className="mt-1 size-5 shrink-0"
           name="consent"
           required
           type="checkbox"
@@ -94,7 +94,7 @@ export function SalesEnquiryForm() {
         <span>I agree to be contacted about this business enquiry.</span>
       </label>
       <button
-        className="min-h-11 rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white disabled:opacity-50"
+        className="min-h-11 w-full rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
         disabled={pending}
         type="submit"
       >
