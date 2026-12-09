@@ -90,6 +90,42 @@ export default async function PlatformReceiptsPage() {
             Neither is an accounting revenue figure or guaranteed renewal.
           </p>
         </section>
+        <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="text-xl font-semibold">Trial conversion</h2>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
+            Trials ending 7 to 37 days ago with stored AutoPay consent. A
+            conversion requires a matching successful payment within seven days
+            after the trial ends. Only retained records are counted.
+          </p>
+          <dl className="mt-5 grid gap-4 sm:grid-cols-3">
+            <div>
+              <dt className="text-sm">Matured trials</dt>
+              <dd>{report.lifecycle.matured.toString()}</dd>
+            </div>
+            <div>
+              <dt className="text-sm">Converted trials</dt>
+              <dd>{report.lifecycle.converted.toString()}</dd>
+            </div>
+            <div>
+              <dt className="text-sm">Recorded conversion rate</dt>
+              <dd>
+                {report.lifecycle.conversion === null
+                  ? "Not available"
+                  : report.lifecycle.conversion.toFixed(1) + "%"}
+              </dd>
+            </div>
+          </dl>
+          <h3 className="mt-6 font-semibold">Recorded paid cancellations</h3>
+          <p className="mt-2">
+            {report.lifecycle.paidCancelledClinics.toString()} clinics
+          </p>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Distinct clinics with retained cancelled subscriptions and earlier
+            successful INR payments in the last 30-day cancellation window.
+            This is not customer churn. Test records may be included, and no
+            provider reconciliation is performed.
+          </p>
+        </section>
       </div>
     </main>
   );
