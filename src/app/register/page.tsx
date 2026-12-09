@@ -10,6 +10,7 @@ import {
   resendOwnerVerification,
 } from "@/features/auth/register-owner-action";
 import { registrationCallback } from "@/features/auth/lib/owner-registration";
+import { registrationInterest } from "@/features/marketing/lib/registration-interest";
 
 export const dynamic = "force-dynamic";
 
@@ -29,9 +30,15 @@ const statusMessages: Record<string, string> = {
 export default async function RegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; plan?: string | string[] }>;
 }) {
-  const { status } = await searchParams;
+  const { status, plan } = await searchParams;
+  const interest = registrationInterest(plan);
+  const price = new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  });
   const message =
     status && Object.prototype.hasOwnProperty.call(statusMessages, status)
       ? statusMessages[status]
@@ -48,6 +55,35 @@ export default async function RegisterPage({
       title={resendMode ? "Verify your email" : "Create your account"}
       description="Register, verify your email and set up your clinic."
     >
+      {!resendMode && status !== "submitted" && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="font-semibold text-slate-900">Your clinic journey</h2>
+          {interest && (
+            <div className="mt-3 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">
+              <p className="font-semibold">{interest.displayName}</p>
+              <p className="mt-1">
+                {price.format(interest.amountMinor / 100)} /{" "}
+                {interest.interval === "YEAR" ? "year" : "month"}
+              </p>
+              <p className="mt-2">
+                Plan of interest only. Confirm your available plan and payment
+                terms after clinic setup. No subscription is activated here.
+              </p>
+            </div>
+          )}
+          <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-slate-600">
+            <li>Create and verify your account.</li>
+            <li>Register your clinic.</li>
+            <li>Confirm your subscription in Billing.</li>
+          </ol>
+          <Link
+            className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-teal-800 underline"
+            href="/product/pricing"
+          >
+            {interest ? "Compare other plans" : "Compare plans"}
+          </Link>
+        </section>
+      )}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         {message && (
           <p

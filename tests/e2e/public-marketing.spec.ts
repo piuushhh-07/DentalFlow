@@ -51,3 +51,26 @@ test("desktop navigation exposes the current page", async ({ page }) => {
     "page",
   );
 });
+
+test("yearly plan interest reaches registration without activating checkout", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/product/pricing");
+  await page.getByRole("button", { name: "Yearly" }).click();
+  await page.getByRole("link", { name: "Explore Professional" }).click();
+  await expect(page).toHaveURL(/\/register\?plan=PROFESSIONAL_ANNUAL$/);
+  await expect(
+    page.getByText("Plan of interest only.", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("New clinic registration is not open yet."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Create account" }),
+  ).toHaveCount(0);
+  await page.goto("/register?plan=INVALID");
+  await expect(
+    page.getByText("Plan of interest only.", { exact: false }),
+  ).toHaveCount(0);
+});
