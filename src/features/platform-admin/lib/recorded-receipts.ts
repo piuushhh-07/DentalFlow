@@ -32,9 +32,8 @@ export async function readRecordedReceipts(
   asOf = new Date(),
 ) {
   const { start, end } = receiptWindow(asOf);
-  const rows = await db.$queryRaw<
-    Array<{ count: bigint; amountMinor: bigint }>
-  >`
+  type ReceiptRow = { count: bigint; amountMinor: bigint };
+  const rows = await db.$queryRaw<ReceiptRow[]>`
     SELECT count(*) AS count,
            COALESCE(sum("amountMinor"), 0)::bigint AS "amountMinor"
     FROM public.billing_payments
