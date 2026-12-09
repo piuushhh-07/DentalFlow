@@ -121,9 +121,9 @@ export default async function PlatformReceiptsPage() {
           </p>
           <p className="mt-2 text-sm leading-6 text-slate-600">
             Distinct clinics with retained cancelled subscriptions and earlier
-            successful INR payments in the last 30-day cancellation window.
-            This is not customer churn. Test records may be included, and no
-            provider reconciliation is performed.
+            successful INR payments in the last 30-day cancellation window. This
+            is not customer churn. Test records may be included, and no provider
+            reconciliation is performed.
           </p>
         </section>
       </div>

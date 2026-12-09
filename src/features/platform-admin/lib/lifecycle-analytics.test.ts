@@ -29,9 +29,7 @@ test("conversion rounds safely and has no rate without an eligible cohort", () =
     }).conversion,
     66.7,
   );
-  assert.throws(() =>
-    summarizeLifecycle({ ...empty, converted: BigInt(1) }),
-  );
+  assert.throws(() => summarizeLifecycle({ ...empty, converted: BigInt(1) }));
   assert.throws(() =>
     summarizeLifecycle({ ...empty, paidCancelledClinics: BigInt(-1) }),
   );

@@ -31,8 +31,7 @@ export function summarizeLifecycle(row: LifecycleRow) {
     row.matured === BigInt(0)
       ? null
       : (row.converted * BigInt(1000) + row.matured / BigInt(2)) / row.matured;
-  const conversion =
-    percentTenths === null ? null : Number(percentTenths) / 10;
+  const conversion = percentTenths === null ? null : Number(percentTenths) / 10;
   return { ...row, conversion };
 }
 
