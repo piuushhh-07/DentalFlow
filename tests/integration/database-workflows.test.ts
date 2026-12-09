@@ -40,6 +40,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createPrismaClient } from "@/lib/db/prisma-client";
 import { hasPlatformPermission } from "@/features/platform-admin/lib/platform-permissions";
 import { readPlatformOverview } from "@/features/platform-admin/lib/overview-repository";
+import { readRecordedReceipts } from "@/features/platform-admin/lib/recorded-receipts";
 import {
   clinicDirectoryFilters,
   readClinicDirectory,
@@ -1900,6 +1901,11 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             paidAt: trialStartedAt,
           },
         });
+
+        const receiptsAsOf = new Date(trialStartedAt.getTime() + 1);
+        const receipts = await readRecordedReceipts(freshReader, receiptsAsOf);
+        assert.ok(receipts.amountMinor >= BigInt(50000));
+        assert.ok(receipts.count >= BigInt(1));
 
         const submit = async (
           eventType: string,

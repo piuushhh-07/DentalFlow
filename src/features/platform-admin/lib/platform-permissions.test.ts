@@ -60,3 +60,22 @@ test("clinic directory requires a matching unrevoked viewer grant", () => {
     false,
   );
 });
+
+test("recorded receipts require a matching unrevoked operator grant", () => {
+  assert.equal(
+    permitsPlatformOperation("operator-a", grant, "VIEW_RECORDED_RECEIPTS"),
+    true,
+  );
+  assert.equal(
+    permitsPlatformOperation("operator-b", grant, "VIEW_RECORDED_RECEIPTS"),
+    false,
+  );
+  assert.equal(
+    permitsPlatformOperation(
+      "operator-a",
+      { ...grant, revokedAt: new Date() },
+      "VIEW_RECORDED_RECEIPTS",
+    ),
+    false,
+  );
+});
