@@ -662,10 +662,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             },
           });
           const paid = await readRecurringEstimates(tx, now);
-          assert.equal(
-            paid.annualMinor - baseline.annualMinor,
-            BigInt(598800),
-          );
+          assert.equal(paid.annualMinor - baseline.annualMinor, BigInt(598800));
           await tx.clinicSubscription.update({
             where: { id: subscription.id },
             data: { cancelAtPeriodEnd: true },

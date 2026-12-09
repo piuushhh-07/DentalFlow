@@ -53,7 +53,9 @@ export default async function PlatformReceiptsPage() {
           separation and provider reconciliation are not included.
         </p>
         <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="text-xl font-semibold">Estimated recurring run rate</h2>
+          <h2 className="text-xl font-semibold">
+            Estimated recurring run rate
+          </h2>
           <p className="mt-3 text-sm leading-6 text-slate-600">
             Includes active subscriptions with matching stored payment evidence.
             Excludes expired periods, scheduled cancellations and unpaid trials.
