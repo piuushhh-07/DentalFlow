@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { clinicDirectoryFilters, clinicDirectoryHref } from "./clinic-directory";
+import {
+  clinicDirectoryFilters,
+  clinicDirectoryHref,
+} from "./clinic-directory";
 
 test("clinic directory restricts filters and bounds pages", () => {
   assert.deepEqual(

@@ -35,7 +35,10 @@ export default async function PlatformAdminPage() {
           <p className="mt-3 text-sm leading-6 text-slate-300">
             Verified operator · MFA required · Read-only access
           </p>
-          <nav aria-label="Platform navigation" className="mt-5 flex flex-wrap gap-3">
+          <nav
+            aria-label="Platform navigation"
+            className="mt-5 flex flex-wrap gap-3"
+          >
             <Link
               aria-current="page"
               className="inline-flex min-h-11 items-center rounded-lg bg-slate-800 px-4 text-sm font-medium"

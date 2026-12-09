@@ -4,7 +4,10 @@ import { notFound } from "next/navigation";
 
 import { prisma } from "@/lib/db/prisma";
 
-import { clinicDirectoryFilters, readClinicDirectory } from "./clinic-directory";
+import {
+  clinicDirectoryFilters,
+  readClinicDirectory,
+} from "./clinic-directory";
 import { requirePlatformAdmin } from "./server-auth";
 
 export async function loadClinicDirectory(

@@ -54,7 +54,8 @@ export default async function ClinicDirectoryPage({
       <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
         <p className="text-sm leading-6 text-slate-600">
           Read-only clinic registration details and latest stored subscription
-          status. This view does not verify paid access or expose patient records.
+          status. This view does not verify paid access or expose patient
+          records.
         </p>
         <form
           action="/platform-admin/clinics"
