@@ -47,7 +47,9 @@ export function summarizePlatformOverview(
 
 // Aggregate only. The latest record uses the same ordering as clinic billing.
 // No clinic IDs, provider IDs, contact details or clinical data leave SQL.
-export async function readPlatformOverview(db: Pick<PrismaClient, "$queryRaw">) {
+export async function readPlatformOverview(
+  db: Pick<PrismaClient, "$queryRaw">,
+) {
   const rows = await db.$queryRaw<Array<{ status: string; count: bigint }>>`
     SELECT COALESCE(latest.status::text, 'NO_SUBSCRIPTION') AS status,
            count(*) AS count

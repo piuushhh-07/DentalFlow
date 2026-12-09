@@ -70,9 +70,9 @@ export default async function PlatformAdminPage() {
           </h2>
           <p className="mt-3 text-sm leading-6 text-slate-600">
             Each existing clinic is counted once using its latest stored
-            subscription record. Statuses are not verified live with the
-            payment provider and do not establish paid access or revenue.
-            Test or demonstration clinics may be included.
+            subscription record. Statuses are not verified live with the payment
+            provider and do not establish paid access or revenue. Test or
+            demonstration clinics may be included.
           </p>
           <dl className="mt-5 divide-y divide-slate-100">
             {Object.entries(counts).map(([status, count]) => (
