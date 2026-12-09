@@ -12,8 +12,7 @@ import { requirePlatformAdmin } from "./server-auth";
 export async function loadRecordedReceipts() {
   const allowed = receiptOperatorIds(process.env);
   if (allowed.length === 0) notFound();
-  const admin = await requirePlatformAdmin("VIEW_RECORDED_RECEIPTS");
-  if (!allowed.includes(admin.userId)) notFound();
+  await requirePlatformAdmin("VIEW_RECORDED_RECEIPTS", allowed);
   const asOf = new Date();
   const [receipts, estimates, lifecycle] = await Promise.all([
     readRecordedReceipts(prisma, asOf),
