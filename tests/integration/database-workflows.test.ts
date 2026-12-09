@@ -41,6 +41,7 @@ import { createPrismaClient } from "@/lib/db/prisma-client";
 import { hasPlatformPermission } from "@/features/platform-admin/lib/platform-permissions";
 import { readPlatformOverview } from "@/features/platform-admin/lib/overview-repository";
 import { readRecordedReceipts } from "@/features/platform-admin/lib/recorded-receipts";
+import { readRecurringEstimates } from "@/features/platform-admin/lib/recurring-estimates";
 import {
   clinicDirectoryFilters,
   readClinicDirectory,
@@ -602,6 +603,76 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         clinicDirectoryFilters({ q: "' OR 1=1 --" }),
       );
       assert.equal(literal.rows.length, 0);
+    },
+  );
+  await t.test(
+    "recurring estimates require current matching payment",
+    async () => {
+      const now = new Date();
+      const start = new Date(now.getTime() - 60_000);
+      const end = new Date(now.getTime() + 60_000);
+      const rollback = new Error("Rollback recurring estimate fixture.");
+      await assert.rejects(
+        prisma.$transaction(async (tx) => {
+          const baseline = await readRecurringEstimates(tx, now);
+          const subscription = await tx.clinicSubscription.findFirstOrThrow({
+            where: { clinicId: clinicAId },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          });
+          const max = await tx.billingPlanVersion.aggregate({
+            where: { code: "STARTER_MONTHLY" },
+            _max: { version: true },
+          });
+          const plan = await tx.billingPlanVersion.create({
+            data: {
+              code: "STARTER_MONTHLY",
+              version: (max._max.version ?? 0) + 1,
+              displayName: "Synthetic recurring estimate",
+              currency: "INR",
+              amountMinor: 49900,
+              interval: BillingInterval.MONTH,
+              intervalCount: 1,
+              totalBillingCycles: 12,
+              entitlements: {},
+            },
+          });
+          await tx.clinicSubscription.update({
+            where: { id: subscription.id },
+            data: {
+              planVersionId: plan.id,
+              status: BillingSubscriptionStatus.ACTIVE,
+              providerSubscriptionId: "sub_" + randomUUID(),
+              currentPeriodStart: start,
+              currentPeriodEnd: end,
+              cancelAtPeriodEnd: false,
+              cancelledAt: null,
+            },
+          });
+          const unpaid = await readRecurringEstimates(tx, now);
+          assert.equal(unpaid.annualMinor, baseline.annualMinor);
+          await tx.billingPayment.create({
+            data: {
+              clinicId: clinicAId,
+              subscriptionId: subscription.id,
+              providerPaymentId: "pay_" + randomUUID(),
+              amountMinor: 49900,
+              currency: "INR",
+              status: BillingPaymentStatus.SUCCEEDED,
+              paidAt: start,
+            },
+          });
+          const paid = await readRecurringEstimates(tx, now);
+          assert.equal(paid.annualMinor - baseline.annualMinor, BigInt(598800));
+          await tx.clinicSubscription.update({
+            where: { id: subscription.id },
+            data: { cancelAtPeriodEnd: true },
+          });
+          const cancelled = await readRecurringEstimates(tx, now);
+          assert.equal(cancelled.annualMinor, baseline.annualMinor);
+          throw rollback;
+        }),
+        (error) => error === rollback,
+      );
     },
   );
   await t.test(
