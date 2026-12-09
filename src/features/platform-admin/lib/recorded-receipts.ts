@@ -4,9 +4,10 @@ import { platformAdminIds } from "./authorization";
 
 export function receiptOperatorIds(env: Record<string, string | undefined>) {
   if (env.DENTALFLOW_PLATFORM_RECEIPTS_ENABLED !== "true") return [];
+  const ids = env.DENTALFLOW_PLATFORM_RECEIPTS_USER_IDS;
   return platformAdminIds({
     DENTALFLOW_PLATFORM_ADMIN_ENABLED: env.DENTALFLOW_PLATFORM_ADMIN_ENABLED,
-    DENTALFLOW_PLATFORM_ADMIN_USER_IDS: env.DENTALFLOW_PLATFORM_RECEIPTS_USER_IDS,
+    DENTALFLOW_PLATFORM_ADMIN_USER_IDS: ids,
   });
 }
 
