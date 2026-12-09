@@ -12,7 +12,7 @@ export function platformAdminIds(env: Environment): readonly string[] {
   if (!values.every((value) => userIdSchema.safeParse(value).success)) {
     return [];
   }
-  return [...new Set(values)];
+  return Array.from(new Set(values));
 }
 
 type VerifiedIdentity = {
