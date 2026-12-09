@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { registrationCallback } from "@/features/auth/lib/owner-registration";
 
+import { MarketingHeader } from "@/features/marketing/components/marketing-header";
 import { marketingMetadata } from "@/features/marketing/lib/marketing-seo";
 
 export const dynamic = "force-dynamic";
@@ -92,25 +93,9 @@ export default function ProductFaqPage() {
   const registrationOpen = registrationCallback(process.env) !== null;
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
-      <header className="border-b border-slate-100">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
-          <Link className="text-lg font-semibold" href="/product">
-            DentalFlow
-          </Link>
-          <nav
-            aria-label="Product navigation"
-            className="flex flex-wrap gap-4 text-sm font-medium"
-          >
-            <Link href="/product/features">Features</Link>
-            <Link href="/product/pricing">Pricing</Link>
-            <Link href="/product/demo">Demo</Link>
-            <Link href="/product/contact">Contact</Link>
-            <Link href="/login">Sign in</Link>
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto max-w-4xl px-5 py-14 sm:px-8 sm:py-20">
+    <div className="bg-white text-slate-900">
+      <MarketingHeader currentPath="/product/faq" />
+      <main className="mx-auto max-w-4xl px-5 py-14 sm:px-8 sm:py-20" id="marketing-main" tabIndex={-1}>
         <p className="text-sm font-semibold text-teal-800">DentalFlow FAQ</p>
         <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
           Frequently asked questions
@@ -124,7 +109,7 @@ export default function ProductFaqPage() {
             <div className="mt-4 divide-y divide-slate-200 rounded-2xl border border-slate-200">
               {group.items.map((item) => (
                 <details className="p-5" key={item.question}>
-                  <summary className="cursor-pointer font-medium text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
+                  <summary className="min-h-11 cursor-pointer font-medium text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
                     {item.question}
                   </summary>
                   <p className="mt-3 text-sm leading-7 text-slate-600">

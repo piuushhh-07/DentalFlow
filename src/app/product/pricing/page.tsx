@@ -1,8 +1,7 @@
-import Link from "next/link";
-
 import { registrationCallback } from "@/features/auth/lib/owner-registration";
 import { PublicPricing } from "@/features/marketing/components/public-pricing";
 
+import { MarketingHeader } from "@/features/marketing/components/marketing-header";
 import { marketingMetadata } from "@/features/marketing/lib/marketing-seo";
 
 export const dynamic = "force-dynamic";
@@ -20,26 +19,9 @@ export default function ProductPricingPage() {
   const registrationOpen = registrationCallback(process.env) !== null;
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
-      <header className="border-b border-slate-100">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
-          <Link className="text-lg font-semibold" href="/product">
-            DentalFlow
-          </Link>
-          <nav
-            aria-label="Product navigation"
-            className="flex flex-wrap gap-4 text-sm font-medium"
-          >
-            <Link href="/product">Overview</Link>
-            <Link href="/product/features">Features</Link>
-            <Link href="/product/demo">Demo</Link>
-            <Link href="/product/faq">FAQ</Link>
-            <Link href="/product/contact">Contact</Link>
-            <Link href="/login">Sign in</Link>
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-20">
+    <div className="bg-white text-slate-900">
+      <MarketingHeader currentPath="/product/pricing" />
+      <main className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-20" id="marketing-main" tabIndex={-1}>
         <div className="text-center">
           <p className="text-sm font-semibold text-teal-800">
             Plans and pricing

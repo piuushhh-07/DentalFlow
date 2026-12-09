@@ -3,6 +3,7 @@ import Link from "next/link";
 import { registrationCallback } from "@/features/auth/lib/owner-registration";
 import { ProductDemo } from "@/features/marketing/components/product-demo";
 
+import { MarketingHeader } from "@/features/marketing/components/marketing-header";
 import { marketingMetadata } from "@/features/marketing/lib/marketing-seo";
 
 export const dynamic = "force-dynamic";
@@ -20,25 +21,9 @@ export default function ProductDemoPage() {
   const registrationOpen = registrationCallback(process.env) !== null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
-          <Link className="text-lg font-semibold" href="/product">
-            DentalFlow
-          </Link>
-          <nav
-            aria-label="Product navigation"
-            className="flex flex-wrap gap-4 text-sm font-medium"
-          >
-            <Link href="/product/features">Features</Link>
-            <Link href="/product/pricing">Pricing</Link>
-            <Link href="/product/faq">FAQ</Link>
-            <Link href="/product/contact">Contact</Link>
-            <Link href="/login">Sign in</Link>
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
+    <div className="bg-slate-50 text-slate-900">
+      <MarketingHeader currentPath="/product/demo" />
+      <main className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16" id="marketing-main" tabIndex={-1}>
         <p className="text-sm font-semibold text-teal-800">
           Interactive product tour
         </p>

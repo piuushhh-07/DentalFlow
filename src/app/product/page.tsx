@@ -3,7 +3,6 @@ import {
   ArrowRight,
   CalendarDays,
   ClipboardCheck,
-  HeartHandshake,
   Receipt,
   Users,
 } from "lucide-react";
@@ -11,6 +10,7 @@ import {
 import { registrationCallback } from "@/features/auth/lib/owner-registration";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "@/features/billing/lib/billing-commercial-plans";
 
+import { MarketingHeader } from "@/features/marketing/components/marketing-header";
 import { marketingMetadata } from "@/features/marketing/lib/marketing-seo";
 
 export const dynamic = "force-dynamic";
@@ -64,45 +64,9 @@ export default function ProductPage() {
   });
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
-      <header className="border-b border-slate-100">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
-          <Link
-            className="flex items-center gap-2 text-lg font-semibold"
-            href="/product"
-          >
-            <HeartHandshake
-              aria-hidden="true"
-              className="size-8 rounded-lg bg-teal-700 p-1.5 text-white"
-            />
-            DentalFlow
-          </Link>
-          <nav
-            aria-label="Product navigation"
-            className="flex flex-wrap items-center gap-4 text-sm font-medium"
-          >
-            <Link className="hover:text-teal-800" href="/product/features">
-              Features
-            </Link>
-            <Link className="hover:text-teal-800" href="/product/pricing">
-              Pricing
-            </Link>
-            <Link className="hover:text-teal-800" href="/product/demo">
-              Demo
-            </Link>
-            <Link className="hover:text-teal-800" href="/product/faq">
-              FAQ
-            </Link>
-            <Link className="hover:text-teal-800" href="/product/contact">
-              Contact
-            </Link>
-            <Link className="hover:text-teal-800" href="/login">
-              Sign in
-            </Link>
-          </nav>
-        </div>
-      </header>
-      <main>
+    <div className="bg-white text-slate-900">
+      <MarketingHeader currentPath="/product" />
+      <main id="marketing-main" tabIndex={-1}>
         <section className="bg-slate-950 text-white">
           <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-2 lg:items-center">
             <div>
