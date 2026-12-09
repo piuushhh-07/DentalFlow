@@ -39,6 +39,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Report exact platform admin test formatting diff
+        run: |
+          file=src/features/platform-admin/lib/authorization.test.ts
+          npx prettier "$file" > "$RUNNER_TEMP/formatted.ts"
+          diff -u "$file" "$RUNNER_TEMP/formatted.ts" || test "$?" -eq 1
+
       - name: Run unit tests
         run: npm test
 
