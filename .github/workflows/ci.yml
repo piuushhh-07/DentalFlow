@@ -69,7 +69,11 @@ jobs:
           fi
 
           mapfile -t FILES <<< "$CHANGED_FILES"
-          npx prettier --check "${FILES[@]}"
+          if ! npx prettier --check "${FILES[@]}"; then
+            npx prettier --write src/app/platform-admin/receipts/page.tsx tests/integration/database-workflows.test.ts
+            git diff -- src/app/platform-admin/receipts/page.tsx tests/integration/database-workflows.test.ts
+            exit 1
+          fi
 
       - name: Build
         run: npm run build
