@@ -5,13 +5,17 @@ import { readNotificationCentre } from "./notification-centre";
 
 type Identity = Parameters<typeof readNotificationCentre>[1];
 type Options = Parameters<typeof readNotificationCentre>[2];
-type Event = Awaited<ReturnType<typeof readNotificationCentre>>["events"][number];
+type Event = Awaited<
+  ReturnType<typeof readNotificationCentre>
+>["events"][number];
 
 export const receiptSelection = z.union([
   z.literal("all"),
-  z.string().regex(
-    /^(payment|support):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
-  ),
+  z
+    .string()
+    .regex(
+      /^(payment|support):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    ),
 ]);
 
 export function notificationReceiptsEnabled(

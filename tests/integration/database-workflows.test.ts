@@ -943,7 +943,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           role: "OWNER",
         };
         const event = notifications.events.find(
-          (entry) => entry.section === "support" && entry.detail.includes(ticket.id),
+          (entry) =>
+            entry.section === "support" && entry.detail.includes(ticket.id),
         )!;
         assert.equal(
           await markNotificationReceipts(tx, identity, event.key, options),
@@ -961,7 +962,11 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         assert.ok(reads?.has(event.key));
         assert.equal(
           await tx.notificationReadReceipt.count({
-            where: { clinicId: clinicAId, userId: userAId, eventKey: event.key },
+            where: {
+              clinicId: clinicAId,
+              userId: userAId,
+              eventKey: event.key,
+            },
           }),
           1,
         );
