@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { openReviewedStagingLogin } from "./reviewed-staging-login";
+import {
+  openReviewedStagingLogin,
+  reviewedStagingOrigin,
+} from "./reviewed-staging-login";
 
 const ownerEmail = process.env.E2E_OWNER_EMAIL;
 const ownerPassword = process.env.E2E_OWNER_PASSWORD;
@@ -49,7 +52,9 @@ async function openFirstPatient(page: Page, clinicId: string) {
   expect(href).toBe(patientPath);
 
   await patientLink.click();
-  await expect(page).toHaveURL((url) => url.pathname === patientPath);
+  await expect(page).toHaveURL(
+    new URL(patientPath, reviewedStagingOrigin(process.env)).href,
+  );
   await expect(
     page.getByRole("link", { name: "Back to patients", exact: true }),
   ).toHaveAttribute("href", listPath);
@@ -75,7 +80,9 @@ test("clinic OWNER can export a patient record as a private JSON attachment", as
   await expect(exportLink).toBeVisible();
   await expect(exportLink).toHaveAttribute("href", exportPath);
 
-  const response = await page.request.get(exportPath);
+  const exportUrl = new URL(exportPath, reviewedStagingOrigin(process.env));
+  const response = await page.request.get(exportUrl.href, { maxRedirects: 0 });
+  expect(response.url()).toBe(exportUrl.href);
   expect(response.status()).toBe(200);
   expect(response.headers()["cache-control"]).toContain("no-store");
   expect(response.headers()["content-disposition"]).toContain("attachment");
@@ -102,7 +109,9 @@ test("clinic STAFF cannot export patient data through a direct request", async (
     page.getByRole("link", { name: "Export patient data", exact: true }),
   ).toHaveCount(0);
 
-  const response = await page.request.get(exportPath);
+  const exportUrl = new URL(exportPath, reviewedStagingOrigin(process.env));
+  const response = await page.request.get(exportUrl.href, { maxRedirects: 0 });
+  expect(response.url()).toBe(exportUrl.href);
   expect(response.status()).toBe(403);
   expect(await response.json()).toEqual({
     error: "Owner access is required.",
