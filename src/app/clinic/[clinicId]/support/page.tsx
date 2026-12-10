@@ -140,14 +140,22 @@ export default async function ClinicSupportPage({
               Choose a category and priority. Do not submit patient information.
               Tickets are not monitored for medical emergencies.
             </p>
-            {message && <p role="status" className="text-sm">{message}</p>}
+            {message && (
+              <p role="status" className="text-sm">
+                {message}
+              </p>
+            )}
             <form
               action={submitSupportTicket.bind(null, membership.clinicId)}
               className="grid gap-3 sm:grid-cols-2"
             >
               <label className="grid gap-1 text-sm">
                 Category
-                <select name="category" required className="rounded-md border p-2">
+                <select
+                  name="category"
+                  required
+                  className="rounded-md border p-2"
+                >
                   <option value="ACCOUNT">Account</option>
                   <option value="SUBSCRIPTION">Subscription</option>
                   <option value="WORKSPACE">Workspace</option>
@@ -156,7 +164,11 @@ export default async function ClinicSupportPage({
               </label>
               <label className="grid gap-1 text-sm">
                 Priority
-                <select name="priority" required className="rounded-md border p-2">
+                <select
+                  name="priority"
+                  required
+                  className="rounded-md border p-2"
+                >
                   <option value="NORMAL">Normal</option>
                   <option value="HIGH">High</option>
                 </select>
@@ -170,7 +182,9 @@ export default async function ClinicSupportPage({
             </form>
             <h3 className="font-semibold">Your latest 50 tickets</h3>
             {tickets.length === 0 ? (
-              <p className="text-sm text-slate-600">No tickets submitted yet.</p>
+              <p className="text-sm text-slate-600">
+                No tickets submitted yet.
+              </p>
             ) : (
               <ul className="divide-y divide-slate-200">
                 {tickets.map((ticket) => (
@@ -182,9 +196,11 @@ export default async function ClinicSupportPage({
                       Reference: {ticket.id}
                     </p>
                     <p className="text-xs text-slate-600">
-                      {ticket.priority} · {ticket.createdAt.toLocaleString("en-IN", {
+                      {ticket.priority} ·{" "}
+                      {ticket.createdAt.toLocaleString("en-IN", {
                         timeZone: "Asia/Kolkata",
-                      })} IST
+                      })}{" "}
+                      IST
                     </p>
                   </li>
                 ))}
@@ -198,9 +214,8 @@ export default async function ClinicSupportPage({
             {tickets === null
               ? "In-app ticket submission is not available yet. "
               : "Ticket submission does not guarantee a response time. "}
-            Use your existing approved support channel, if provided. Do not
-            send patient records, clinical details, payment credentials or
-            passwords.
+            Use your existing approved support channel, if provided. Do not send
+            patient records, clinical details, payment credentials or passwords.
           </p>
         </section>
       </div>

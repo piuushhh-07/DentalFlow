@@ -21,6 +21,12 @@ test("support intake accepts only structured categories and priorities", () => {
 
 test("ticket intake remains disabled unless explicitly enabled", () => {
   assert.equal(supportTicketsEnabled({}), false);
-  assert.equal(supportTicketsEnabled({ DENTALFLOW_SUPPORT_TICKETS_ENABLED: "1" }), false);
-  assert.equal(supportTicketsEnabled({ DENTALFLOW_SUPPORT_TICKETS_ENABLED: "true" }), true);
+  assert.equal(
+    supportTicketsEnabled({ DENTALFLOW_SUPPORT_TICKETS_ENABLED: "1" }),
+    false,
+  );
+  assert.equal(
+    supportTicketsEnabled({ DENTALFLOW_SUPPORT_TICKETS_ENABLED: "true" }),
+    true,
+  );
 });

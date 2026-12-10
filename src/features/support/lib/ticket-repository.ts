@@ -1,6 +1,9 @@
 import { Prisma } from "@prisma/client";
 
-import { supportTicketInput, type SupportTicketInput } from "./ticket-validation";
+import {
+  supportTicketInput,
+  type SupportTicketInput,
+} from "./ticket-validation";
 
 export function supportTicketsEnabled(env: Record<string, string | undefined>) {
   return env.DENTALFLOW_SUPPORT_TICKETS_ENABLED === "true";
