@@ -1,12 +1,10 @@
 import { z } from "zod";
 
-export const registrationSchema = z
-  .object({
-    email: z.string().trim().email().max(254),
-    password: z.string().min(12).max(72),
-    confirmation: z.string().max(72),
-  })
-  .refine((value) => value.password === value.confirmation);
+import { newPasswordSchema } from "./password-policy";
+
+export const registrationSchema = newPasswordSchema.safeExtend({
+  email: z.string().trim().email().max(254),
+});
 
 export function registrationCallback(env: Record<string, string | undefined>) {
   if (env.DENTALFLOW_OWNER_SIGNUP_ENABLED !== "true") return null;
@@ -37,13 +35,13 @@ export const verificationEmailSchema = z
 
 export function verificationResendOutcome(
   error: { status?: number; code?: string } | null,
-): "resend-submitted" | "rate-limited" {
+): "resend-submitted" | "resend-rate-limited" {
   if (
     error?.status === 429 ||
     error?.code === "over_email_send_rate_limit" ||
     error?.code === "over_request_rate_limit"
   ) {
-    return "rate-limited";
+    return "resend-rate-limited";
   }
   // Identical responses for unknown, confirmed and unconfirmed accounts.
   return "resend-submitted";

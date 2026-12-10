@@ -42,6 +42,20 @@ test("reset validates token and matching passwords before verification", () => {
   );
 });
 
+test("reset keeps the shared UTF-8 byte limit for new passwords", () => {
+  const password = "क".repeat(24);
+  const fields = { token: "a".repeat(64), password, confirmation: password };
+  assert.ok(resetPasswordSchema.safeParse(fields).success);
+  assert.equal(
+    resetPasswordSchema.safeParse({
+      ...fields,
+      password: `${password}a`,
+      confirmation: `${password}a`,
+    }).success,
+    false,
+  );
+});
+
 test("a failed recovery verification cannot update a password", async () => {
   const result = await completePasswordRecovery(
     {

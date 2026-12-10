@@ -7,6 +7,10 @@ import {
 } from "@/features/auth/components/auth-form-controls";
 import { resetRecoveredPassword } from "@/features/auth/password-recovery-actions";
 import {
+  PASSWORD_MAX_BYTES,
+  PASSWORD_MIN_LENGTH,
+} from "@/features/auth/lib/password-policy";
+import {
   recoveryTokenSchema,
   recoveryUrl,
 } from "@/features/auth/lib/password-recovery";
@@ -38,19 +42,21 @@ export default async function ResetPasswordPage({
               name="password"
               label="New password"
               autoComplete="new-password"
-              minLength={12}
-              maxLength={72}
+              minLength={PASSWORD_MIN_LENGTH}
+              maxLength={PASSWORD_MAX_BYTES}
             />
             <AuthPasswordInput
               id="confirmation"
               name="confirmation"
               label="Confirm new password"
               autoComplete="new-password"
-              minLength={12}
-              maxLength={72}
+              minLength={PASSWORD_MIN_LENGTH}
+              maxLength={PASSWORD_MAX_BYTES}
             />
             <p className="text-xs text-slate-600">
-              Use at least 12 characters. You will need to sign in again.
+              Use at least {PASSWORD_MIN_LENGTH} characters and up to{" "}
+              {PASSWORD_MAX_BYTES} bytes. Some characters use more than one
+              byte. You will need to sign in again.
             </p>
             <AuthSubmitButton
               label="Reset password"

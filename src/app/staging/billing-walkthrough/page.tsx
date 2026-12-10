@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "@/features/billing/lib/billing-commercial-plans";
-import { isStagingBillingTarget } from "@/features/billing/lib/staging-webhook-target";
+import {
+  isStagingBillingTarget,
+  STAGING_BILLING_VERIFIED_MARKER,
+} from "@/features/billing/lib/staging-webhook-target";
 import { Walkthrough } from "./walkthrough";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +29,7 @@ export default function BillingWalkthroughPage() {
       <div className="mx-auto max-w-4xl space-y-8">
         <header className="space-y-3">
           <p className="text-sm font-semibold text-teal-800">
-            DentalFlow staging — isolated database target verified
+            {STAGING_BILLING_VERIFIED_MARKER}
           </p>
           <h1 className="text-4xl font-semibold tracking-tight">
             Billing walkthrough

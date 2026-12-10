@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { newPasswordSchema } from "./password-policy";
+
 export function recoveryUrl(env: Record<string, string | undefined>) {
   if (env.DENTALFLOW_PASSWORD_RECOVERY_ENABLED !== "true") return null;
   try {
@@ -22,14 +24,9 @@ export function recoveryUrl(env: Record<string, string | undefined>) {
 
 export const recoveryTokenSchema = z.string().regex(/^[a-zA-Z0-9_-]{32,256}$/);
 
-export const resetPasswordSchema = z
-  .object({
-    token: recoveryTokenSchema,
-    password: z.string().min(12).max(72),
-    confirmation: z.string().max(72),
-  })
-  .refine((value) => value.password === value.confirmation)
-  .refine((value) => Buffer.byteLength(value.password, "utf8") <= 72);
+export const resetPasswordSchema = newPasswordSchema.safeExtend({
+  token: recoveryTokenSchema,
+});
 
 type RecoveryOperations = {
   verify: (token: string) => Promise<boolean>;
