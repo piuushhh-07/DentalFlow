@@ -139,6 +139,12 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
             >
               Switch clinic
             </Link>
+            <Link
+              href={`/clinic/${membership.clinicId}/support`}
+              className="ml-4 inline-block text-sm font-medium text-teal-800 underline"
+            >
+              Help centre
+            </Link>
           </div>
           {portal}
         </main>
@@ -187,6 +193,12 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
             View billing notifications
           </Link>
         )}
+        <Link
+          href={`/clinic/${membership.clinicId}/support`}
+          className="mb-5 block text-sm font-medium text-teal-800 underline"
+        >
+          Help with your subscription
+        </Link>
         {reminder && <BillingReminder reminder={reminder} />}
         {portal}
       </div>

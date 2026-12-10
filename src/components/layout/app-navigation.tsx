@@ -46,6 +46,7 @@ const navigationGroups = [
       { label: "Team", icon: UserRoundPlus, href: "settings/staff" },
       { label: "Leave", icon: CalendarClock, href: "hr/leave" },
       { label: "Branches", icon: Building2, href: "branches" },
+      { label: "Help centre", icon: MessageCircle, href: "support" },
     ],
   },
 ];
@@ -72,7 +73,8 @@ type AppNavigationProps = Readonly<{
     | "finance"
     | "team"
     | "leave"
-    | "branches";
+    | "branches"
+    | "support";
 }>;
 
 export function AppNavigation({
@@ -122,7 +124,8 @@ export function AppNavigation({
                 (label === "Finance" && activeSection === "finance") ||
                 (label === "Team" && activeSection === "team") ||
                 (label === "Leave" && activeSection === "leave") ||
-                (label === "Branches" && activeSection === "branches");
+                (label === "Branches" && activeSection === "branches") ||
+                (label === "Help centre" && activeSection === "support");
 
               const destination =
                 label === "Recalls"
@@ -167,7 +170,7 @@ export function AppNavigation({
                           ? "flex min-w-[72px] flex-col items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-teal-800"
                           : "flex min-h-10 items-center gap-3 rounded-lg bg-teal-50 px-3 text-sm font-semibold text-teal-800"
                       }
-                      href={`/clinic/${clinicId}${destination}`}
+                      href={`/clinic/${clinicId}${label === "Help centre" ? "/support" : destination}`}
                     >
                       <Icon
                         aria-hidden="true"
