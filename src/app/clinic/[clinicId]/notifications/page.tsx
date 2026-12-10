@@ -26,7 +26,10 @@ export default async function NotificationCentre({
   params: Promise<{ clinicId: string }>;
 }) {
   if (!notificationCentreEnabled(process.env)) notFound();
-  const parsed = z.string().uuid().safeParse((await params).clinicId);
+  const parsed = z
+    .string()
+    .uuid()
+    .safeParse((await params).clinicId);
   if (!parsed.success) notFound();
 
   let membership;
@@ -52,8 +55,8 @@ export default async function NotificationCentre({
             Notifications
           </h1>
           <p className="mt-2 text-sm text-slate-600">
-            Current reminders and recent recorded activity for your clinic.
-            No messages are sent by this view.
+            Current reminders and recent recorded activity for your clinic. No
+            messages are sent by this view.
           </p>
         </header>
         {data.reminder && (

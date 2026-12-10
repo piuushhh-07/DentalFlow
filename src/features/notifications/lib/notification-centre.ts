@@ -127,10 +127,7 @@ export async function readNotificationCentre(
       createdAt: update.createdAt,
     })),
   ]
-    .sort(
-      (a, b) =>
-        +b.createdAt - +a.createdAt || a.key.localeCompare(b.key),
-    )
+    .sort((a, b) => +b.createdAt - +a.createdAt || a.key.localeCompare(b.key))
     .slice(0, 30);
 
   return {

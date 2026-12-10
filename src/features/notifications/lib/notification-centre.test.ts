@@ -9,7 +9,9 @@ import {
 test("notification centre is disabled by default", () => {
   assert.equal(notificationCentreEnabled({}), false);
   assert.equal(
-    notificationCentreEnabled({ DENTALFLOW_NOTIFICATION_CENTRE_ENABLED: "true" }),
+    notificationCentreEnabled({
+      DENTALFLOW_NOTIFICATION_CENTRE_ENABLED: "true",
+    }),
     true,
   );
 });
