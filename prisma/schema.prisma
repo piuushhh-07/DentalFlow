@@ -634,6 +634,7 @@ model ClinicMembership {
   reviewedPatientAppointmentCancellationRequests PatientAppointmentCancellationRequest[] @relation("PatientAppointmentCancellationReviewer")
 
   billingNotificationDeliveries BillingNotificationDelivery[]
+  supportTickets SupportTicket[]
 
   @@unique([userId, clinicId])
   @@index([clinicId, role])
@@ -2359,4 +2360,41 @@ model PlatformOperatorAudit {
   @@index([actorUserId, createdAt], map: "platform_audit_actor_time_idx")
   @@index([createdAt], map: "platform_audit_time_idx")
   @@map("platform_operator_audits")
+}
+
+
+enum SupportTicketCategory {
+  ACCOUNT
+  SUBSCRIPTION
+  WORKSPACE
+  TECHNICAL
+}
+
+enum SupportTicketPriority {
+  NORMAL
+  HIGH
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+model SupportTicket {
+  id              String                @id @default(uuid()) @db.Uuid
+  clinicId        String                @db.Uuid
+  requesterUserId String                @db.Uuid
+  category        SupportTicketCategory
+  priority        SupportTicketPriority @default(NORMAL)
+  status          SupportTicketStatus   @default(OPEN)
+  createdAt       DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime              @updatedAt @db.Timestamptz(6)
+  requester       ClinicMembership      @relation(fields: [requesterUserId, clinicId], references: [userId, clinicId], onDelete: Restrict, map: "support_ticket_requester_fk")
+
+  @@index([clinicId, createdAt, id], map: "support_ticket_clinic_time_idx")
+  @@index([requesterUserId, clinicId], map: "support_ticket_requester_idx")
+  @@index([status, createdAt], map: "support_ticket_status_time_idx")
+  @@map("support_tickets")
 }

@@ -386,3 +386,28 @@ test("integration triggers cover migrations and all integration fixtures", () =>
     assert.equal(workflow.split(`- "${path}"`).length - 1, 2);
   }
 });
+
+test("support tickets are bound to clinic membership and private", () => {
+  const sql = normalizeSql(
+    readFileSync(
+      new URL(
+        "../prisma/migrations/20261211010000_support_ticket_foundation/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  assert.match(
+    sql,
+    /foreign key \(requesteruserid, clinicid\) references public\.clinic_memberships \(userid, clinicid\)/,
+  );
+  assert.match(
+    sql,
+    /alter table public\.support_tickets enable row level security;/,
+  );
+  assert.match(
+    sql,
+    /revoke all on table public\.support_tickets from public, anon, authenticated, service_role;/,
+  );
+  assert.doesNotMatch(sql, /\bgrant\b/);
+});
