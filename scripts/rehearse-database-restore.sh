@@ -52,6 +52,25 @@ snapshot() {
 }
 catalog_snapshot() {
   psql_in "$1" -At <<'SQL'
+SELECT jsonb_build_array('column', tbl.relname, a.attname, a.attnum,
+                         format_type(a.atttypid, a.atttypmod), a.attnotnull,
+                         a.attidentity, a.attgenerated,
+                         pg_get_expr(def.adbin, def.adrelid))::text
+FROM pg_attribute a
+JOIN pg_class tbl ON tbl.oid = a.attrelid
+JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+LEFT JOIN pg_attrdef def ON def.adrelid = a.attrelid AND def.adnum = a.attnum
+WHERE ns.nspname = 'public' AND tbl.relkind IN ('r', 'p')
+  AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY tbl.relname, a.attnum;
+
+SELECT jsonb_build_array('enum', typ.typname, e.enumlabel)::text
+FROM pg_enum e
+JOIN pg_type typ ON typ.oid = e.enumtypid
+JOIN pg_namespace ns ON ns.oid = typ.typnamespace
+WHERE ns.nspname = 'public'
+ORDER BY typ.typname, e.enumsortorder;
+
 SELECT jsonb_build_array('constraint', tbl.relname, con.conname,
                          con.contype, pg_get_constraintdef(con.oid),
                          con.convalidated, con.condeferrable, con.condeferred)::text
@@ -105,6 +124,8 @@ check_role_access source_clinic
 expected=$(snapshot source_clinic)
 [[ $(wc -l <<< "$expected") -eq 2 ]]
 expected_catalog=$(catalog_snapshot source_clinic)
+grep -q '^\["column",' <<< "$expected_catalog"
+grep -q '^\["enum",' <<< "$expected_catalog"
 grep -q '^\["constraint",' <<< "$expected_catalog"
 grep -q '^\["index",' <<< "$expected_catalog"
 docker exec "$container" pg_dump -U postgres -Fc -f /tmp/synthetic-clinics.dump source_clinic
@@ -118,7 +139,7 @@ actual=$(snapshot restored_clinic)
 [[ "$actual" == "$expected" ]]
 actual_catalog=$(catalog_snapshot restored_clinic)
 if [[ "$actual_catalog" != "$expected_catalog" ]]; then
-  echo 'Restored constraints, indexes or access controls differ from the source.' >&2
+  echo 'Restored columns, enums, constraints, indexes or access controls differ from the source.' >&2
   exit 1
 fi
-echo "Recovered both synthetic clinics and matched rows, constraints, indexes and access controls in $((SECONDS - start))s."
+echo "Recovered both synthetic clinics and matched rows, columns, enums, constraints, indexes and access controls in $((SECONDS - start))s."

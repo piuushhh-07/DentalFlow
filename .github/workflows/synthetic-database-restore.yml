@@ -5,11 +5,15 @@ on:
     branches: [master]
     paths:
       - "scripts/rehearse-database-restore.sh"
+      - "prisma/schema.prisma"
+      - "package-lock.json"
       - ".github/workflows/synthetic-database-restore.yml"
   push:
     branches: [master]
     paths:
       - "scripts/rehearse-database-restore.sh"
+      - "prisma/schema.prisma"
+      - "package-lock.json"
       - ".github/workflows/synthetic-database-restore.yml"
   workflow_dispatch:
 
