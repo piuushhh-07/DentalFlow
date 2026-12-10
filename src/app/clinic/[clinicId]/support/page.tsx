@@ -1,10 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
 import { requireClinicMembership } from "@/features/auth/lib/server-auth";
+import { submitSupportTicket } from "@/features/support/actions";
+import {
+  listOwnSupportTickets,
+  supportTicketsEnabled,
+} from "@/features/support/lib/ticket-repository";
+import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +40,10 @@ const topics = [
 
 export default async function ClinicSupportPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{ result?: string | string[] }>;
 }) {
   const parsed = z
     .string()
@@ -51,6 +60,33 @@ export default async function ClinicSupportPage({
     if (error instanceof ClinicAccessDeniedError) notFound();
     throw error;
   }
+
+  let tickets: Awaited<ReturnType<typeof listOwnSupportTickets>> | null = null;
+  if (supportTicketsEnabled(process.env)) {
+    try {
+      tickets = await listOwnSupportTickets(prisma, membership);
+    } catch (error) {
+      if (
+        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+        error.code !== "P2021"
+      ) {
+        throw error;
+      }
+    }
+  }
+  const result = (await searchParams).result;
+  const messages: Record<string, string> = {
+    created: "Review your submitted tickets below.",
+    existing: "An active ticket already exists for this category.",
+    limited: "The clinic has reached its daily ticket limit. Try again later.",
+    denied: "Your clinic access is no longer active.",
+    invalid: "Choose a valid category and priority.",
+    unavailable: "Ticket submission is temporarily unavailable.",
+  };
+  const message =
+    typeof result === "string" && Object.hasOwn(messages, result)
+      ? messages[result]
+      : null;
 
   return (
     <AppShell
@@ -97,11 +133,88 @@ export default async function ClinicSupportPage({
             </Link>
           </div>
         </section>
+        {tickets !== null && (
+          <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+            <h2 className="font-semibold text-slate-900">Support tickets</h2>
+            <p className="text-sm text-slate-600">
+              Choose a category and priority. Do not submit patient information.
+              Tickets are not monitored for medical emergencies.
+            </p>
+            {message && (
+              <p role="status" className="text-sm">
+                {message}
+              </p>
+            )}
+            <form
+              action={submitSupportTicket.bind(null, membership.clinicId)}
+              className="grid gap-3 sm:grid-cols-2"
+            >
+              <label className="grid gap-1 text-sm">
+                Category
+                <select
+                  name="category"
+                  required
+                  className="rounded-md border p-2"
+                >
+                  <option value="ACCOUNT">Account</option>
+                  <option value="SUBSCRIPTION">Subscription</option>
+                  <option value="WORKSPACE">Workspace</option>
+                  <option value="TECHNICAL">Technical</option>
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">
+                Priority
+                <select
+                  name="priority"
+                  required
+                  className="rounded-md border p-2"
+                >
+                  <option value="NORMAL">Normal</option>
+                  <option value="HIGH">High</option>
+                </select>
+              </label>
+              <button
+                type="submit"
+                className="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white"
+              >
+                Submit ticket
+              </button>
+            </form>
+            <h3 className="font-semibold">Your latest 50 tickets</h3>
+            {tickets.length === 0 ? (
+              <p className="text-sm text-slate-600">
+                No tickets submitted yet.
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-200">
+                {tickets.map((ticket) => (
+                  <li key={ticket.id} className="space-y-1 py-3 text-sm">
+                    <p className="font-medium">
+                      {ticket.category} · {ticket.status.replaceAll("_", " ")}
+                    </p>
+                    <p className="break-all text-xs text-slate-600">
+                      Reference: {ticket.id}
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      {ticket.priority} ·{" "}
+                      {ticket.createdAt.toLocaleString("en-IN", {
+                        timeZone: "Asia/Kolkata",
+                      })}{" "}
+                      IST
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
         <section className="rounded-xl border border-amber-200 bg-amber-50 p-5">
           <h2 className="font-semibold text-slate-900">Need more help?</h2>
           <p className="mt-2 text-sm leading-6 text-slate-700">
-            In-app ticket submission is not available yet. Use your existing
-            approved support channel, if one has been provided. Do not send
+            {tickets === null
+              ? "In-app ticket submission is not available yet. "
+              : "Ticket submission does not guarantee a response time. "}
+            Use your existing approved support channel, if provided. Do not send
             patient records, clinical details, payment credentials or passwords.
           </p>
         </section>
