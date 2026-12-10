@@ -4,15 +4,17 @@ on:
   pull_request:
     branches: [master]
     paths:
-      - "tests/integration/private-document-restore.ts"
-      - "tests/integration/database-workflows.test.ts"
-      - "tests/integration/autopay-lifecycle.ts"
+      - "tests/integration/**"
+      - "prisma/schema.prisma"
+      - "prisma/migrations/**"
+      - ".github/workflows/disposable-supabase-integration.yml"
   push:
     branches: [master]
     paths:
-      - "tests/integration/private-document-restore.ts"
-      - "tests/integration/database-workflows.test.ts"
-      - "tests/integration/autopay-lifecycle.ts"
+      - "tests/integration/**"
+      - "prisma/schema.prisma"
+      - "prisma/migrations/**"
+      - ".github/workflows/disposable-supabase-integration.yml"
   workflow_dispatch:
     inputs:
       confirm_disposable_target:
