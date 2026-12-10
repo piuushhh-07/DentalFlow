@@ -1,0 +1,52 @@
+import type { PrismaClient } from "@prisma/client";
+import { z } from "zod";
+
+import { platformAdminIds } from "./authorization";
+
+export function supportOperatorIds(env: Record<string, string | undefined>) {
+  if (env.DENTALFLOW_PLATFORM_SUPPORT_ENABLED !== "true") return [];
+  return platformAdminIds({
+    DENTALFLOW_PLATFORM_ADMIN_ENABLED: env.DENTALFLOW_PLATFORM_ADMIN_ENABLED,
+    DENTALFLOW_PLATFORM_ADMIN_USER_IDS:
+      env.DENTALFLOW_PLATFORM_SUPPORT_USER_IDS,
+  });
+}
+
+export function supportQueueFilters(values: Record<string, unknown>) {
+  return {
+    status: z
+      .enum(["ALL", "OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"])
+      .catch("OPEN")
+      .parse(values.status),
+    priority: z
+      .enum(["ALL", "NORMAL", "HIGH"])
+      .catch("ALL")
+      .parse(values.priority),
+    clinicId: z
+      .union([z.literal(""), z.string().uuid()])
+      .parse(values.clinicId ?? ""),
+  };
+}
+
+export async function readSupportQueue(
+  db: Pick<PrismaClient, "supportTicket">,
+  filters: ReturnType<typeof supportQueueFilters>,
+) {
+  return db.supportTicket.findMany({
+    where: {
+      ...(filters.status === "ALL" ? {} : { status: filters.status }),
+      ...(filters.priority === "ALL" ? {} : { priority: filters.priority }),
+      ...(filters.clinicId ? { clinicId: filters.clinicId } : {}),
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: 50,
+    select: {
+      id: true,
+      clinicId: true,
+      category: true,
+      priority: true,
+      status: true,
+      createdAt: true,
+    },
+  });
+}

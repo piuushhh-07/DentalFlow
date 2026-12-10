@@ -411,3 +411,21 @@ test("support tickets are bound to clinic membership and private", () => {
   );
   assert.doesNotMatch(sql, /\bgrant\b/);
 });
+
+test("support queue migration adds a distinct role and access audit permission", () => {
+  const sql = normalizeSql(
+    readFileSync(
+      new URL(
+        "../prisma/migrations/20261211030000_platform_support_queue/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  assert.match(
+    sql,
+    /alter type public\.platformoperatorrole add value 'support_agent'/,
+  );
+  assert.match(sql, /'view_support_queue'/);
+  assert.doesNotMatch(sql, /\bgrant\b/);
+});

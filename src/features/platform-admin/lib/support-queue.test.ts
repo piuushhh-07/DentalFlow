@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { supportOperatorIds, supportQueueFilters } from "./support-queue";
+
+test("support queue requires its own valid allowlist", () => {
+  const id = "10000000-0000-4000-8000-000000000001";
+  const env = {
+    DENTALFLOW_PLATFORM_ADMIN_ENABLED: "true",
+    DENTALFLOW_PLATFORM_SUPPORT_ENABLED: "true",
+    DENTALFLOW_PLATFORM_SUPPORT_USER_IDS: id,
+  };
+  assert.deepEqual(supportOperatorIds({}), []);
+  assert.deepEqual(supportOperatorIds(env), [id]);
+  assert.deepEqual(
+    supportOperatorIds({ ...env, DENTALFLOW_PLATFORM_SUPPORT_USER_IDS: "bad" }),
+    [],
+  );
+});
+
+test("support filters default to open and reject malformed clinic identifiers", () => {
+  assert.deepEqual(supportQueueFilters({}), {
+    status: "OPEN",
+    priority: "ALL",
+    clinicId: "",
+  });
+  assert.throws(() => supportQueueFilters({ clinicId: "invalid" }));
+});

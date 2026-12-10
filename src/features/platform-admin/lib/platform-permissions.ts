@@ -5,6 +5,7 @@ const platformPermissions = [
   "VIEW_CLINIC_DIRECTORY",
   "VIEW_RECORDED_RECEIPTS",
   "VIEW_AUDIT_HISTORY",
+  "VIEW_SUPPORT_QUEUE",
 ] as const;
 
 export type PlatformPermission = (typeof platformPermissions)[number];
@@ -21,9 +22,11 @@ export function permitsPlatformOperation(
   return (
     grant !== null &&
     grant.userId === userId &&
-    grant.role === "VIEWER" &&
     grant.revokedAt === null &&
-    platformPermissions.includes(permission)
+    platformPermissions.includes(permission) &&
+    (permission === "VIEW_SUPPORT_QUEUE"
+      ? grant.role === "SUPPORT_AGENT"
+      : grant.role === "VIEWER")
   );
 }
 
