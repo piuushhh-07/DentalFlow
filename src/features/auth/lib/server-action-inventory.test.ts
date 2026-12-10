@@ -123,6 +123,7 @@ const actionInventory = {
     "updateInstrumentPouchStatus",
     "createInfectionControlLog",
   ],
+  "src/features/support/actions.ts": ["submitSupportTicket"],
   "src/features/team/actions.ts": [
     "changeClinicMemberRole",
     "removeClinicMember",
@@ -252,7 +253,7 @@ test("every Server Action module is present in the inventory", () => {
 });
 
 test("all exported Server Actions match the reviewed inventory", () => {
-  assert.equal(Object.keys(actionInventory).length, 34);
+  assert.equal(Object.keys(actionInventory).length, 35);
 
   let actionCount = 0;
   for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
@@ -269,7 +270,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
     actionCount += actualNames.length;
   }
 
-  assert.equal(actionCount, 110);
+  assert.equal(actionCount, 111);
 });
 
 test("each Server Action has a guard or explicit access exception", () => {
