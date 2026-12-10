@@ -114,3 +114,18 @@ test("support agents and viewers have separate permissions", () => {
     false,
   );
 });
+
+test("only an active support agent can update tickets", () => {
+  assert.equal(
+    permitsPlatformOperation("operator-a", grant, "UPDATE_SUPPORT_TICKET"),
+    false,
+  );
+  assert.equal(
+    permitsPlatformOperation(
+      "operator-a",
+      { ...grant, role: "SUPPORT_AGENT" },
+      "UPDATE_SUPPORT_TICKET",
+    ),
+    true,
+  );
+});

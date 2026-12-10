@@ -2394,8 +2394,24 @@ model SupportTicket {
   updatedAt       DateTime              @updatedAt @db.Timestamptz(6)
   requester       ClinicMembership      @relation(fields: [requesterUserId, clinicId], references: [userId, clinicId], onDelete: Restrict, map: "support_ticket_requester_fk")
 
+  transitions SupportTicketTransition[]
+
   @@index([clinicId, createdAt, id], map: "support_ticket_clinic_time_idx")
   @@index([requesterUserId, clinicId], map: "support_ticket_requester_idx")
   @@index([status, createdAt], map: "support_ticket_status_time_idx")
   @@map("support_tickets")
+}
+
+
+model SupportTicketTransition {
+  id          String              @id @default(uuid()) @db.Uuid
+  ticketId    String              @db.Uuid
+  actorUserId String              @db.Uuid
+  fromStatus  SupportTicketStatus
+  toStatus    SupportTicketStatus
+  createdAt   DateTime            @default(now()) @db.Timestamptz(6)
+  ticket      SupportTicket       @relation(fields: [ticketId], references: [id], onDelete: Restrict, map: "support_transition_ticket_fk")
+
+  @@index([ticketId, createdAt], map: "support_transition_ticket_time_idx")
+  @@map("support_ticket_transitions")
 }

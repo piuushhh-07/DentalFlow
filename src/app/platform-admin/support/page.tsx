@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { updateSupportTicketStatus } from "@/features/platform-admin/support-actions";
+import { nextSupportStatus } from "@/features/platform-admin/lib/support-transition";
 import { loadSupportQueue } from "@/features/platform-admin/lib/support-queue-loader";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +23,22 @@ export default async function SupportQueuePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { filters, rows } = await loadSupportQueue(await searchParams);
+  const values = await searchParams;
+  const { filters, rows } = await loadSupportQueue(values);
+  const canWrite =
+    process.env.DENTALFLOW_PLATFORM_SUPPORT_WRITES_ENABLED === "true";
+  const messages: Record<string, string> = {
+    updated: "Ticket status updated.",
+    stale: "Ticket changed or no longer exists. Review the current status.",
+    denied: "Support access has been revoked.",
+    invalid: "Invalid status transition.",
+    unavailable: "Ticket update unavailable. Review the current status.",
+  };
+  const result = values.result;
+  const message =
+    typeof result === "string" && Object.hasOwn(messages, result)
+      ? messages[result]
+      : null;
   return (
     <main className="min-h-screen bg-slate-50 p-5 text-slate-900 sm:p-8">
       <div className="mx-auto max-w-6xl space-y-6">
@@ -31,7 +48,7 @@ export default async function SupportQueuePage({
           </p>
           <h1 className="mt-2 text-3xl font-semibold">Support queue</h1>
           <p className="mt-2 text-sm text-slate-600">
-            Read-only triage. Verified support agent and MFA required. No
+            Verified support agent and MFA required. No
             clinical records or requester contact details are shown.
           </p>
         </header>
@@ -86,6 +103,11 @@ export default async function SupportQueuePage({
         </form>
         <section className="rounded-xl border bg-white p-5">
           <h2 className="font-semibold">Oldest 50 matching tickets</h2>
+          {message && (
+            <p role="status" className="mt-3 text-sm">
+              {message}
+            </p>
+          )}
           {rows.length === 0 ? (
             <p className="mt-4 text-sm text-slate-600">No matching tickets.</p>
           ) : (
@@ -101,12 +123,31 @@ export default async function SupportQueuePage({
                   <p className="text-slate-600">
                     {dateFormat.format(row.createdAt)} IST
                   </p>
+                  {canWrite && nextSupportStatus(row.status) && (
+                    <form action={updateSupportTicketStatus}>
+                      <input type="hidden" name="ticketId" value={row.id} />
+                      <input type="hidden" name="fromStatus" value={row.status} />
+                      <input
+                        type="hidden"
+                        name="toStatus"
+                        value={nextSupportStatus(row.status) ?? ""}
+                      />
+                      <button
+                        type="submit"
+                        className="min-h-11 rounded-md border px-3 font-medium"
+                      >
+                        Advance to {nextSupportStatus(row.status)?.replaceAll("_", " ")}
+                      </button>
+                    </form>
+                  )}
                 </li>
               ))}
             </ul>
           )}
           <p className="mt-4 text-sm text-slate-600">
-            Status changes and customer replies are not available in this view.
+            {canWrite
+              ? "Status changes are audited. Customer replies are not available."
+              : "Status changes are disabled. Customer replies are not available."}
           </p>
         </section>
       </div>

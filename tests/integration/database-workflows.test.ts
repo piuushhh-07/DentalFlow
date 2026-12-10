@@ -1,4 +1,5 @@
 import { exerciseAutoPayLifecycle } from "./autopay-lifecycle";
+import { transitionSupportTicket } from "@/features/platform-admin/lib/support-transition";
 import {
   readSupportQueue,
   supportQueueFilters,
@@ -851,6 +852,54 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       }),
       (error) => error === rollback,
     );
+  });
+  await t.test("support transitions are authorized and atomic", async () => {
+    const actor = randomUUID();
+    const rollback = new Error("Rollback synthetic transition.");
+    await assert.rejects(
+      prisma.$transaction(async (tx) => {
+        const ticket = await tx.supportTicket.create({
+          data: {
+            clinicId: clinicAId,
+            requesterUserId: userAId,
+            category: "TECHNICAL",
+          },
+        });
+        const input = {
+          ticketId: ticket.id,
+          fromStatus: "OPEN",
+          toStatus: "IN_PROGRESS",
+        } as const;
+        assert.equal(await transitionSupportTicket(tx, actor, input), "denied");
+        await tx.platformOperatorGrant.create({
+          data: { userId: actor, role: "SUPPORT_AGENT" },
+        });
+        assert.equal(await transitionSupportTicket(tx, actor, input), "updated");
+        assert.equal(await transitionSupportTicket(tx, actor, input), "stale");
+        assert.equal(
+          await transitionSupportTicket(tx, actor, {
+            ...input,
+            fromStatus: "IN_PROGRESS",
+            toStatus: "CLOSED",
+          }),
+          "invalid",
+        );
+        assert.equal(
+          await tx.supportTicketTransition.count({
+            where: { ticketId: ticket.id, actorUserId: actor },
+          }),
+          1,
+        );
+        assert.equal(
+          (await tx.supportTicket.findUniqueOrThrow({ where: { id: ticket.id } })).status,
+          "IN_PROGRESS",
+        );
+        throw rollback;
+      }),
+      (error) => error === rollback,
+    );
+    const denied = await supabaseA.from("support_ticket_transitions").select("id");
+    assert.equal(denied.error?.code, "42501");
   });
   await t.test("support tickets are private and membership-bound", async () => {
     const denied = await supabaseA.from("support_tickets").select("id");
@@ -5950,6 +5999,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             'prescription_medicine_catalogue_items',
             'preventive_recalls',
             'sterilisation_cycles',
+            'support_ticket_transitions',
             'support_tickets',
             'treatment_catalogue_items',
             'treatment_chairs',
@@ -5987,7 +6037,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
       assert.equal(
         access.length,
-        75 * 3,
+        76 * 3,
         "Every RLS-protected table must be checked against anon, authenticated, and service_role.",
       );
       for (const table of access) {

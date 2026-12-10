@@ -123,6 +123,7 @@ const actionInventory = {
     "updateInstrumentPouchStatus",
     "createInfectionControlLog",
   ],
+  "src/features/platform-admin/support-actions.ts": ["updateSupportTicketStatus"],
   "src/features/support/actions.ts": ["submitSupportTicket"],
   "src/features/team/actions.ts": [
     "changeClinicMemberRole",
@@ -168,6 +169,8 @@ const actionInventory = {
 } as const;
 
 const nonClinicAccess = {
+  "src/features/platform-admin/support-actions.ts:updateSupportTicketStatus":
+    "platform-support",
   "src/features/appointments/actions.ts:createPublicBookingRequestAction":
     "public-booking",
   "src/features/auth/password-recovery-actions.ts:requestPasswordRecovery":
@@ -253,7 +256,7 @@ test("every Server Action module is present in the inventory", () => {
 });
 
 test("all exported Server Actions match the reviewed inventory", () => {
-  assert.equal(Object.keys(actionInventory).length, 35);
+  assert.equal(Object.keys(actionInventory).length, 36);
 
   let actionCount = 0;
   for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
@@ -270,7 +273,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
     actionCount += actualNames.length;
   }
 
-  assert.equal(actionCount, 111);
+  assert.equal(actionCount, 112);
 });
 
 test("each Server Action has a guard or explicit access exception", () => {
@@ -286,6 +289,14 @@ test("each Server Action has a guard or explicit access exception", () => {
         nonClinicAccess[
           actionKey(relativePath, entry.name) as keyof typeof nonClinicAccess
         ];
+
+      if (classification === "platform-support") {
+        assert.ok(entry.body.includes('requirePlatformAdmin("UPDATE_SUPPORT_TICKET", allowed)'));
+        assert.ok(entry.body.includes("supportOperatorIds(process.env)"));
+        assert.ok(entry.body.includes("DENTALFLOW_PLATFORM_SUPPORT_WRITES_ENABLED"));
+        assert.ok(entry.body.includes("transitionSupportTicket(tx, actor.userId, parsed.data)"));
+        continue;
+      }
 
       if (classification === "public-booking") {
         assert.ok(entry.body.includes("getPublicBookingClinic"));
@@ -393,7 +404,7 @@ test("each Server Action has a guard or explicit access exception", () => {
     }
   }
 
-  assert.equal(Object.keys(nonClinicAccess).length, 12);
+  assert.equal(Object.keys(nonClinicAccess).length, 13);
   for (const exceptionKey of Object.keys(nonClinicAccess)) {
     assert.ok(
       actualActionKeys.has(exceptionKey),
