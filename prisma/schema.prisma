@@ -2339,6 +2339,7 @@ model BillingNotificationScanCheckpoint {
 
 enum PlatformOperatorRole {
   VIEWER
+  SUPPORT_AGENT
 }
 
 model PlatformOperatorGrant {

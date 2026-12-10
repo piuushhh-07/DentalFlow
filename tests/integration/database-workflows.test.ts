@@ -1,5 +1,9 @@
 import { exerciseAutoPayLifecycle } from "./autopay-lifecycle";
 import {
+  readSupportQueue,
+  supportQueueFilters,
+} from "@/features/platform-admin/lib/support-queue";
+import {
   createSupportTicket,
   listOwnSupportTickets,
 } from "@/features/support/lib/ticket-repository";
@@ -799,6 +803,50 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       );
     },
   );
+  await t.test("support queue has independent durable access", async () => {
+    const actor = randomUUID();
+    const rollback = new Error("Rollback synthetic support queue.");
+    await assert.rejects(
+      prisma.$transaction(async (tx) => {
+        await tx.platformOperatorGrant.create({
+          data: { userId: actor, role: "SUPPORT_AGENT" },
+        });
+        assert.equal(
+          await hasPlatformPermission(tx, actor, "VIEW_SUPPORT_QUEUE"),
+          true,
+        );
+        assert.equal(
+          await hasPlatformPermission(tx, actor, "VIEW_OVERVIEW"),
+          false,
+        );
+        await recordPlatformAccess(tx, actor, "VIEW_SUPPORT_QUEUE", "AUTHORIZED");
+        const ticket = await tx.supportTicket.create({
+          data: {
+            clinicId: clinicAId,
+            requesterUserId: userAId,
+            category: "ACCOUNT",
+            priority: "HIGH",
+          },
+        });
+        const rows = await readSupportQueue(
+          tx,
+          supportQueueFilters({ clinicId: clinicAId, priority: "HIGH" }),
+        );
+        assert.ok(rows.some((row) => row.id === ticket.id));
+        assert.ok(rows.every((row) => row.clinicId === clinicAId));
+        await tx.platformOperatorGrant.update({
+          where: { userId: actor },
+          data: { revokedAt: new Date() },
+        });
+        assert.equal(
+          await hasPlatformPermission(tx, actor, "VIEW_SUPPORT_QUEUE"),
+          false,
+        );
+        throw rollback;
+      }),
+      (error) => error === rollback,
+    );
+  });
   await t.test("support tickets are private and membership-bound", async () => {
     const denied = await supabaseA.from("support_tickets").select("id");
     assert.equal(denied.error?.code, "42501");

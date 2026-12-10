@@ -90,3 +90,27 @@ test("audit history needs a current operator grant", () => {
     false,
   );
 });
+
+test("support agents and viewers have separate permissions", () => {
+  const agent = { ...grant, role: "SUPPORT_AGENT" };
+  assert.equal(
+    permitsPlatformOperation("operator-a", grant, "VIEW_SUPPORT_QUEUE"),
+    false,
+  );
+  assert.equal(
+    permitsPlatformOperation("operator-a", agent, "VIEW_SUPPORT_QUEUE"),
+    true,
+  );
+  assert.equal(
+    permitsPlatformOperation("operator-a", agent, "VIEW_OVERVIEW"),
+    false,
+  );
+  assert.equal(
+    permitsPlatformOperation(
+      "operator-a",
+      { ...agent, revokedAt: new Date() },
+      "VIEW_SUPPORT_QUEUE",
+    ),
+    false,
+  );
+});
