@@ -9,6 +9,7 @@ import { isRazorpayCheckoutUrl } from "../src/features/billing/lib/razorpay-sign
 
 import { storedTrialConsentSchema } from "../src/features/billing/lib/trial-consent";
 import { isStagingWebhookTarget } from "../src/features/billing/lib/staging-webhook-target";
+import { verifyStagingBillingPreview } from "./staging-billing-preview";
 import { verifyStagingWebhookReceiver } from "./staging-webhook-preflight";
 
 function required(key: string) {
@@ -40,18 +41,6 @@ async function main() {
   ).toString("base64");
   const email = required("BILLING_TEST_OWNER_EMAIL");
   const password = required("BILLING_TEST_OWNER_PASSWORD");
-  await verifyStagingWebhookReceiver();
-  const supabase = createClient(
-    `https://${project}.supabase.co`,
-    required("STAGING_SUPABASE_ANON_KEY"),
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
-  const login = await supabase.auth.signInWithPassword({ email, password });
-  assert.ok(
-    !login.error && login.data.user,
-    "Staging must recognize the dedicated synthetic owner",
-  );
-  const userId = login.data.user.id;
   const db = createPrismaClient(connection.href);
   async function provider(path: string) {
     const response = await fetch("https://api.razorpay.com/v1/" + path, {
@@ -63,37 +52,52 @@ async function main() {
   }
 
   try {
-    assert.equal(
-      await db.clinicMembership.count({ where: { userId } }),
-      0,
-      "Use a fresh confirmed synthetic owner",
-    );
-    assert.equal(
-      await db.billingTrialClaim.count({ where: { ownerId: userId } }),
-      0,
-    );
-    for (const plan of DENTALFLOW_COMMERCIAL_PLANS) {
-      const version = await db.billingPlanVersion.findFirstOrThrow({
-        where: { code: plan.code, availableForSale: true },
-        orderBy: { version: "desc" },
-      });
-      assert.ok(version.providerPlanId);
-      const remote = await provider(
-        "plans/" + encodeURIComponent(version.providerPlanId),
-      );
-      assert.equal(remote.item.currency, "INR");
-      assert.equal(remote.item.amount, plan.amountMinor);
-      assert.equal(
-        remote.period,
-        plan.interval === "MONTH" ? "monthly" : "yearly",
-      );
-      assert.equal(remote.interval, 1);
-      assert.equal(version.amountMinor, plan.amountMinor);
-      assert.equal(version.interval, plan.interval);
-    }
     const browser = await chromium.launch({ headless: false });
     try {
       const page = await browser.newPage();
+      await verifyStagingBillingPreview(page, origin);
+      await verifyStagingWebhookReceiver();
+
+      const supabase = createClient(
+        `https://${project}.supabase.co`,
+        required("STAGING_SUPABASE_ANON_KEY"),
+        { auth: { persistSession: false, autoRefreshToken: false } },
+      );
+      const login = await supabase.auth.signInWithPassword({ email, password });
+      assert.ok(
+        !login.error && login.data.user,
+        "Staging must recognize the dedicated synthetic owner",
+      );
+      const userId = login.data.user.id;
+      assert.equal(
+        await db.clinicMembership.count({ where: { userId } }),
+        0,
+        "Use a fresh confirmed synthetic owner",
+      );
+      assert.equal(
+        await db.billingTrialClaim.count({ where: { ownerId: userId } }),
+        0,
+      );
+      for (const plan of DENTALFLOW_COMMERCIAL_PLANS) {
+        const version = await db.billingPlanVersion.findFirstOrThrow({
+          where: { code: plan.code, availableForSale: true },
+          orderBy: { version: "desc" },
+        });
+        assert.ok(version.providerPlanId);
+        const remote = await provider(
+          "plans/" + encodeURIComponent(version.providerPlanId),
+        );
+        assert.equal(remote.item.currency, "INR");
+        assert.equal(remote.item.amount, plan.amountMinor);
+        assert.equal(
+          remote.period,
+          plan.interval === "MONTH" ? "monthly" : "yearly",
+        );
+        assert.equal(remote.interval, 1);
+        assert.equal(version.amountMinor, plan.amountMinor);
+        assert.equal(version.interval, plan.interval);
+      }
+
       await page.goto(origin.origin + "/login");
       await expect(page).toHaveURL(origin.origin + "/login");
       await page.getByRole("textbox", { name: "Email address" }).fill(email);

@@ -1,5 +1,8 @@
 const stagingProject = "zlloccntplmjtmqpntiy";
 
+export const STAGING_BILLING_VERIFIED_MARKER =
+  "DentalFlow staging — isolated database target verified";
+
 export function isStagingWebhookTarget(databaseUrl?: string, keyId?: string) {
   if (!databaseUrl || !keyId?.startsWith("rzp_test_")) return false;
   try {
