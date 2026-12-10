@@ -1,8 +1,6 @@
 import type { Page } from "@playwright/test";
 
-export function reviewedStagingOrigin(
-  env: Record<string, string | undefined>,
-) {
+export function reviewedStagingOrigin(env: Record<string, string | undefined>) {
   const base = new URL(env.PLAYWRIGHT_BASE_URL ?? "");
   if (
     base.protocol !== "https:" ||
