@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { prisma } from "@/lib/db/prisma";
@@ -35,10 +36,20 @@ export async function rehearsePrivateDocumentRestore(
   assert.ok(backup.data);
   const bytes = Buffer.from(await backup.data.arrayBuffer());
   assert.ok(bytes.length);
+  const checksum = createHash("sha256").update(bytes).digest("hex");
   const removed = await recovery.remove([path]);
   assert.equal(removed.error, null);
   assert.equal(removed.data?.length, 1);
-  assert.ok((await recovery.download(path)).error);
+  const missing = await recovery.download(path);
+  assert.ok(missing.error && !missing.data);
+  assert.deepEqual(
+    await prisma.insuranceDocument.findUniqueOrThrow({
+      where: { id, clinicId, claimId },
+    }),
+    document,
+  );
+  const missingForOwner = await owner.storage.from(bucket).download(path);
+  assert.ok(missingForOwner.error && !missingForOwner.data);
   await prisma.insuranceDocument.delete({
     where: { id, clinicId, claimId, storagePath: path },
   });
@@ -52,10 +63,23 @@ export async function rehearsePrivateDocumentRestore(
     upsert: false,
   });
   assert.equal(uploaded.error, null);
-  assert.ok(
-    (await owner.storage.from(bucket).download(path)).error,
-    "Unlinked restored bytes must remain private",
+  const recovered = await recovery.download(path);
+  assert.equal(recovered.error, null);
+  assert.ok(recovered.data);
+  const recoveredBytes = Buffer.from(await recovered.data.arrayBuffer());
+  assert.equal(recoveredBytes.length, bytes.length);
+  assert.equal(
+    createHash("sha256").update(recoveredBytes).digest("hex"),
+    checksum,
   );
+  assert.deepEqual(recoveredBytes, bytes);
+  for (const client of [owner, otherClinic, anonymous]) {
+    const unlinked = await client.storage.from(bucket).download(path);
+    assert.ok(
+      unlinked.error && !unlinked.data,
+      "Unlinked restored bytes must remain private",
+    );
+  }
   assert.equal(document.extractionData, null);
   assert.equal(document.extractionIssues, null);
   const restored = await prisma.insuranceDocument.create({

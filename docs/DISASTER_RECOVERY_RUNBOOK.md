@@ -96,7 +96,11 @@ Inventory the buckets used by DentalFlow (including insurance documents and othe
 - Whether Storage metadata and actual object bytes can be restored consistently.
 - The documented recovery path and expected RPO/RTO for each bucket.
 
-Use synthetic files for testing. Never download or copy patient documents for a drill. If there is no supported object recovery path, record that as an explicit launch blocker and choose an approved backup mechanism.
+Use synthetic files for testing. Never download or copy patient documents for a drill.
+
+The guarded disposable Supabase integration suite rehearses recovery of a synthetic insurance document. It verifies that the missing object cannot be downloaded even while its metadata remains, compares restored bytes and SHA-256 before relinking metadata, and confirms that owner, other-clinic and anonymous clients cannot read unlinked bytes. After metadata restoration, the owner can read the exact original bytes, while cross-clinic and anonymous access and unauthorized overwrites remain denied. This is a local round-trip test, not evidence of an independent hosted backup or production object recovery.
+
+If there is no supported object recovery path, record that as an explicit launch blocker and choose an approved backup mechanism.
 
 ## 5. Isolated restore drill — prerequisites
 
