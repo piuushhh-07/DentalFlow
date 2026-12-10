@@ -1,10 +1,29 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const email = process.env.E2E_OWNER_EMAIL;
 const password = process.env.E2E_OWNER_PASSWORD;
 const expectedClinicId = process.env.E2E_TEST_CLINIC_ID;
 
-test("owner can see the clinic setup checklist and open the schedule (read-only)", async ({
+async function signIn(
+  page: Page,
+  email: string,
+  password: string,
+  clinicPath: string,
+) {
+  await page.goto("/");
+
+  const emailField = page.getByRole("textbox", { name: "Email address" });
+  await expect(emailField).toBeVisible({ timeout: 20_000 });
+  await emailField.fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+
+  await expect(page).toHaveURL((url) => url.pathname === clinicPath, {
+    timeout: 30_000,
+  });
+}
+
+test("owner can open guided setup and schedule resource controls (read-only)", async ({
   page,
 }) => {
   test.skip(
@@ -12,33 +31,49 @@ test("owner can see the clinic setup checklist and open the schedule (read-only)
     "Set owner credentials and E2E_TEST_CLINIC_ID for the synthetic clinic.",
   );
 
-  await page.goto("/");
+  const clinicPath = `/clinic/${expectedClinicId}`;
+  await signIn(page, email!, password!, clinicPath);
 
-  const emailField = page.getByRole("textbox", { name: "Email address" });
-  await expect(emailField).toBeVisible({ timeout: 20_000 });
-  await emailField.fill(email!);
-  await page.getByLabel("Password").fill(password!);
-  await page.getByRole("button", { name: "Sign in" }).click();
-
-  await expect(page).toHaveURL(/\/clinic\/[0-9a-f-]{36}(?:\\?.*)?$/i, {
-    timeout: 30_000,
+  const checklist = page.getByRole("region", { name: "Your clinic setup" });
+  await expect(checklist).toBeVisible({ timeout: 20_000 });
+  const resourcesStep = checklist.getByRole("link", {
+    name: /Dentists and chairs/i,
   });
-
-  const ownerClinicId = page.url().match(/\/clinic\/([0-9a-f-]{36})/i)?.[1];
-  expect(ownerClinicId).toBe(expectedClinicId);
-
+  await expect(resourcesStep).toHaveAttribute(
+    "href",
+    `${clinicPath}/setup?step=resources`,
+  );
   await expect(
-    page.getByRole("heading", { name: "Your clinic setup", exact: true }),
+    checklist.getByRole("link", { name: /First patient/i }),
+  ).toHaveAttribute("href", `${clinicPath}/setup?step=patient`);
+  await expect(
+    checklist.getByRole("link", { name: /First appointment/i }),
+  ).toHaveAttribute("href", `${clinicPath}/setup?step=appointment`);
+  await expect(
+    checklist.getByRole("link", { name: "Manage team", exact: true }),
+  ).toHaveAttribute("href", `${clinicPath}/settings/team`);
+
+  await resourcesStep.click();
+  await expect(
+    page.getByRole("heading", { name: "Set up your clinic", exact: true }),
   ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Set up dentists and chairs")).toBeVisible();
-  await expect(page.getByText("Add your first patient")).toBeVisible();
-  await expect(page.getByText("Schedule your first appointment")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Manage team/ })).toBeVisible();
-
-  const scheduleLink = page.locator('a[href$="/appointments"]').first();
-  await expect(scheduleLink).toBeVisible({ timeout: 20_000 });
-  await scheduleLink.click();
-
+  await expect(
+    page.getByRole("progressbar", { name: "Clinic setup essentials" }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Clinic setup steps" })
+      .getByRole("link", { name: /Dentists and chairs/i }),
+  ).toHaveAttribute("aria-current", "step");
+  const scheduleResources = page.getByRole("link", {
+    name: "Manage schedule resources",
+    exact: true,
+  });
+  await expect(scheduleResources).toHaveAttribute(
+    "href",
+    `${clinicPath}/appointments#schedule-resources`,
+  );
+  await scheduleResources.click();
   await expect(
     page.getByRole("heading", { name: "Appointments", exact: true }),
   ).toBeVisible({ timeout: 20_000 });
@@ -59,20 +94,8 @@ test("staff can use clinic operations but not owner administration", async ({
     "Set staff credentials and E2E_TEST_CLINIC_ID for the synthetic clinic.",
   );
 
-  await page.goto("/");
-
-  const emailField = page.getByRole("textbox", { name: "Email address" });
-  await expect(emailField).toBeVisible({ timeout: 20_000 });
-  await emailField.fill(staffEmail!);
-  await page.getByLabel("Password").fill(staffPassword!);
-  await page.getByRole("button", { name: "Sign in" }).click();
-
-  await expect(page).toHaveURL(/\/clinic\/[0-9a-f-]{36}(?:\\?.*)?$/i, {
-    timeout: 30_000,
-  });
-
-  const clinicId = page.url().match(/\/clinic\/([0-9a-f-]{36})/i)?.[1];
-  expect(clinicId).toBe(expectedClinicId);
+  const clinicPath = `/clinic/${expectedClinicId}`;
+  await signIn(page, staffEmail!, staffPassword!, clinicPath);
 
   await expect(page.getByText("Clinic staff", { exact: true })).toBeVisible();
   await expect(
@@ -83,24 +106,25 @@ test("staff can use clinic operations but not owner administration", async ({
     page.getByRole("link", { name: "Billing", exact: true }),
   ).toHaveCount(0);
 
-  // Direct URL access must be denied by the server-side OWNER guard.
-  await page.goto(`/clinic/${clinicId}/settings/team`);
+  await page.goto(`${clinicPath}/setup`);
   await expect(
-    page.getByRole("heading", { name: "Team & access", exact: true }),
+    page.getByRole("heading", { name: "404", exact: true }),
+  ).toBeVisible();
+
+  await page.goto(`${clinicPath}/settings/team`);
+  await expect(page).toHaveURL((url) => url.pathname === clinicPath);
+  await expect(
+    page.getByRole("heading", { name: "Staff access", exact: true }),
   ).toHaveCount(0);
 
-  // Confirm STAFF retains access to routine clinic operations.
-  await page.goto(`/clinic/${clinicId}`);
   await expect(
     page.getByRole("link", { name: "Patient directory" }),
   ).toBeVisible();
-  const scheduleLink = page.locator('a[href$="/appointments"]').first();
-  await expect(scheduleLink).toBeVisible();
-  await scheduleLink.click();
+  await page.getByRole("link", { name: "Appointments", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Appointments", exact: true }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(
     page.getByRole("heading", { name: "Schedule resources" }),
-  ).toBeVisible();
+  ).toHaveCount(0);
 });
