@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { nextSupportStatus, supportTransitionInput } from "./support-transition";
+import {
+  nextSupportStatus,
+  supportTransitionInput,
+} from "./support-transition";
 
 test("support transitions advance in one direction only", () => {
   assert.equal(nextSupportStatus("OPEN"), "IN_PROGRESS");

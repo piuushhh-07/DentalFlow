@@ -874,7 +874,10 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         await tx.platformOperatorGrant.create({
           data: { userId: actor, role: "SUPPORT_AGENT" },
         });
-        assert.equal(await transitionSupportTicket(tx, actor, input), "updated");
+        assert.equal(
+          await transitionSupportTicket(tx, actor, input),
+          "updated",
+        );
         assert.equal(await transitionSupportTicket(tx, actor, input), "stale");
         assert.equal(
           await transitionSupportTicket(tx, actor, {
@@ -891,14 +894,20 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           1,
         );
         assert.equal(
-          (await tx.supportTicket.findUniqueOrThrow({ where: { id: ticket.id } })).status,
+          (
+            await tx.supportTicket.findUniqueOrThrow({
+              where: { id: ticket.id },
+            })
+          ).status,
           "IN_PROGRESS",
         );
         throw rollback;
       }),
       (error) => error === rollback,
     );
-    const denied = await supabaseA.from("support_ticket_transitions").select("id");
+    const denied = await supabaseA
+      .from("support_ticket_transitions")
+      .select("id");
     assert.equal(denied.error?.code, "42501");
   });
   await t.test("support tickets are private and membership-bound", async () => {

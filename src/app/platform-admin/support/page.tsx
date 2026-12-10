@@ -48,8 +48,8 @@ export default async function SupportQueuePage({
           </p>
           <h1 className="mt-2 text-3xl font-semibold">Support queue</h1>
           <p className="mt-2 text-sm text-slate-600">
-            Verified support agent and MFA required. No
-            clinical records or requester contact details are shown.
+            Verified support agent and MFA required. No clinical records or
+            requester contact details are shown.
           </p>
         </header>
         <form
@@ -126,7 +126,11 @@ export default async function SupportQueuePage({
                   {canWrite && nextSupportStatus(row.status) && (
                     <form action={updateSupportTicketStatus}>
                       <input type="hidden" name="ticketId" value={row.id} />
-                      <input type="hidden" name="fromStatus" value={row.status} />
+                      <input
+                        type="hidden"
+                        name="fromStatus"
+                        value={row.status}
+                      />
                       <input
                         type="hidden"
                         name="toStatus"
@@ -136,7 +140,8 @@ export default async function SupportQueuePage({
                         type="submit"
                         className="min-h-11 rounded-md border px-3 font-medium"
                       >
-                        Advance to {nextSupportStatus(row.status)?.replaceAll("_", " ")}
+                        Advance to{" "}
+                        {nextSupportStatus(row.status)?.replaceAll("_", " ")}
                       </button>
                     </form>
                   )}

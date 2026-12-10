@@ -123,7 +123,9 @@ const actionInventory = {
     "updateInstrumentPouchStatus",
     "createInfectionControlLog",
   ],
-  "src/features/platform-admin/support-actions.ts": ["updateSupportTicketStatus"],
+  "src/features/platform-admin/support-actions.ts": [
+    "updateSupportTicketStatus",
+  ],
   "src/features/support/actions.ts": ["submitSupportTicket"],
   "src/features/team/actions.ts": [
     "changeClinicMemberRole",
@@ -291,10 +293,20 @@ test("each Server Action has a guard or explicit access exception", () => {
         ];
 
       if (classification === "platform-support") {
-        assert.ok(entry.body.includes('requirePlatformAdmin("UPDATE_SUPPORT_TICKET", allowed)'));
+        assert.ok(
+          entry.body.includes(
+            'requirePlatformAdmin("UPDATE_SUPPORT_TICKET", allowed)',
+          ),
+        );
         assert.ok(entry.body.includes("supportOperatorIds(process.env)"));
-        assert.ok(entry.body.includes("DENTALFLOW_PLATFORM_SUPPORT_WRITES_ENABLED"));
-        assert.ok(entry.body.includes("transitionSupportTicket(tx, actor.userId, parsed.data)"));
+        assert.ok(
+          entry.body.includes("DENTALFLOW_PLATFORM_SUPPORT_WRITES_ENABLED"),
+        );
+        assert.ok(
+          entry.body.includes(
+            "transitionSupportTicket(tx, actor.userId, parsed.data)",
+          ),
+        );
         continue;
       }
 
