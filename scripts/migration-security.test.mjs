@@ -354,3 +354,35 @@ test("platform operator grants are inaccessible through the Data API", () => {
   assert.doesNotMatch(sql, /\bgrant\b/);
   assert.doesNotMatch(sql, /\bcreate policy\b/);
 });
+
+test("formatting fails before expensive validation and prints the fix", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/ci.yml", import.meta.url),
+    "utf8",
+  );
+  const format = workflow.indexOf("Check formatting of changed files");
+  const unit = workflow.indexOf("Run unit tests");
+  assert.ok(format >= 0 && format < unit);
+  assert.match(workflow, /if ! npx prettier --check/);
+  assert.match(workflow, /npx prettier --write/);
+  assert.match(workflow, /git --no-pager diff/);
+  assert.match(workflow, /git --no-pager diff[^\n]*\n\s+exit 1/);
+});
+
+test("integration triggers cover migrations and all integration fixtures", () => {
+  const workflow = readFileSync(
+    new URL(
+      "../.github/workflows/disposable-supabase-integration.yml",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  for (const path of [
+    "tests/integration/**",
+    "prisma/schema.prisma",
+    "prisma/migrations/**",
+    ".github/workflows/disposable-supabase-integration.yml",
+  ]) {
+    assert.equal(workflow.split(`- "${path}"`).length - 1, 2);
+  }
+});
