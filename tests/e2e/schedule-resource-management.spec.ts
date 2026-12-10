@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { openReviewedStagingLogin } from "./reviewed-staging-login";
+
 const email = process.env.E2E_OWNER_EMAIL;
 const password = process.env.E2E_OWNER_PASSWORD;
 const resourceClinicId = process.env.E2E_RESOURCE_TEST_CLINIC_ID;
@@ -8,7 +10,7 @@ const mutationsEnabled = process.env.E2E_ALLOW_RESOURCE_MUTATIONS === "1";
 const productionHost = "dental-flow-brown.vercel.app";
 
 async function signInAndOpenSchedule(page: Page): Promise<string> {
-  await page.goto("/");
+  await openReviewedStagingLogin(page);
   await page.getByRole("textbox", { name: "Email address" }).fill(email!);
   await page.getByLabel("Password").fill(password!);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -16,6 +18,9 @@ async function signInAndOpenSchedule(page: Page): Promise<string> {
     timeout: 30_000,
   });
 
+  expect(new URL(page.url()).origin).toBe(
+    new URL(process.env.PLAYWRIGHT_BASE_URL!).origin,
+  );
   const clinicId = page.url().match(/\/clinic\/([0-9a-f-]{36})/i)?.[1];
   expect(clinicId).toBeTruthy();
   expect(clinicId).toBe(resourceClinicId);

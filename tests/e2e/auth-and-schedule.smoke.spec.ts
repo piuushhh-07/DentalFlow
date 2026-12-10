@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { openReviewedStagingLogin } from "./reviewed-staging-login";
+
 const email = process.env.E2E_OWNER_EMAIL;
 const password = process.env.E2E_OWNER_PASSWORD;
 const expectedClinicId = process.env.E2E_TEST_CLINIC_ID;
@@ -10,7 +12,7 @@ async function signIn(
   password: string,
   clinicPath: string,
 ) {
-  await page.goto("/");
+  await openReviewedStagingLogin(page);
 
   const emailField = page.getByRole("textbox", { name: "Email address" });
   await expect(emailField).toBeVisible({ timeout: 20_000 });
@@ -18,9 +20,10 @@ async function signIn(
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page).toHaveURL((url) => url.pathname === clinicPath, {
-    timeout: 30_000,
-  });
+  await expect(page).toHaveURL(
+    new URL(clinicPath, process.env.PLAYWRIGHT_BASE_URL).href,
+    { timeout: 30_000 },
+  );
 }
 
 test("owner can open guided setup and schedule resource controls (read-only)", async ({
@@ -128,3 +131,23 @@ test("staff can use clinic operations but not owner administration", async ({
     page.getByRole("heading", { name: "Schedule resources" }),
   ).toHaveCount(0);
 });
+
+for (const role of ["OWNER", "STAFF"] as const) {
+  test(`clinic ${role} cannot open platform administration`, async ({
+    page,
+  }) => {
+    const account = role === "OWNER" ? email : staffEmail;
+    const secret = role === "OWNER" ? password : staffPassword;
+    test.skip(!account || !secret || !expectedClinicId);
+    await signIn(page, account!, secret!, `/clinic/${expectedClinicId}`);
+    for (const path of [
+      "/platform-admin",
+      "/platform-admin/clinics",
+      "/platform-admin/receipts",
+      "/platform-admin/audit",
+    ]) {
+      const response = await page.goto(path);
+      expect(response?.status()).toBe(404);
+    }
+  });
+}
