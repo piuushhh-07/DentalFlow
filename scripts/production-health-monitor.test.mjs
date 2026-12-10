@@ -48,7 +48,10 @@ test("checks liveness and database readiness with bounded, non-redirecting reque
   }
   assert.equal(logs.length, 2);
   for (const message of logs) {
-    assert.match(message, /^PASS \/api\/health(?:\/live)? \(HTTP 200, \d+ms\)$/);
+    assert.match(
+      message,
+      /^PASS \/api\/health(?:\/live)? \(HTTP 200, \d+ms\)$/,
+    );
   }
 });
 
