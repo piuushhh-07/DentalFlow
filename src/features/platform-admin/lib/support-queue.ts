@@ -7,7 +7,8 @@ export function supportOperatorIds(env: Record<string, string | undefined>) {
   if (env.DENTALFLOW_PLATFORM_SUPPORT_ENABLED !== "true") return [];
   return platformAdminIds({
     DENTALFLOW_PLATFORM_ADMIN_ENABLED: env.DENTALFLOW_PLATFORM_ADMIN_ENABLED,
-    DENTALFLOW_PLATFORM_ADMIN_USER_IDS: env.DENTALFLOW_PLATFORM_SUPPORT_USER_IDS,
+    DENTALFLOW_PLATFORM_ADMIN_USER_IDS:
+      env.DENTALFLOW_PLATFORM_SUPPORT_USER_IDS,
   });
 }
 
@@ -17,8 +18,13 @@ export function supportQueueFilters(values: Record<string, unknown>) {
       .enum(["ALL", "OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"])
       .catch("OPEN")
       .parse(values.status),
-    priority: z.enum(["ALL", "NORMAL", "HIGH"]).catch("ALL").parse(values.priority),
-    clinicId: z.union([z.literal(""), z.string().uuid()]).parse(values.clinicId ?? ""),
+    priority: z
+      .enum(["ALL", "NORMAL", "HIGH"])
+      .catch("ALL")
+      .parse(values.priority),
+    clinicId: z
+      .union([z.literal(""), z.string().uuid()])
+      .parse(values.clinicId ?? ""),
   };
 }
 

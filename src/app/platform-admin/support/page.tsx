@@ -31,8 +31,8 @@ export default async function SupportQueuePage({
           </p>
           <h1 className="mt-2 text-3xl font-semibold">Support queue</h1>
           <p className="mt-2 text-sm text-slate-600">
-            Read-only triage. Verified support agent and MFA required.
-            No clinical records or requester contact details are shown.
+            Read-only triage. Verified support agent and MFA required. No
+            clinical records or requester contact details are shown.
           </p>
         </header>
         <form

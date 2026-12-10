@@ -422,7 +422,10 @@ test("support queue migration adds a distinct role and access audit permission",
       "utf8",
     ),
   );
-  assert.match(sql, /alter type public\.platformoperatorrole add value 'support_agent'/);
+  assert.match(
+    sql,
+    /alter type public\.platformoperatorrole add value 'support_agent'/,
+  );
   assert.match(sql, /'view_support_queue'/);
   assert.doesNotMatch(sql, /\bgrant\b/);
 });

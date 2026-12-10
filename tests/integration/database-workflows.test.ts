@@ -819,7 +819,12 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           await hasPlatformPermission(tx, actor, "VIEW_OVERVIEW"),
           false,
         );
-        await recordPlatformAccess(tx, actor, "VIEW_SUPPORT_QUEUE", "AUTHORIZED");
+        await recordPlatformAccess(
+          tx,
+          actor,
+          "VIEW_SUPPORT_QUEUE",
+          "AUTHORIZED",
+        );
         const ticket = await tx.supportTicket.create({
           data: {
             clinicId: clinicAId,
