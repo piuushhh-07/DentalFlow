@@ -94,6 +94,15 @@ export default async function SupportQueuePage({
               className="min-h-11 rounded-md border px-3"
             />
           </label>
+          <label className="grid gap-2 text-sm">
+            Ticket reference (optional)
+            <input
+              name="ticketId"
+              defaultValue={filters.ticketId}
+              maxLength={36}
+              className="min-h-11 rounded-md border px-3"
+            />
+          </label>
           <button
             type="submit"
             className="min-h-11 rounded-md bg-teal-800 px-4 text-white"
@@ -123,6 +132,27 @@ export default async function SupportQueuePage({
                   <p className="text-slate-600">
                     {dateFormat.format(row.createdAt)} IST
                   </p>
+                  {row.transitions.length > 0 && (
+                    <details>
+                      <summary className="cursor-pointer font-medium">
+                        Audited activity
+                      </summary>
+                      <ol className="mt-2 space-y-3 border-l pl-3 text-xs">
+                        {row.transitions.map((event) => (
+                          <li key={event.toStatus}>
+                            <p>
+                              {event.fromStatus.replaceAll("_", " ")} →{" "}
+                              {event.toStatus.replaceAll("_", " ")}
+                            </p>
+                            <p>{dateFormat.format(event.createdAt)} IST</p>
+                            <p className="break-all">
+                              Operator: {event.actorUserId}
+                            </p>
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  )}
                   {canWrite && nextSupportStatus(row.status) && (
                     <form action={updateSupportTicketStatus}>
                       <input type="hidden" name="ticketId" value={row.id} />
