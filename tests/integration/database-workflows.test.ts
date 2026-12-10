@@ -1,4 +1,8 @@
 import { exerciseAutoPayLifecycle } from "./autopay-lifecycle";
+import {
+  markNotificationReceipts,
+  readNotificationReceipts,
+} from "@/features/notifications/lib/notification-receipts";
 import { readNotificationCentre } from "@/features/notifications/lib/notification-centre";
 import { transitionSupportTicket } from "@/features/platform-admin/lib/support-transition";
 import {
@@ -933,12 +937,60 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
               event.section === "support" && event.detail.includes(ticket.id),
           ),
         );
+        const identity = {
+          clinicId: clinicAId,
+          userId: userAId,
+          role: "OWNER",
+        };
+        const event = notifications.events.find(
+          (entry) =>
+            entry.section === "support" && entry.detail.includes(ticket.id),
+        )!;
+        assert.equal(
+          await markNotificationReceipts(tx, identity, event.key, options),
+          "read",
+        );
+        assert.equal(
+          await markNotificationReceipts(tx, identity, event.key, options),
+          "read",
+        );
+        const reads = await readNotificationReceipts(
+          tx,
+          identity,
+          notifications.events,
+        );
+        assert.ok(reads?.has(event.key));
+        assert.equal(
+          await tx.notificationReadReceipt.count({
+            where: {
+              clinicId: clinicAId,
+              userId: userAId,
+              eventKey: event.key,
+            },
+          }),
+          1,
+        );
+        assert.equal(
+          await markNotificationReceipts(
+            tx,
+            identity,
+            "support:" + randomUUID(),
+            options,
+          ),
+          "empty",
+        );
         const other = await readNotificationCentre(
           tx,
           { clinicId: clinicBId, userId: userBId, role: "STAFF" },
           options,
         );
         assert.ok(other.events.every((event) => event.section !== "billing"));
+        const foreignReads = await readNotificationReceipts(
+          tx,
+          { clinicId: clinicBId, userId: userBId, role: "STAFF" },
+          notifications.events,
+        );
+        assert.equal(foreignReads?.size, 0);
         assert.ok(
           other.events.every((event) => !event.detail.includes(ticket.id)),
         );
@@ -6049,6 +6101,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             'prescription_medicine_catalogue_items',
             'preventive_recalls',
             'sterilisation_cycles',
+            'notification_read_receipts',
             'support_ticket_transitions',
             'support_tickets',
             'treatment_catalogue_items',
@@ -6087,7 +6140,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
       assert.equal(
         access.length,
-        76 * 3,
+        77 * 3,
         "Every RLS-protected table must be checked against anon, authenticated, and service_role.",
       );
       for (const table of access) {

@@ -99,6 +99,7 @@ const actionInventory = {
     "recordManuallySentWhatsAppReminder",
   ],
   "src/features/odontogram/actions.ts": ["recordOdontogramEntry"],
+  "src/features/notifications/actions.ts": ["markNotificationsRead"],
   "src/features/onboarding/actions.ts": ["createClinic"],
   "src/features/patients/actions.ts": [
     "createPatient",
@@ -258,7 +259,7 @@ test("every Server Action module is present in the inventory", () => {
 });
 
 test("all exported Server Actions match the reviewed inventory", () => {
-  assert.equal(Object.keys(actionInventory).length, 36);
+  assert.equal(Object.keys(actionInventory).length, 37);
 
   let actionCount = 0;
   for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
@@ -275,7 +276,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
     actionCount += actualNames.length;
   }
 
-  assert.equal(actionCount, 112);
+  assert.equal(actionCount, 113);
 });
 
 test("each Server Action has a guard or explicit access exception", () => {
