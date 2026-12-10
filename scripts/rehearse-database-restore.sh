@@ -34,6 +34,7 @@ INSERT INTO billing_trial_claims ("ownerId", "clinicId") SELECT "userId", "clini
 -- Synthetic roles and policy: test whether the archive preserves access controls,
 -- not whether the hosted Supabase policies are configured correctly.
 CREATE ROLE rehearsal_api NOLOGIN;
+CREATE ROLE rehearsal_ungranted NOLOGIN;
 ALTER TABLE patients ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON patients TO rehearsal_api;
 CREATE POLICY rehearsal_clinic_read ON patients FOR SELECT TO rehearsal_api
@@ -105,8 +106,20 @@ ORDER BY tablename, policyname;
 SQL
 }
 
+expect_permission_denied() {
+  local database=$1 statement=$2 output
+  if output=$(psql_in "$database" -v VERBOSITY=verbose -c "$statement" 2>&1); then
+    echo 'Synthetic permission check unexpectedly succeeded.' >&2
+    return 1
+  fi
+  if ! grep -q 'ERROR:  42501:' <<< "$output"; then
+    echo 'Synthetic permission check failed for an unexpected reason.' >&2
+    return 1
+  fi
+}
+
 check_role_access() {
-  local visible
+  local visible privileges
   visible=$(psql_in "$1" -At <<'SQL'
 SET ROLE rehearsal_api;
 SELECT "clinicId" FROM patients ORDER BY id;
@@ -114,10 +127,19 @@ RESET ROLE;
 SQL
 )
   [[ "$visible" == "10000000-0000-4000-8000-000000000001" ]]
-  if psql_in "$1" -c 'SET ROLE rehearsal_api; DELETE FROM patients;' >/dev/null 2>&1; then
-    echo 'Synthetic API role unexpectedly has DELETE permission.' >&2
-    return 1
-  fi
+  privileges=$(psql_in "$1" -At <<'SQL'
+SELECT string_agg(role_name || ':' || privilege, ',' ORDER BY role_name, privilege)
+FROM (VALUES ('rehearsal_api'), ('rehearsal_ungranted')) AS roles(role_name)
+CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'),
+                   ('TRUNCATE'), ('REFERENCES'), ('TRIGGER'), ('MAINTAIN')) AS rights(privilege)
+WHERE has_table_privilege(role_name, 'public.patients', privilege);
+SQL
+)
+  [[ "$privileges" == "rehearsal_api:SELECT" ]]
+  expect_permission_denied "$1" 'SET ROLE rehearsal_api; DELETE FROM patients WHERE false;'
+  expect_permission_denied "$1" 'SET ROLE rehearsal_api; UPDATE patients SET "fullName" = "fullName" WHERE false;'
+  expect_permission_denied "$1" 'SET ROLE rehearsal_ungranted; SELECT id FROM patients;'
+
 }
 
 check_role_access source_clinic
