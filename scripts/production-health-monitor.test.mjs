@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { runProductionHealthChecks } from "./production-health-monitor.mjs";
+import {
+  runProductionHealthChecks,
+  verifiedProductionOrigin,
+} from "./production-health-monitor.mjs";
 
 function response(status, body) {
   return {
@@ -44,6 +47,9 @@ test("checks liveness and database readiness with bounded, non-redirecting reque
     assert.equal(options.signal.aborted, false);
   }
   assert.equal(logs.length, 2);
+  for (const message of logs) {
+    assert.match(message, /^PASS \/api\/health(?:\/live)? \(HTTP 200, \d+ms\)$/);
+  }
 });
 
 test("rejects a non-success HTTP response without probing further endpoints", async () => {
@@ -186,4 +192,24 @@ test("bounds a transport that ignores its abort signal", async () => {
     }),
     /\/api\/health\/live \(timeout\)/,
   );
+});
+
+test("CLI production target rejects unreviewed origins without leaking input", () => {
+  const origin = "https://dental-flow-brown.vercel.app";
+  assert.equal(verifiedProductionOrigin(origin), origin);
+  assert.equal(verifiedProductionOrigin(origin + "/"), origin);
+  for (const value of [
+    undefined,
+    "http://dental-flow-brown.vercel.app",
+    "https://staging.example.com",
+    origin + ":8443",
+    origin + "/login",
+    origin + "?private=example",
+    origin + "#fragment",
+    "https://user:private@dental-flow-brown.vercel.app",
+  ]) {
+    assert.throws(() => verifiedProductionOrigin(value), {
+      message: "Production monitor requires its reviewed HTTPS origin.",
+    });
+  }
 });
