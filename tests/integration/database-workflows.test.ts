@@ -1,4 +1,5 @@
 import { exerciseAutoPayLifecycle } from "./autopay-lifecycle";
+import { readNotificationCentre } from "@/features/notifications/lib/notification-centre";
 import { transitionSupportTicket } from "@/features/platform-admin/lib/support-transition";
 import {
   readSupportQueue,
@@ -920,6 +921,27 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         );
         assert.equal(queue.length, 1);
         assert.equal(queue[0].transitions[0].actorUserId, actor);
+        const options = { supportEnabled: true, now: new Date() };
+        const notifications = await readNotificationCentre(
+          tx,
+          { clinicId: clinicAId, userId: userAId, role: "OWNER" },
+          options,
+        );
+        assert.ok(
+          notifications.events.some(
+            (event) =>
+              event.section === "support" && event.detail.includes(ticket.id),
+          ),
+        );
+        const other = await readNotificationCentre(
+          tx,
+          { clinicId: clinicBId, userId: userBId, role: "STAFF" },
+          options,
+        );
+        assert.ok(other.events.every((event) => event.section !== "billing"));
+        assert.ok(
+          other.events.every((event) => !event.detail.includes(ticket.id)),
+        );
         throw rollback;
       }),
       (error) => error === rollback,
