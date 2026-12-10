@@ -79,3 +79,14 @@ test("recorded receipts require a matching unrevoked operator grant", () => {
     false,
   );
 });
+
+test("audit history needs a current operator grant", () => {
+  assert.equal(
+    permitsPlatformOperation("operator-a", grant, "VIEW_AUDIT_HISTORY"),
+    true,
+  );
+  assert.equal(
+    permitsPlatformOperation("operator-b", grant, "VIEW_AUDIT_HISTORY"),
+    false,
+  );
+});
