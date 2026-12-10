@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { openReviewedStagingLogin } from "./reviewed-staging-login";
+
 const ownerEmail = process.env.E2E_OWNER_EMAIL;
 const ownerPassword = process.env.E2E_OWNER_PASSWORD;
 const expectedClinicId = process.env.E2E_TEST_CLINIC_ID;
@@ -10,7 +12,7 @@ async function signInOwner(page: import("@playwright/test").Page) {
     "Set the dedicated staging OWNER credentials and E2E_TEST_CLINIC_ID.",
   );
 
-  await page.goto("/");
+  await openReviewedStagingLogin(page);
   const emailField = page.getByRole("textbox", { name: "Email address" });
   await expect(emailField).toBeVisible({ timeout: 20_000 });
   await emailField.fill(ownerEmail!);
@@ -20,6 +22,9 @@ async function signInOwner(page: import("@playwright/test").Page) {
   await expect(page).toHaveURL(/\/clinic\/[0-9a-f-]{36}(?:\?.*)?$/i, {
     timeout: 30_000,
   });
+  expect(new URL(page.url()).origin).toBe(
+    new URL(process.env.PLAYWRIGHT_BASE_URL!).origin,
+  );
   const clinicId = page.url().match(/\/clinic\/([0-9a-f-]{36})/i)?.[1];
   expect(clinicId).toBe(expectedClinicId);
   return clinicId!;

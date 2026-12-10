@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { openReviewedStagingLogin } from "./reviewed-staging-login";
+
 const ownerEmail = process.env.E2E_OWNER_EMAIL;
 const ownerPassword = process.env.E2E_OWNER_PASSWORD;
 const staffEmail = process.env.E2E_STAFF_EMAIL;
@@ -12,14 +14,14 @@ async function signIn(
   password: string,
   clinicId: string,
 ) {
-  await page.goto("/");
+  await openReviewedStagingLogin(page);
   const emailField = page.getByRole("textbox", { name: "Email address" });
   await expect(emailField).toBeVisible({ timeout: 20_000 });
   await emailField.fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(
-    (url) => url.pathname === "/clinic/" + clinicId,
+    new URL("/clinic/" + clinicId, process.env.PLAYWRIGHT_BASE_URL).href,
     { timeout: 30_000 },
   );
 }

@@ -26,7 +26,7 @@ Do not put credentials in workflow inputs, source files, PR comments, or logs. U
 4. Run from `master`, select `yes` for the dedicated staging target, and leave resource mutations disabled for the normal read-only suite.
 5. Review the complete Playwright report and deployment logs. Record the workflow run URL and commit SHA in the progress tracker.
 
-The workflow requires a clean HTTPS origin with no embedded credentials, non-default port, path, query, or fragment. It requires an exact host match, explicitly rejects `dental-flow-brown.vercel.app`, validates the clinic UUID, and requires distinct synthetic OWNER and STAFF accounts and their credentials. It does not print secret values. A matching host alone does not prove the deployment uses staging data; independently verify that before dispatch.
+The workflow requires a clean HTTPS origin with no embedded credentials, non-default port, path, query, or fragment. It requires an exact host match, explicitly rejects `dental-flow-brown.vercel.app`, validates the clinic UUID, and requires distinct synthetic OWNER and STAFF accounts and their credentials. It does not print secret values. Before entering credentials, each authenticated browser suite also requires a successful direct response from the exact allow-listed HTTPS login URL without redirects. Local invocations of authenticated suites require `E2E_ALLOWED_HOST` as well. Owner and staff tests check direct platform-admin denial. A matching host alone does not prove the deployment uses staging data; independently verify that before dispatch.
 
 ## Optional resource mutation suite
 
