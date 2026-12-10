@@ -31,7 +31,8 @@ type AppShellProps = Readonly<{
     | "finance"
     | "team"
     | "leave"
-    | "branches";
+    | "branches"
+    | "support";
 }>;
 
 export async function AppShell({
