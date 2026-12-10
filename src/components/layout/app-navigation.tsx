@@ -118,7 +118,8 @@ export function AppNavigation({
                 (label === "Insurance" && activeSection === "insurance") ||
                 (label === "Inventory" && activeSection === "inventory") ||
                 (label === "Dental laboratory" && activeSection === "lab") ||
-                (label === "Sterilisation" && activeSection === "sterilisation") ||
+                (label === "Sterilisation" &&
+                  activeSection === "sterilisation") ||
                 (label === "Equipment" && activeSection === "equipment") ||
                 (label === "Expenses" && activeSection === "expenses") ||
                 (label === "Finance" && activeSection === "finance") ||
@@ -141,24 +142,24 @@ export function AppNavigation({
                           : label === "Leads"
                             ? "/leads"
                             : label === "Treatments"
-                            ? "/treatments/catalogue"
-                            : label === "Patient billing"
-                              ? "/billing/patient-ledger"
-                              : label === "Dental laboratory"
-                                ? "/lab"
-                                : label === "Sterilisation"
-                                  ? "/sterilisation"
-                                  : label === "Equipment"
-                                    ? "/equipment"
-                                  : label === "Finance"
-                                    ? "/finance/cashbook"
-                                : label === "Expenses"
-                                ? "/expenses"
-                                : label === "Team"
-                                  ? "/settings/staff"
-                                  : label === "Leave"
-                                    ? "/hr/leave"
-                                    : "";
+                              ? "/treatments/catalogue"
+                              : label === "Patient billing"
+                                ? "/billing/patient-ledger"
+                                : label === "Dental laboratory"
+                                  ? "/lab"
+                                  : label === "Sterilisation"
+                                    ? "/sterilisation"
+                                    : label === "Equipment"
+                                      ? "/equipment"
+                                      : label === "Finance"
+                                        ? "/finance/cashbook"
+                                        : label === "Expenses"
+                                          ? "/expenses"
+                                          : label === "Team"
+                                            ? "/settings/staff"
+                                            : label === "Leave"
+                                              ? "/hr/leave"
+                                              : "";
 
               return (
                 <li key={label}>
