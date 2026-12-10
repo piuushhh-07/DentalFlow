@@ -635,6 +635,7 @@ model ClinicMembership {
 
   billingNotificationDeliveries BillingNotificationDelivery[]
   supportTickets SupportTicket[]
+  notificationReadReceipts NotificationReadReceipt[]
 
   @@unique([userId, clinicId])
   @@index([clinicId, role])
@@ -2414,4 +2415,17 @@ model SupportTicketTransition {
 
   @@index([ticketId, createdAt], map: "support_transition_ticket_time_idx")
   @@map("support_ticket_transitions")
+}
+
+
+model NotificationReadReceipt {
+  clinicId  String           @db.Uuid
+  userId    String           @db.Uuid
+  eventKey  String           @db.VarChar(80)
+  readAt    DateTime         @default(now()) @db.Timestamptz(6)
+  member    ClinicMembership @relation(fields: [userId, clinicId], references: [userId, clinicId], onDelete: Cascade, map: "notification_receipt_member_fk")
+
+  @@id([clinicId, userId, eventKey])
+  @@index([userId, clinicId], map: "notification_receipt_member_idx")
+  @@map("notification_read_receipts")
 }

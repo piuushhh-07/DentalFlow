@@ -429,3 +429,28 @@ test("support queue migration adds a distinct role and access audit permission",
   assert.match(sql, /'view_support_queue'/);
   assert.doesNotMatch(sql, /\bgrant\b/);
 });
+
+test("notification read receipts are private and membership-bound", () => {
+  const sql = normalizeSql(
+    readFileSync(
+      new URL(
+        "../prisma/migrations/20261211070000_notification_read_receipts/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  assert.match(
+    sql,
+    /foreign key \(userid, clinicid\) references public\.clinic_memberships \(userid, clinicid\)/,
+  );
+  assert.match(
+    sql,
+    /revoke all on table public\.notification_read_receipts from public, anon, authenticated, service_role;/,
+  );
+  assert.match(
+    sql,
+    /alter table public\.notification_read_receipts enable row level security;/,
+  );
+  assert.doesNotMatch(sql, /\bgrant\b/);
+});

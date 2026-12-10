@@ -9,6 +9,11 @@ import {
   notificationCentreEnabled,
   readNotificationCentre,
 } from "@/features/notifications/lib/notification-centre";
+import { markNotificationsRead } from "@/features/notifications/actions";
+import {
+  notificationReceiptsEnabled,
+  readNotificationReceipts,
+} from "@/features/notifications/lib/notification-receipts";
 import { supportTicketsEnabled } from "@/features/support/lib/ticket-repository";
 import { prisma } from "@/lib/db/prisma";
 
@@ -22,8 +27,10 @@ const dateFormat = new Intl.DateTimeFormat("en-IN", {
 
 export default async function NotificationCentre({
   params,
+  searchParams,
 }: {
   params: Promise<{ clinicId: string }>;
+  searchParams: Promise<{ result?: string | string[] }>;
 }) {
   if (!notificationCentreEnabled(process.env)) notFound();
   const parsed = z
@@ -46,6 +53,25 @@ export default async function NotificationCentre({
     now: new Date(),
   });
   const base = `/clinic/${membership.clinicId}`;
+  const reads = notificationReceiptsEnabled(process.env)
+    ? await readNotificationReceipts(prisma, membership, data.events)
+    : null;
+  const unread = reads
+    ? data.events.filter((event) => !reads.has(event.key)).length
+    : null;
+  const result = (await searchParams).result;
+  const messages: Record<string, string> = {
+    read: "Read status saved.",
+    empty: "No matching recent notifications.",
+    invalid: "Invalid notification selection.",
+    denied: "Your clinic access has changed.",
+    unavailable: "Read status is temporarily unavailable.",
+  };
+  const message =
+    typeof result === "string" && Object.hasOwn(messages, result)
+      ? messages[result]
+      : null;
+  const action = markNotificationsRead.bind(null, membership.clinicId);
 
   return (
     <AppShell clinicId={membership.clinicId} allowUnpaid>
@@ -77,7 +103,26 @@ export default async function NotificationCentre({
           </section>
         )}
         <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="font-semibold">Recent activity</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-semibold">Recent activity</h2>
+            {unread !== null && <p className="text-sm">{unread} unread</p>}
+            {unread !== null && unread > 0 && (
+              <form action={action}>
+                <input type="hidden" name="selection" value="all" />
+                <button
+                  className="min-h-10 rounded-md border px-3 text-sm"
+                  type="submit"
+                >
+                  Mark recent activity as read
+                </button>
+              </form>
+            )}
+          </div>
+          {message && (
+            <p role="status" className="mt-2 text-sm">
+              {message}
+            </p>
+          )}
           <p className="mt-1 text-xs text-slate-600">
             Latest 30 matching events from the past 30 days.
           </p>
@@ -87,7 +132,12 @@ export default async function NotificationCentre({
             <ul className="mt-3 divide-y">
               {data.events.map((event) => (
                 <li key={event.key} className="space-y-2 py-4">
-                  <p className="text-sm font-medium">{event.title}</p>
+                  <p className="text-sm font-medium">
+                    {event.title}
+                    {reads && !reads.has(event.key) && (
+                      <span className="ml-2 text-xs text-teal-800">Unread</span>
+                    )}
+                  </p>
                   <p className="break-words text-xs text-slate-600">
                     {event.detail}
                   </p>
@@ -100,6 +150,17 @@ export default async function NotificationCentre({
                   >
                     View {event.section}
                   </Link>
+                  {reads && !reads.has(event.key) && (
+                    <form action={action}>
+                      <input type="hidden" name="selection" value={event.key} />
+                      <button
+                        type="submit"
+                        className="min-h-10 text-sm text-teal-800 underline"
+                      >
+                        Mark as read
+                      </button>
+                    </form>
+                  )}
                 </li>
               ))}
             </ul>
