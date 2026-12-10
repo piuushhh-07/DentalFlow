@@ -1,4 +1,8 @@
 import { exerciseAutoPayLifecycle } from "./autopay-lifecycle";
+import {
+  createSupportTicket,
+  listOwnSupportTickets,
+} from "@/features/support/lib/ticket-repository";
 import { exerciseBillingDelivery } from "./billing-delivery";
 import { exerciseBillingQueue } from "./billing-queue";
 import { exerciseBillingNotificationLifecycle } from "./billing-notification-lifecycle";
@@ -743,6 +747,49 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       }
     },
   );
+  await t.test("support intake serializes duplicates and scopes history", async () => {
+    const identity = { clinicId: clinicAId, userId: userAId };
+    const input = { category: "TECHNICAL", priority: "NORMAL" } as const;
+    const rollback = new Error("Rollback synthetic intake.");
+    await assert.rejects(
+      prisma.$transaction(async (tx) => {
+        assert.equal(await createSupportTicket(tx, identity, input), "created");
+        assert.equal(await createSupportTicket(tx, identity, input), "existing");
+        assert.equal((await listOwnSupportTickets(tx, identity)).length, 1);
+        assert.deepEqual(
+          await listOwnSupportTickets(tx, {
+            clinicId: clinicBId,
+            userId: userBId,
+          }),
+          [],
+        );
+        assert.equal(
+          await createSupportTicket(
+            tx,
+            { clinicId: clinicAId, userId: randomUUID() },
+            input,
+          ),
+          "denied",
+        );
+        await tx.supportTicket.createMany({
+          data: Array.from({ length: 19 }, () => ({
+            clinicId: clinicAId,
+            requesterUserId: userAId,
+            category: "ACCOUNT" as const,
+          })),
+        });
+        assert.equal(
+          await createSupportTicket(tx, identity, {
+            category: "SUBSCRIPTION",
+            priority: "NORMAL",
+          }),
+          "limited",
+        );
+        throw rollback;
+      }),
+      (error) => error === rollback,
+    );
+  });
   await t.test("support tickets are private and membership-bound", async () => {
     const denied = await supabaseA.from("support_tickets").select("id");
     assert.equal(denied.error?.code, "42501");
