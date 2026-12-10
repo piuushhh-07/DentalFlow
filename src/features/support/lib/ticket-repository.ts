@@ -78,6 +78,11 @@ export async function listOwnSupportTickets(
       status: true,
       createdAt: true,
       updatedAt: true,
+      transitions: {
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: 3,
+        select: { fromStatus: true, toStatus: true, createdAt: true },
+      },
     },
   });
 }

@@ -901,6 +901,25 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           ).status,
           "IN_PROGRESS",
         );
+        const own = await listOwnSupportTickets(tx, {
+          clinicId: clinicAId,
+          userId: userAId,
+        });
+        const activity = own.find((row) => row.id === ticket.id)?.transitions;
+        assert.equal(activity?.length, 1);
+        assert.equal(activity?.[0].toStatus, "IN_PROGRESS");
+        assert.equal(Object.hasOwn(activity![0], "actorUserId"), false);
+        const foreign = await listOwnSupportTickets(tx, {
+          clinicId: clinicBId,
+          userId: userBId,
+        });
+        assert.ok(foreign.every((row) => row.id !== ticket.id));
+        const queue = await readSupportQueue(
+          tx,
+          supportQueueFilters({ ticketId: ticket.id, status: "ALL" }),
+        );
+        assert.equal(queue.length, 1);
+        assert.equal(queue[0].transitions[0].actorUserId, actor);
         throw rollback;
       }),
       (error) => error === rollback,

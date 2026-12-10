@@ -23,6 +23,8 @@ test("support filters default to open and reject malformed clinic identifiers", 
     status: "OPEN",
     priority: "ALL",
     clinicId: "",
+    ticketId: "",
   });
   assert.throws(() => supportQueueFilters({ clinicId: "invalid" }));
+  assert.throws(() => supportQueueFilters({ ticketId: "invalid" }));
 });

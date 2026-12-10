@@ -202,6 +202,25 @@ export default async function ClinicSupportPage({
                       })}{" "}
                       IST
                     </p>
+                    {ticket.transitions.length > 0 && (
+                      <details className="pt-2">
+                        <summary className="cursor-pointer font-medium">
+                          Status history
+                        </summary>
+                        <ol className="mt-2 space-y-2 border-l pl-3 text-xs text-slate-600">
+                          {ticket.transitions.map((event) => (
+                            <li key={event.toStatus}>
+                              {event.fromStatus.replaceAll("_", " ")} →{" "}
+                              {event.toStatus.replaceAll("_", " ")} ·{" "}
+                              {event.createdAt.toLocaleString("en-IN", {
+                                timeZone: "Asia/Kolkata",
+                              })}{" "}
+                              IST
+                            </li>
+                          ))}
+                        </ol>
+                      </details>
+                    )}
                   </li>
                 ))}
               </ul>

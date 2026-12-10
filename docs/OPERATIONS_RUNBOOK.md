@@ -121,3 +121,34 @@ not configure an external uptime monitor, alert routing, a staffed support
 inbox, on-call coverage, backup/PITR, or a restore drill. Those require named
 owners and deployment/provider configuration and must be verified separately
 before real-patient launch.
+
+## 7. Structured support queue acceptance
+
+The support centre uses structured categories and priorities only. No free-text
+clinical notes, attachments, or customer replies are collected. The requester
+can review their own tickets and recorded status transitions; other clinic
+members cannot read them. Operator IDs appear only in the protected support
+queue, not in the customer timeline.
+
+Before enabling support:
+
+- Verify the ticket, support grant and transition migrations in an isolated
+  staging database and confirm the private tables deny Data API privileges.
+- Assign an approved operator and backup owner. Require a verified email,
+  MFA, an unrevoked SUPPORT_AGENT grant, the platform allowlist and the
+  independent support allowlist. Do not grant ordinary viewers support access.
+- Enable the read-only support queue in staging first. Check
+  `/platform-admin/support?status=ALL` and the clinic support page using
+  synthetic accounts. Verify cross-clinic, revoked and non-MFA denial.
+- Verify customer history excludes operator identity; confirm operator history
+  contains only structured transitions, actor references and timestamps.
+- Enable ticket writes only after acceptance. Check stale submissions,
+  disallowed transitions, audit persistence and the complete
+  OPEN → IN_PROGRESS → RESOLVED → CLOSED sequence. Closing is terminal.
+- Assign a review cadence, escalation contact and incident responsibilities
+  before launch. A recorded ticket does not guarantee a response time.
+- Disable the support write flag first if an incident affects ticket updates.
+  Preserve audit records. Do not delete transition history or bypass MFA.
+
+These steps do not establish a staffed inbox, approved retention policy,
+response SLA, or completed hosted acceptance. No paid messaging is required.

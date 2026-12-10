@@ -25,6 +25,9 @@ export function supportQueueFilters(values: Record<string, unknown>) {
     clinicId: z
       .union([z.literal(""), z.string().uuid()])
       .parse(values.clinicId ?? ""),
+    ticketId: z
+      .union([z.literal(""), z.string().uuid()])
+      .parse(values.ticketId ?? ""),
   };
 }
 
@@ -37,6 +40,7 @@ export async function readSupportQueue(
       ...(filters.status === "ALL" ? {} : { status: filters.status }),
       ...(filters.priority === "ALL" ? {} : { priority: filters.priority }),
       ...(filters.clinicId ? { clinicId: filters.clinicId } : {}),
+      ...(filters.ticketId ? { id: filters.ticketId } : {}),
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: 50,
@@ -47,6 +51,16 @@ export async function readSupportQueue(
       priority: true,
       status: true,
       createdAt: true,
+      transitions: {
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: 3,
+        select: {
+          fromStatus: true,
+          toStatus: true,
+          actorUserId: true,
+          createdAt: true,
+        },
+      },
     },
   });
 }
