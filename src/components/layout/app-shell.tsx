@@ -1,10 +1,11 @@
 import { trialDashboardNotice } from "@/features/billing/lib/trial-window";
-import { HeartHandshake } from "lucide-react";
+import { Bell, HeartHandshake } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppNavigation } from "@/components/layout/app-navigation";
 import { signOut } from "@/features/auth/sign-out-action";
+import { notificationCentreEnabled } from "@/features/notifications/lib/notification-centre";
 import { canUsePaidEntitlements } from "@/features/billing/lib/billing-validation";
 import { prisma } from "@/lib/db/prisma";
 
@@ -116,6 +117,15 @@ export async function AppShell({
           <span className="ml-auto text-xs font-medium text-slate-500 sm:text-sm">
             Care, continued.
           </span>
+          {notificationCentreEnabled(process.env) && (
+            <Link
+              aria-label="Notifications"
+              className="ml-3 inline-flex size-10 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100"
+              href={`/clinic/${clinicId}/notifications`}
+            >
+              <Bell aria-hidden="true" className="size-5" />
+            </Link>
+          )}
           <form action={signOut} className="ml-4">
             <button
               className="rounded-md px-2 py-1 text-sm font-medium text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
