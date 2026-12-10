@@ -1,6 +1,15 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const PRODUCTION_ORIGIN = "https://dental-flow-brown.vercel.app";
+
+export function verifiedProductionOrigin(value) {
+  if (value !== PRODUCTION_ORIGIN && value !== `${PRODUCTION_ORIGIN}/`) {
+    throw new Error("Production monitor requires its reviewed HTTPS origin.");
+  }
+  return PRODUCTION_ORIGIN;
+}
+
 const HEALTH_CHECKS = [
   {
     path: "/api/health/live",
@@ -24,6 +33,7 @@ export async function runProductionHealthChecks({
   }
 
   for (const check of HEALTH_CHECKS) {
+    const startedAt = performance.now();
     const controller = new AbortController();
     let timeout;
     const deadline = new Promise((_, reject) => {
@@ -60,7 +70,8 @@ export async function runProductionHealthChecks({
 
     try {
       const status = await Promise.race([probe(), deadline]);
-      log(`PASS ${check.path} (HTTP ${status})`);
+      const elapsedMs = Math.round(performance.now() - startedAt);
+      log(`PASS ${check.path} (HTTP ${status}, ${elapsedMs}ms)`);
     } finally {
       clearTimeout(timeout);
     }
@@ -71,10 +82,16 @@ if (
   process.argv[1] &&
   fileURLToPath(import.meta.url) === resolve(process.argv[1])
 ) {
-  runProductionHealthChecks({
-    baseUrl: process.env.PRODUCTION_BASE_URL,
-  }).catch((error) => {
-    process.stderr.write(`Production health check failed: ${error.message}\n`);
-    process.exitCode = 1;
-  });
+  Promise.resolve()
+    .then(() =>
+      runProductionHealthChecks({
+        baseUrl: verifiedProductionOrigin(process.env.PRODUCTION_BASE_URL),
+      }),
+    )
+    .catch((error) => {
+      process.stderr.write(
+        `Production health check failed: ${error.message}\n`,
+      );
+      process.exitCode = 1;
+    });
 }
