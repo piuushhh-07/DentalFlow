@@ -38,6 +38,7 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createPrismaClient } from "@/lib/db/prisma-client";
+import { readAuditHistory } from "@/features/platform-admin/lib/audit-history";
 import { recordPlatformAccess } from "@/features/platform-admin/lib/access-audit";
 import { hasPlatformPermission } from "@/features/platform-admin/lib/platform-permissions";
 import { readPlatformOverview } from "@/features/platform-admin/lib/overview-repository";
@@ -760,6 +761,13 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         assert.deepEqual(
           rows.map((row) => row.outcome),
           ["AUTHORIZED", "DENIED"],
+        );
+        await recordPlatformAccess(tx, actor, "VIEW_AUDIT_HISTORY", "DENIED");
+        const history = await readAuditHistory(tx, "DENIED");
+        assert.ok(history.length <= 50);
+        assert.ok(history.every((row) => row.outcome === "DENIED"));
+        assert.ok(
+          history.some((row) => row.permission === "VIEW_AUDIT_HISTORY"),
         );
         throw rollback;
       }),

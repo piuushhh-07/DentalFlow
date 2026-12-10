@@ -63,6 +63,14 @@ export default async function PlatformAdminPage() {
                 Recorded payments
               </Link>
             )}
+            {process.env.DENTALFLOW_PLATFORM_AUDIT_ENABLED === "true" && (
+              <Link
+                className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium"
+                href="/platform-admin/audit"
+              >
+                Audit history
+              </Link>
+            )}
           </nav>
         </div>
       </header>
