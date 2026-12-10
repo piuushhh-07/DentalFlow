@@ -743,6 +743,44 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       }
     },
   );
+  await t.test("support tickets are private and membership-bound", async () => {
+    const denied = await supabaseA.from("support_tickets").select("id");
+    assert.equal(denied.error?.code, "42501");
+    const rollback = new Error("Rollback synthetic ticket.");
+    await assert.rejects(
+      prisma.$transaction(async (tx) => {
+        const ticket = await tx.supportTicket.create({
+          data: {
+            clinicId: clinicAId,
+            requesterUserId: userAId,
+            category: "TECHNICAL",
+          },
+        });
+        assert.equal(ticket.status, "OPEN");
+        assert.equal(ticket.priority, "NORMAL");
+        assert.equal(
+          await tx.supportTicket.count({
+            where: { id: ticket.id, clinicId: clinicBId },
+          }),
+          0,
+        );
+        throw rollback;
+      }),
+      (error) => error === rollback,
+    );
+    await assert.rejects(
+      prisma.supportTicket.create({
+        data: {
+          clinicId: clinicAId,
+          requesterUserId: randomUUID(),
+          category: "ACCOUNT",
+        },
+      }),
+      (error) =>
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2003",
+    );
+  });
   await t.test("platform audit is private and append-only", async () => {
     const actor = randomUUID();
     const denied = await supabaseA
@@ -5803,6 +5841,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             'prescription_medicine_catalogue_items',
             'preventive_recalls',
             'sterilisation_cycles',
+            'support_tickets',
             'treatment_catalogue_items',
             'treatment_chairs',
             'treatment_estimate_audits',
@@ -5839,7 +5878,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
       assert.equal(
         access.length,
-        74 * 3,
+        75 * 3,
         "Every RLS-protected table must be checked against anon, authenticated, and service_role.",
       );
       for (const table of access) {
