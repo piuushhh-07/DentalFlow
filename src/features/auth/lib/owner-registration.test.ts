@@ -54,6 +54,25 @@ test("owner registration requires valid email and matching long passwords", () =
   );
 });
 
+test("owner registration only accepts passwords within the UTF-8 byte limit", () => {
+  for (const password of ["a".repeat(72), "क".repeat(24)]) {
+    const fields = {
+      email: "owner@example.test",
+      password,
+      confirmation: password,
+    };
+    assert.ok(registrationSchema.safeParse(fields).success);
+    assert.equal(
+      registrationSchema.safeParse({
+        ...fields,
+        password: `${password}a`,
+        confirmation: `${password}a`,
+      }).success,
+      false,
+    );
+  }
+});
+
 test("verification resend validates and normalizes the email", () => {
   assert.equal(
     verificationEmailSchema.parse(" Owner@Example.test "),
@@ -70,9 +89,11 @@ test("verification resend masks account existence and preserves rate limits", ()
   ]) {
     assert.equal(verificationResendOutcome(error), "resend-submitted");
   }
-  assert.equal(verificationResendOutcome({ status: 429 }), "rate-limited");
-  assert.equal(
-    verificationResendOutcome({ code: "over_email_send_rate_limit" }),
-    "rate-limited",
-  );
+  for (const error of [
+    { status: 429 },
+    { code: "over_email_send_rate_limit" },
+    { code: "over_request_rate_limit" },
+  ]) {
+    assert.equal(verificationResendOutcome(error), "resend-rate-limited");
+  }
 });

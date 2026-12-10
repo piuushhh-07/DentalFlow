@@ -10,6 +10,10 @@ import {
   resendOwnerVerification,
 } from "@/features/auth/register-owner-action";
 import { registrationCallback } from "@/features/auth/lib/owner-registration";
+import {
+  PASSWORD_MAX_BYTES,
+  PASSWORD_MIN_LENGTH,
+} from "@/features/auth/lib/password-policy";
 import { registrationInterest } from "@/features/marketing/lib/registration-interest";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +22,12 @@ const statusMessages: Record<string, string> = {
   submitted:
     "If registration is available for this address, check your inbox for a confirmation link. Already registered? Sign in instead.",
   invalid:
-    "Enter a valid email and matching passwords of at least 12 characters.",
+    "Enter a valid email and matching passwords within the limits below.",
   resend: "Enter your registration email to request a fresh confirmation link.",
   "resend-submitted":
     "If confirmation is pending for this address, a new link may arrive. Check your spam folder too.",
   "resend-invalid": "Enter a valid registration email address.",
+  "resend-rate-limited": "Too many requests. Please try again later.",
   unavailable: "Registration is temporarily unavailable.",
   "rate-limited": "Too many requests. Please try again later.",
 };
@@ -48,7 +53,7 @@ export default async function RegisterPage({
     status === "resend" ||
     status === "resend-submitted" ||
     status === "resend-invalid" ||
-    status === "rate-limited";
+    status === "resend-rate-limited";
 
   return (
     <AuthShell
@@ -142,19 +147,21 @@ export default async function RegisterPage({
               name="password"
               label="Password"
               autoComplete="new-password"
-              minLength={12}
-              maxLength={72}
+              minLength={PASSWORD_MIN_LENGTH}
+              maxLength={PASSWORD_MAX_BYTES}
             />
             <AuthPasswordInput
               id="confirmation"
               name="confirmation"
               label="Confirm password"
               autoComplete="new-password"
-              minLength={12}
-              maxLength={72}
+              minLength={PASSWORD_MIN_LENGTH}
+              maxLength={PASSWORD_MAX_BYTES}
             />
             <p className="text-xs text-slate-600">
-              Use at least 12 characters. Never reuse a clinic password.
+              Use at least {PASSWORD_MIN_LENGTH} characters and up to{" "}
+              {PASSWORD_MAX_BYTES} bytes. Some characters use more than one
+              byte. Never reuse a clinic password.
             </p>
             <AuthSubmitButton
               label="Create account"
