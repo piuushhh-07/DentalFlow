@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { verifyStagingBillingPreview } from "../../scripts/staging-billing-preview";
@@ -36,4 +37,22 @@ export async function openReviewedStagingLogin(
   ) {
     throw new Error("Reviewed staging login did not return the expected page.");
   }
+}
+
+export async function openStagingStaffClinic(page: Page, clinicPath: string) {
+  const origin = reviewedStagingOrigin(process.env);
+  await expect(page).toHaveURL(
+    (url) =>
+      url.origin === origin.origin &&
+      /^\/clinic\/[0-9a-f-]{36}(?:\/billing)?$/i.test(url.pathname),
+    { timeout: 30_000 },
+  );
+  // The default workspace depends on membership order for multi-clinic staff.
+  const clinicUrl = new URL(clinicPath, origin).href;
+  if (page.url() !== clinicUrl) await page.goto(clinicUrl);
+  await expect(
+    page,
+    "The dedicated staging STAFF account needs access to the configured clinic with an eligible subscription.",
+  ).toHaveURL(clinicUrl);
+  await expect(page.getByText("Clinic staff", { exact: true })).toBeVisible();
 }
