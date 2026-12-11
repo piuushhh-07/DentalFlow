@@ -22,6 +22,7 @@ export async function activatePendingClinicInvitations(
         status: ClinicInvitationStatus.PENDING,
         expiresAt: { gt: now },
       },
+      orderBy: [{ clinicId: "asc" }, { id: "asc" }],
       select: { id: true, clinicId: true, role: true },
     });
     for (const invitation of invitations) {
@@ -46,15 +47,20 @@ export async function activatePendingClinicInvitations(
         }
       }
 
+      // Recheck expiry after waiting for the seat lock and capacity checks.
+      const acceptedAt = new Date();
       const accepted = await transaction.clinicInvitation.updateMany({
         where: {
           id: invitation.id,
+          clinicId: invitation.clinicId,
+          normalizedEmail,
+          role: invitation.role,
           status: ClinicInvitationStatus.PENDING,
-          expiresAt: { gt: now },
+          expiresAt: { gt: acceptedAt },
         },
         data: {
           status: ClinicInvitationStatus.ACCEPTED,
-          acceptedAt: now,
+          acceptedAt,
         },
       });
       if (accepted.count !== 1) continue;
