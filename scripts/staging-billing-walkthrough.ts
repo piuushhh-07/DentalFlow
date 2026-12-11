@@ -13,7 +13,10 @@ import {
   openProtectedStagingPreview,
   verifyStagingBillingPreview,
 } from "./staging-billing-preview";
-import { verifyStagingWebhookReceiver } from "./staging-webhook-preflight";
+import {
+  StagingWebhookPreflightError,
+  verifyStagingWebhookReceiver,
+} from "./staging-webhook-preflight";
 import { openReviewedStagingLogin } from "../tests/e2e/reviewed-staging-login";
 import {
   verifyProviderCommercialPlan,
@@ -288,6 +291,12 @@ async function main() {
   }
 }
 void main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.name : "Walkthrough failed");
+  console.error(
+    error instanceof StagingWebhookPreflightError
+      ? error.message
+      : error instanceof Error
+        ? error.name
+        : "Walkthrough failed",
+  );
   process.exitCode = 1;
 });
