@@ -234,15 +234,30 @@ async function main() {
       assert.ok(trial.trialStartedAt && trial.trialEndsAt);
       assert.ok(+trial.trialStartedAt <= consent.checkoutExpiresAt);
       assert.ok(+trial.trialEndsAt - +trial.trialStartedAt >= TRIAL_DURATION);
+      const trialStartedAt = trial.trialStartedAt;
       assert.equal((await provider(providerPath)).status, "authenticated");
-      const event = await db.billingWebhookEvent.findFirst({
-        where: {
-          status: "PROCESSED",
-          eventType: "subscription.authenticated",
-          payload: { path: ["subscription", "id"], equals: providerId },
-        },
-      });
-      assert.ok(event, "Require processed mandate webhook evidence");
+      const countProcessedMandateEvents = (
+        eventType: "subscription.authenticated" | "subscription.cancelled",
+        eventCreatedAt: Date | { gte: Date; lt: Date },
+      ) =>
+        db.billingWebhookEvent.count({
+          where: {
+            status: "PROCESSED",
+            eventType,
+            eventCreatedAt,
+            payload: { path: ["subscription", "id"], equals: providerId },
+          },
+        });
+      await expect
+        .poll(
+          () =>
+            countProcessedMandateEvents(
+              "subscription.authenticated",
+              trialStartedAt,
+            ),
+          { timeout: 120_000, intervals: [2_000, 5_000] },
+        )
+        .toBeGreaterThan(0);
       const assertNoSubscriptionPayments = async () => {
         assert.equal(
           await db.billingPayment.count({
@@ -274,6 +289,16 @@ async function main() {
       await page.getByRole("button", { name: "Confirm cancellation" }).click();
       await expect.poll(async () => (await read()).status).toBe("CANCELLED");
       assert.equal((await provider(providerPath)).status, "cancelled");
+      await expect
+        .poll(
+          () =>
+            countProcessedMandateEvents("subscription.cancelled", {
+              gte: trialStartedAt,
+              lt: new Date(consent.firstChargeAt),
+            }),
+          { timeout: 120_000, intervals: [2_000, 5_000] },
+        )
+        .toBeGreaterThan(0);
       await assertNoSubscriptionPayments();
       await page.goto(home);
       await expect(page).toHaveURL(billingRequired);
