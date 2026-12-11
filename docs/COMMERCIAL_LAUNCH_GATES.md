@@ -1,6 +1,6 @@
 # DentalFlow commercial launch gates
 
-Repository evidence review: 2026-12-06 at master after PR #383, with a staging receiver recheck on 2026-12-10. Recovery and monitoring observations are from the earlier review.
+Evidence reviewed through 12 December 2026 on master at `94f273c`.
 
 **Decision: NO-GO for paid-clinic onboarding.** Green repository CI does not
 establish hosted billing, recovery, migration or incident-response readiness.
@@ -12,9 +12,7 @@ was Ready at [PR #385](https://github.com/piuushhh-07/DentalFlow/pull/385),
 Vercel listed all four expected secret names, and the unsigned
 [receiver preflight](../scripts/staging-webhook-preflight.ts) returned HTTP 400
 with `Invalid webhook signature.` Razorpay registration, authenticated event
-delivery and payment processing remain unverified. The earlier read-only
-database snapshot showed zero processed billing webhooks and zero successful
-billing payments.
+delivery and payment processing remain unverified. The 12 December read-only staging snapshot showed six saleable provider plan mappings, zero processed billing webhooks and zero successful billing payments.
 
 Follow the [mandate-first Test Mode walkthrough](./E2E_STAGING_RUNBOOK.md#hosted-razorpay-test-mode-walkthrough)
 using a reviewed mandate-first Preview, receiver revision and synthetic owners. Record the six
@@ -26,29 +24,14 @@ criteria in [issue #387](https://github.com/piuushhh-07/DentalFlow/issues/387).
 
 ## P0 — Production recovery and migrations
 
-Read-only Prisma ledger comparison:
+| Hosted migration ledger | Completed | Pending | Unfinished |
+| ----------------------- | --------: | ------: | ---------: |
+| Staging                 |        70 |       0 |          0 |
+| Production              |        53 |      17 |          0 |
 
-- Production: 53 completed migrations, zero unfinished.
-- Staging: 59 completed migrations, zero unfinished.
-- All completed production migration names appear in staging.
+All completed production migration names appear in staging. The production batch includes the private insurance Storage authorization helper and the AutoPay, platform operator, support, and notification migrations. Of the 70 staging entries, 41 match the current Git files byte for byte and 28 match after accounting for LF and CRLF. Of the 53 production entries, two match byte for byte and 50 match after accounting for line endings. The remaining entry in both databases, `20261118170000_patient_lead_conversion`, matches historical revision `68cc3e9`. Both catalogs contain the `PatientLeadStatus.CONVERTED` enum value. Record this baseline alongside schema and runtime checks before a separately approved migration. [Migration issue #329](https://github.com/piuushhh-07/DentalFlow/issues/329)
 
-The six staging-only completed migration names are:
-
-- `20261125100000_index_uncovered_foreign_keys`
-- `20261125203000_revoke_billing_data_api_grants`
-- `20261129100000_dentist_payout_payment_idempotency`
-- `20261130100000_move_insurance_storage_authorizer_private`
-- `20261203090000_track_provider_checkout_attempts`
-- `20261203130000_card_free_trial_claims`
-
-This comparison does not verify checksums or schema equivalence.
-Before applying migrations, review the exact target, committed migration
-inventory, checksums, schema and runtime compatibility; establish verified
-backup coverage and an isolated restore plan, then obtain owner approval.
-
-Synthetic restore and Storage authorization integration rehearsals passed
-in PRs #364 and #365. These do not prove recoverability of actual
-production backups or private Storage bytes.
+The [synthetic archive restore](https://github.com/piuushhh-07/DentalFlow/actions/runs/48644314634) and [disposable Supabase integration](https://github.com/piuushhh-07/DentalFlow/actions/runs/48644313876) passed on master after PR #457. Production backup freshness, an isolated restore from a production backup, and recovery of private Storage object bytes remain unverified.
 
 Owner decisions: approved recovery owner, RPO, RTO, retention, operating
 budget and isolated restore target. Verify actual backup configuration,
@@ -58,8 +41,7 @@ and [Storage migration issue #329](https://github.com/piuushhh-07/DentalFlow/iss
 
 ## P0 — Monitoring and incident response
 
-The repository contains bounded liveness/readiness monitoring and a
-synthetic alert-drill workflow. Alert receipt and on-call ownership remain
+Both public production health endpoints returned HTTP 200 on 12 December. The repository includes a health monitor and a synthetic alert-drill workflow. Alert receipt and on-call ownership remain
 unverified. Review [issue #326](https://github.com/piuushhh-07/DentalFlow/issues/326)
 and the production monitoring runbook. Obtain owner approval of the
 responder and alert route, record a synthetic alert acknowledgement,
@@ -70,9 +52,7 @@ and complete an incident/rollback rehearsal.
 Verify private insurance Storage authorization in production after approved
 migration. Resolve leaked-password protection in
 [issue #331](https://github.com/piuushhh-07/DentalFlow/issues/331), including
-provider plan requirements and any owner-approved change. Complete a
-synthetic end-to-end clinic walkthrough of onboarding, patients,
-appointments, records, billing and access revocation.
+provider plan requirements and any owner-approved change. The hosted [staging E2E run](https://github.com/piuushhh-07/DentalFlow/actions/runs/48845797419) passed 16 checks with zero failures and one optional resource-mutation check skipped. It verified staff workspace access, platform-admin and patient-export denials, and anonymous portal access. Hosted mandate billing and full onboarding and access-revocation acceptance remain separate.
 
 ## Consolidated repository verification
 
@@ -93,13 +73,10 @@ No checklist entry or repository merge alone authorizes live payment processing,
 
 ## Evidence and change boundaries
 
-- [Master CI after PR #372](https://github.com/piuushhh-07/DentalFlow/actions/runs/47654017410)
-  completed successfully.
+- [Master CI after PR #468](https://github.com/piuushhh-07/DentalFlow/actions/runs/48849958896) passed.
 - [Synthetic database restore](https://github.com/piuushhh-07/DentalFlow/actions/runs/47537980477)
   and [disposable integration](https://github.com/piuushhh-07/DentalFlow/actions/runs/47538639972)
   completed successfully at their respective revisions.
-- Hosted evidence above is from the 2026-12-06 read-only snapshot and the
-  2026-12-10 staging receiver metadata and unsigned preflight.
 
 Prioritize closure of these gates over optional feature additions. Do not
 treat a repository PR merge or a synthetic local rehearsal as closure
