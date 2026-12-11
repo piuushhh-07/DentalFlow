@@ -12,6 +12,7 @@ Create the GitHub Actions environment named `e2e-staging` and configure these en
 
 - `PLAYWRIGHT_BASE_URL` — HTTPS URL of the dedicated staging deployment.
 - `E2E_ALLOWED_HOST` — exact hostname for that staging deployment (hostname only).
+- `VERCEL_AUTOMATION_BYPASS_SECRET` — the Vercel project automation protection secret. Keep deployment protection enabled; configure the secret only in the guarded GitHub environment. The browser fixture obtains an origin-scoped cookie without following redirects or attaching the secret to general browser requests.
 - `E2E_OWNER_EMAIL` and `E2E_OWNER_PASSWORD` — dedicated staging OWNER account.
 - `E2E_STAFF_EMAIL` and `E2E_STAFF_PASSWORD` — dedicated staging STAFF account in the same synthetic clinic.
 - `E2E_TEST_CLINIC_ID` — UUID of the dedicated synthetic clinic used by both accounts.
