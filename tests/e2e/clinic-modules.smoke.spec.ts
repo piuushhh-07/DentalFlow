@@ -16,7 +16,7 @@ async function signInOwner(page: import("@playwright/test").Page) {
   const emailField = page.getByRole("textbox", { name: "Email address" });
   await expect(emailField).toBeVisible({ timeout: 20_000 });
   await emailField.fill(ownerEmail!);
-  await page.getByLabel("Password").fill(ownerPassword!);
+  await page.getByLabel("Password", { exact: true }).fill(ownerPassword!);
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page).toHaveURL(/\/clinic\/[0-9a-f-]{36}(?:\?.*)?$/i, {
