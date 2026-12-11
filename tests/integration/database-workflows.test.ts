@@ -5705,6 +5705,23 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         ClinicRoleDeniedError,
       );
 
+      const storagePath = uploadedStoragePaths[0];
+      assert.ok(
+        storagePath,
+        "A registered synthetic insurance file is required.",
+      );
+      assert.ok(storagePath.startsWith(clinicAId + "/"));
+      const bucket = "dentalflow-insurance-private";
+      const sessionBefore = await supabaseB.auth.getSession();
+      assert.ok(!sessionBefore.error && sessionBefore.data.session);
+      const staffRead = await supabaseB.storage
+        .from(bucket)
+        .download(storagePath);
+      assert.equal(staffRead.error, null);
+      assert.ok(staffRead.data, "Active staff must be able to read the fixture.");
+      const originalBytes = Buffer.from(await staffRead.data.arrayBuffer());
+      assert.ok(originalBytes.length > 0);
+
       const revokedAt = new Date();
       const revokeResult = await prisma.clinicMembership.updateMany({
         where: {
@@ -5735,6 +5752,39 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         () => authorizeClinicMembership(userBId, clinicAId, revokedMembership),
         ClinicAccessDeniedError,
         "A revoked membership must remain auditable but lose access immediately.",
+      );
+
+      // Do not sign out, sign in again, or refresh the revoked staff session.
+      const denied = await supabaseB.storage.from(bucket).download(storagePath);
+      assert.ok(
+        denied.error && !denied.data,
+        "Revoked staff must not read private insurance files with an existing session.",
+      );
+      const sessionAfter = await supabaseB.auth.getSession();
+      assert.ok(
+        !sessionAfter.error &&
+          sessionAfter.data.session?.access_token ===
+            sessionBefore.data.session.access_token,
+        "The test must exercise the same pre-revocation session.",
+      );
+      const ownerRead = await supabaseA.storage
+        .from(bucket)
+        .download(storagePath);
+      assert.equal(ownerRead.error, null);
+      assert.ok(ownerRead.data);
+      assert.deepEqual(
+        Buffer.from(await ownerRead.data.arrayBuffer()),
+        originalBytes,
+      );
+      const otherMembership = await freshReader.clinicMembership.findUnique({
+        where: {
+          userId_clinicId: { userId: userBId, clinicId: clinicBId },
+        },
+      });
+      assert.equal(
+        authorizeClinicMembership(userBId, clinicBId, otherMembership).role,
+        ClinicRole.OWNER,
+        "Revocation must not remove access to a separate owned clinic.",
       );
     },
   );
