@@ -41,7 +41,16 @@ test("preflight rejects missing configuration, unexpected acceptance and wrong r
   );
   await assert.rejects(
     verifyStagingWebhookReceiver(async () => {
-      throw new Error("Network unavailable");
+      throw new Error("private network details");
     }),
+    (error: Error) =>
+      /preflight deadline/.test(error.message) &&
+      !error.message.includes("private network details"),
+  );
+  await assert.rejects(
+    verifyStagingWebhookReceiver(
+      async () => new Response("invalid JSON", { status: 400 }),
+    ),
+    /unexpected response/,
   );
 });
