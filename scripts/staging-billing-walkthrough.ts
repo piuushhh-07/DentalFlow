@@ -12,6 +12,10 @@ import { isStagingWebhookTarget } from "../src/features/billing/lib/staging-webh
 import { verifyStagingBillingPreview } from "./staging-billing-preview";
 import { verifyStagingWebhookReceiver } from "./staging-webhook-preflight";
 import { openReviewedStagingLogin } from "../tests/e2e/reviewed-staging-login";
+import {
+  verifyProviderCommercialPlan,
+  verifyStoredCommercialPlan,
+} from "./staging-plan-evidence";
 
 function required(key: string) {
   const value = process.env[key];
@@ -89,19 +93,9 @@ async function main() {
           where: { code: plan.code, availableForSale: true },
           orderBy: { version: "desc" },
         });
-        assert.ok(version.providerPlanId);
-        const remote = await provider(
-          "plans/" + encodeURIComponent(version.providerPlanId),
-        );
-        assert.equal(remote.item.currency, "INR");
-        assert.equal(remote.item.amount, plan.amountMinor);
-        assert.equal(
-          remote.period,
-          plan.interval === "MONTH" ? "monthly" : "yearly",
-        );
-        assert.equal(remote.interval, 1);
-        assert.equal(version.amountMinor, plan.amountMinor);
-        assert.equal(version.interval, plan.interval);
+        const id = verifyStoredCommercialPlan(plan, version);
+        const remote = await provider("plans/" + encodeURIComponent(id));
+        verifyProviderCommercialPlan(plan, id, remote);
       }
 
       await openReviewedStagingLogin(page, {
