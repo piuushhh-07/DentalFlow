@@ -48,7 +48,7 @@ async function getCurrentEntitlements(
 ) {
   const subscription = await transaction.clinicSubscription.findFirst({
     where: { clinicId },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: {
       status: true,
       currentPeriodEnd: true,
