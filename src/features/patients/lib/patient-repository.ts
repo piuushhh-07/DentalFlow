@@ -47,7 +47,7 @@ export async function listClinicPatients(
     prisma.patient.count({ where }),
     prisma.patient.findMany({
       where,
-      orderBy: [{ fullName: "asc" }, { createdAt: "desc" }],
+      orderBy: [{ fullName: "asc" }, { createdAt: "desc" }, { id: "asc" }],
       skip: requestedSkip,
       take: PATIENT_PAGE_SIZE,
       select: {
@@ -66,7 +66,7 @@ export async function listClinicPatients(
       ? firstPageResult
       : await prisma.patient.findMany({
           where,
-          orderBy: [{ fullName: "asc" }, { createdAt: "desc" }],
+          orderBy: [{ fullName: "asc" }, { createdAt: "desc" }, { id: "asc" }],
           skip: pagination.skip,
           take: pagination.pageSize,
           select: {
