@@ -3,6 +3,8 @@ import { test } from "node:test";
 
 import type { Page } from "@playwright/test";
 
+import { STAGING_BILLING_VERIFIED_MARKER } from "../src/features/billing/lib/staging-webhook-target";
+
 import {
   openReviewedStagingLogin,
   reviewedStagingOrigin,
@@ -51,24 +53,46 @@ test("login guard rejects redirects and unexpected navigation", async () => {
     PLAYWRIGHT_BASE_URL: origin,
     E2E_ALLOWED_HOST: host,
   };
+  const guardUrl = `${origin}/staging/billing-walkthrough`;
   const loginUrl = `${origin}/login`;
-  function mockPage(status: number, redirected: boolean, url: string) {
-    return {
+
+  function mockPage(
+    status: number,
+    redirected: boolean,
+    url: string,
+    isolation = true,
+  ) {
+    let current = "";
+    let loginRequested = false;
+    const page = {
       goto: async (target: string) => {
-        assert.equal(target, loginUrl);
+        assert.ok(target === guardUrl || target === loginUrl);
+        const guard = target === guardUrl;
+        if (!guard) loginRequested = true;
+        current = guard ? guardUrl : url;
         return {
-          status: () => status,
+          status: () => (guard ? 200 : status),
           request: () => ({
-            redirectedFrom: () => (redirected ? {} : null),
+            redirectedFrom: () => (!guard && redirected ? {} : null),
           }),
         };
       },
-      url: () => url,
+      url: () => current,
+      getByText: (marker: string, options: { exact: boolean }) => {
+        assert.equal(marker, STAGING_BILLING_VERIFIED_MARKER);
+        assert.equal(options.exact, true);
+        return {
+          waitFor: async () => {
+            if (!isolation) throw new Error("Missing isolation marker");
+          },
+        };
+      },
     } as unknown as Page;
+    return { page, loginRequested: () => loginRequested };
   }
 
-  await openReviewedStagingLogin(mockPage(200, false, loginUrl), env);
-  for (const page of [
+  await openReviewedStagingLogin(mockPage(200, false, loginUrl).page, env);
+  for (const { page } of [
     mockPage(403, false, loginUrl),
     mockPage(200, true, loginUrl),
     mockPage(200, false, `${origin}/other`),
@@ -76,4 +100,11 @@ test("login guard rejects redirects and unexpected navigation", async () => {
   ]) {
     await assert.rejects(openReviewedStagingLogin(page, env), /expected page/);
   }
+
+  const unverified = mockPage(200, false, loginUrl, false);
+  await assert.rejects(
+    openReviewedStagingLogin(unverified.page, env),
+    /Missing isolation marker/,
+  );
+  assert.equal(unverified.loginRequested(), false);
 });

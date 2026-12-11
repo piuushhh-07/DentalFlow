@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 
+import { verifyStagingBillingPreview } from "../../scripts/staging-billing-preview";
+
 export function reviewedStagingOrigin(env: Record<string, string | undefined>) {
   const base = new URL(env.PLAYWRIGHT_BASE_URL ?? "");
   if (
@@ -24,6 +26,7 @@ export async function openReviewedStagingLogin(
   env: Record<string, string | undefined> = process.env,
 ) {
   const base = reviewedStagingOrigin(env);
+  await verifyStagingBillingPreview(page, base);
   const loginUrl = new URL("/login", base).href;
   const response = await page.goto(loginUrl, { timeout: 20_000 });
   if (

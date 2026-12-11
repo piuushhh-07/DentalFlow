@@ -1,4 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import { expect, test } from "./protected-staging-fixture";
 
 import { openReviewedStagingLogin } from "./reviewed-staging-login";
 
