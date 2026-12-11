@@ -3,8 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const sha256 = (bytes) =>
-  createHash("sha256").update(bytes).digest("hex");
+const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 // Diagnostic only: a historical match never authorizes deployment.
 const historicalChecksums = new Map([
