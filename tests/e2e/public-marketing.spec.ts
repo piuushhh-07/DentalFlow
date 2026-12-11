@@ -58,17 +58,32 @@ test("yearly plan interest reaches registration without activating checkout", as
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/product/pricing");
   await page.getByRole("button", { name: "Yearly" }).click();
-  await page.getByRole("link", { name: "Explore Professional" }).click();
+  const professional = page.getByRole("link", {
+    name: /^(Explore|Continue with) Professional$/,
+  });
+  await expect(professional).toHaveAttribute(
+    "href",
+    "/register?plan=PROFESSIONAL_ANNUAL",
+  );
+  const registrationOpen =
+    (await professional.textContent())?.trim() === "Continue with Professional";
+  await professional.click();
   await expect(page).toHaveURL(/\/register\?plan=PROFESSIONAL_ANNUAL$/);
   await expect(
     page.getByText("Plan of interest only.", { exact: false }),
   ).toBeVisible();
-  await expect(
-    page.getByText("New clinic registration is not open yet."),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Create account" }),
-  ).toHaveCount(0);
+  const closedNotice = page.getByText(
+    "New clinic registration is not open yet.",
+  );
+  const createAccount = page.getByRole("button", { name: "Create account" });
+  if (registrationOpen) {
+    await expect(createAccount).toBeVisible();
+    await expect(closedNotice).toHaveCount(0);
+  } else {
+    await expect(closedNotice).toBeVisible();
+    await expect(createAccount).toHaveCount(0);
+  }
+  await expect(page.getByText("₹9,999 / year")).toBeVisible();
   await page.goto("/register?plan=INVALID");
   await expect(
     page.getByText("Plan of interest only.", { exact: false }),
