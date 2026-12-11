@@ -39,15 +39,20 @@ export async function openReviewedStagingLogin(
   }
 }
 
+export function isStagingStaffLanding(url: URL, origin: URL) {
+  return (
+    url.origin === origin.origin &&
+    (url.pathname === "/clinics" ||
+      /^\/clinic\/[0-9a-f-]{36}(?:\/billing)?$/i.test(url.pathname))
+  );
+}
+
 export async function openStagingStaffClinic(page: Page, clinicPath: string) {
   const origin = reviewedStagingOrigin(process.env);
-  await expect(page).toHaveURL(
-    (url) =>
-      url.origin === origin.origin &&
-      /^\/clinic\/[0-9a-f-]{36}(?:\/billing)?$/i.test(url.pathname),
-    { timeout: 30_000 },
-  );
-  // The default workspace depends on membership order for multi-clinic staff.
+  await expect(page).toHaveURL((url) => isStagingStaffLanding(url, origin), {
+    timeout: 30_000,
+  });
+  // Staff with multiple memberships may land on the workspace picker.
   const clinicUrl = new URL(clinicPath, origin).href;
   if (page.url() !== clinicUrl) await page.goto(clinicUrl);
   await expect(

@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import { STAGING_BILLING_VERIFIED_MARKER } from "../src/features/billing/lib/staging-webhook-target";
 
 import {
+  isStagingStaffLanding,
   openReviewedStagingLogin,
   reviewedStagingOrigin,
 } from "../tests/e2e/reviewed-staging-login";
@@ -107,4 +108,19 @@ test("login guard rejects redirects and unexpected navigation", async () => {
     /Missing isolation marker/,
   );
   assert.equal(unverified.loginRequested(), false);
+});
+
+test("staff sign-in accepts the staging workspace picker", () => {
+  const base = new URL(origin);
+  const clinic = "/clinic/10000000-0000-4000-8000-000000000001";
+  for (const path of ["/clinics", clinic, clinic + "/billing?required=1"]) {
+    assert.ok(isStagingStaffLanding(new URL(path, base), base));
+  }
+  for (const path of [
+    "/login",
+    "/clinics/other",
+    "https://other.example.com/clinics",
+  ]) {
+    assert.equal(isStagingStaffLanding(new URL(path, base), base), false);
+  }
 });
