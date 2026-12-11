@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createHash } from "node:crypto";
 
-import { assessMigrationLedger } from "./migration-readiness.mjs";
+import {
+  assessMigrationLedger,
+  classifyMigrationChecksums,
+} from "./migration-readiness.mjs";
 
 const expected = ["001_initial", "002_security"];
 const checksum = "a".repeat(64);
@@ -67,4 +71,41 @@ test("blocks missing or changed checksums in completed migrations", () => {
     assert.equal(report.checksumMismatches, 1);
     assert.deepEqual(report.pending, []);
   }
+});
+
+test("diagnostics distinguish exact, line endings, reviewed history and unknown changes without clearing the strict gate", () => {
+  const historical = "20261118170000_patient_lead_conversion";
+  const sql = Buffer.from("SELECT 1;\nSELECT 2;\n");
+  const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  const source = new Map([
+    ["exact", sql],
+    ["line_endings", sql],
+    [historical, sql],
+    ["unknown", sql],
+  ]);
+  const ledger = [
+    row("exact", { checksum: hash(sql) }),
+    row("line_endings", {
+      checksum: hash(Buffer.from("SELECT 1;\r\nSELECT 2;\r\n")),
+    }),
+    row(historical, {
+      checksum:
+        "1c9295d0573b734e13f94ac1e1861652847f109bd25e4fed20dca78e66caab5c",
+    }),
+    row("unknown", { checksum: hash(Buffer.from("SELECT 3;")) }),
+    row("unknown", { rolled_back_at: "2026-12-05" }),
+    row("unknown", { finished_at: null }),
+  ];
+  assert.deepEqual(classifyMigrationChecksums(source, ledger), {
+    exact: 1,
+    lineEndingOnly: ["line_endings"],
+    knownHistorical: [historical],
+    unexplained: ["unknown"],
+  });
+  const strict = assessMigrationLedger(
+    new Map([...source].map(([name, bytes]) => [name, hash(bytes)])),
+    ledger,
+  );
+  assert.equal(strict.status, "blocked");
+  assert.equal(strict.checksumMismatches, 3);
 });
