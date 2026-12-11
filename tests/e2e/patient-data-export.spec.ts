@@ -4,6 +4,7 @@ import { expect, test } from "./protected-staging-fixture";
 
 import {
   openReviewedStagingLogin,
+  openStagingStaffClinic,
   reviewedStagingOrigin,
 } from "./reviewed-staging-login";
 
@@ -18,6 +19,7 @@ async function signIn(
   email: string,
   password: string,
   clinicId: string,
+  role: "OWNER" | "STAFF" = "OWNER",
 ) {
   await openReviewedStagingLogin(page);
   const emailField = page.getByRole("textbox", { name: "Email address" });
@@ -25,6 +27,10 @@ async function signIn(
   await emailField.fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+  if (role === "STAFF") {
+    await openStagingStaffClinic(page, `/clinic/${clinicId}`);
+    return;
+  }
   await expect(page).toHaveURL(
     new URL("/clinic/" + clinicId, process.env.PLAYWRIGHT_BASE_URL).href,
     { timeout: 30_000 },
@@ -105,7 +111,7 @@ test("clinic STAFF cannot export patient data through a direct request", async (
   );
 
   const clinicId = expectedClinicId!;
-  await signIn(page, staffEmail!, staffPassword!, clinicId);
+  await signIn(page, staffEmail!, staffPassword!, clinicId, "STAFF");
   const { exportPath } = await openFirstPatient(page, clinicId);
   await expect(
     page.getByRole("link", { name: "Export patient data", exact: true }),

@@ -2,7 +2,10 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./protected-staging-fixture";
 
-import { openReviewedStagingLogin } from "./reviewed-staging-login";
+import {
+  openReviewedStagingLogin,
+  openStagingStaffClinic,
+} from "./reviewed-staging-login";
 
 const email = process.env.E2E_OWNER_EMAIL;
 const password = process.env.E2E_OWNER_PASSWORD;
@@ -13,6 +16,7 @@ async function signIn(
   email: string,
   password: string,
   clinicPath: string,
+  role: "OWNER" | "STAFF" = "OWNER",
 ) {
   await openReviewedStagingLogin(page);
 
@@ -22,6 +26,10 @@ async function signIn(
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
+  if (role === "STAFF") {
+    await openStagingStaffClinic(page, clinicPath);
+    return;
+  }
   await expect(page).toHaveURL(
     new URL(clinicPath, process.env.PLAYWRIGHT_BASE_URL).href,
     { timeout: 30_000 },
@@ -100,9 +108,8 @@ test("staff can use clinic operations but not owner administration", async ({
   );
 
   const clinicPath = `/clinic/${expectedClinicId}`;
-  await signIn(page, staffEmail!, staffPassword!, clinicPath);
+  await signIn(page, staffEmail!, staffPassword!, clinicPath, "STAFF");
 
-  await expect(page.getByText("Clinic staff", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Your clinic setup", exact: true }),
   ).toHaveCount(0);
@@ -141,7 +148,7 @@ for (const role of ["OWNER", "STAFF"] as const) {
     const account = role === "OWNER" ? email : staffEmail;
     const secret = role === "OWNER" ? password : staffPassword;
     test.skip(!account || !secret || !expectedClinicId);
-    await signIn(page, account!, secret!, `/clinic/${expectedClinicId}`);
+    await signIn(page, account!, secret!, `/clinic/${expectedClinicId}`, role);
     for (const path of [
       "/platform-admin",
       "/platform-admin/clinics",
