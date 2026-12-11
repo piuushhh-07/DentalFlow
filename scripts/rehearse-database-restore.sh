@@ -31,6 +31,33 @@ JOIN (SELECT id, row_number() OVER (ORDER BY id) AS n FROM user_profiles) u USIN
 INSERT INTO patients (id, "clinicId", "fullName", "phoneNumber", "normalizedPhone", "updatedAt")
 SELECT gen_random_uuid(), id, name || ' synthetic patient', '9990000000', '9990000000', now() FROM clinics;
 INSERT INTO billing_trial_claims ("ownerId", "clinicId") SELECT "userId", "clinicId" FROM clinic_memberships;
+-- Representative synthetic clinical, commercial and insurance records for both tenants.
+INSERT INTO appointments (id, "clinicId", "patientId", "scheduledAt", "durationMinutes",
+                          "dentistName", "chairLabel", type, "updatedAt")
+SELECT gen_random_uuid(), "clinicId", id, now(), 30,
+       'Synthetic dentist', 'Chair A', 'Synthetic checkup', now() FROM patients;
+INSERT INTO treatment_plans (id, "clinicId", "patientId", name, type, "estimatedAmount", "updatedAt")
+SELECT gen_random_uuid(), "clinicId", id, 'Synthetic scaling', 'SCALING', 1250.50, now() FROM patients;
+INSERT INTO billing_plan_versions (id, code, version, "displayName", "amountMinor", interval,
+                                   "totalBillingCycles", entitlements, "updatedAt")
+VALUES ('20000000-0000-4000-8000-000000000001', 'RESTORE_FIXTURE', 1,
+        'Synthetic plan', 49900, 'MONTH', 12, '{}'::jsonb, now());
+INSERT INTO clinic_subscriptions (id, "clinicId", "planVersionId", status,
+                                  "providerSubscriptionId", "currentPeriodStart", "currentPeriodEnd", "updatedAt")
+SELECT gen_random_uuid(), id, '20000000-0000-4000-8000-000000000001',
+       'ACTIVE', 'sub_synthetic_' || id::text, now(), now() + interval '1 month', now()
+FROM clinics;
+INSERT INTO billing_payments (id, "clinicId", "subscriptionId", "providerPaymentId", "amountMinor",
+                              currency, status, "paidAt")
+SELECT gen_random_uuid(), "clinicId", id, 'pay_synthetic_' || id::text,
+       49900, 'INR', 'SUCCEEDED', now() FROM clinic_subscriptions;
+INSERT INTO insurance_providers (id, "clinicId", name, kind, "updatedAt")
+SELECT gen_random_uuid(), id, 'Synthetic insurer', 'INSURER', now() FROM clinics;
+INSERT INTO insurance_policies (id, "clinicId", "patientId", "providerId",
+                                "policyNumber", "validFrom", "validUntil", "coverageLimit", "updatedAt")
+SELECT gen_random_uuid(), p."clinicId", p.id, i.id, 'SYNTHETIC-' || p.id::text,
+       current_date, current_date + 365, 10000.25, now()
+FROM patients p JOIN insurance_providers i ON i."clinicId" = p."clinicId";
 -- Synthetic roles and policy: test whether the archive preserves access controls,
 -- not whether the hosted Supabase policies are configured correctly.
 CREATE ROLE rehearsal_api NOLOGIN;
@@ -44,11 +71,20 @@ SQL
 
 snapshot() {
   psql_in "$1" -Atc '
-    SELECT c.id, c.name, p.id, p."fullName", m."userId", m.role, t."claimedAt"
+    SELECT jsonb_build_array(to_jsonb(c), to_jsonb(p), to_jsonb(m), to_jsonb(t),
+                             to_jsonb(a), to_jsonb(tp), to_jsonb(s), to_jsonb(v),
+                             to_jsonb(b), to_jsonb(i), to_jsonb(ip))::text
     FROM clinics c
     JOIN patients p ON p."clinicId" = c.id
     JOIN clinic_memberships m ON m."clinicId" = c.id
     JOIN billing_trial_claims t ON t."clinicId" = c.id AND t."ownerId" = m."userId"
+    JOIN appointments a ON a."clinicId" = c.id AND a."patientId" = p.id
+    JOIN treatment_plans tp ON tp."clinicId" = c.id AND tp."patientId" = p.id
+    JOIN clinic_subscriptions s ON s."clinicId" = c.id
+    JOIN billing_plan_versions v ON v.id = s."planVersionId"
+    JOIN billing_payments b ON b."clinicId" = c.id AND b."subscriptionId" = s.id
+    JOIN insurance_policies ip ON ip."clinicId" = c.id AND ip."patientId" = p.id
+    JOIN insurance_providers i ON i."clinicId" = c.id AND i.id = ip."providerId"
     ORDER BY c.id'
 }
 catalog_snapshot() {
@@ -142,7 +178,22 @@ SQL
 
 }
 
+check_fixture_counts() {
+  local counts
+  counts=$(psql_in "$1" -At <<'SQL'
+SELECT concat_ws(',', (SELECT count(*) FROM clinics),
+  (SELECT count(*) FROM patients), (SELECT count(*) FROM clinic_memberships),
+  (SELECT count(*) FROM billing_trial_claims), (SELECT count(*) FROM appointments),
+  (SELECT count(*) FROM treatment_plans), (SELECT count(*) FROM clinic_subscriptions),
+  (SELECT count(*) FROM billing_plan_versions), (SELECT count(*) FROM billing_payments),
+  (SELECT count(*) FROM insurance_providers), (SELECT count(*) FROM insurance_policies));
+SQL
+)
+  [[ "$counts" == "2,2,2,2,2,2,2,1,2,2,2" ]]
+}
+
 check_role_access source_clinic
+check_fixture_counts source_clinic
 expected=$(snapshot source_clinic)
 [[ $(wc -l <<< "$expected") -eq 2 ]]
 expected_catalog=$(catalog_snapshot source_clinic)
@@ -157,6 +208,7 @@ docker exec "$container" pg_restore --list /tmp/synthetic-clinics.dump >/dev/nul
 start=$SECONDS
 docker exec "$container" pg_restore -U postgres --exit-on-error --single-transaction -d restored_clinic /tmp/synthetic-clinics.dump
 check_role_access restored_clinic
+check_fixture_counts restored_clinic
 actual=$(snapshot restored_clinic)
 [[ "$actual" == "$expected" ]]
 actual_catalog=$(catalog_snapshot restored_clinic)
@@ -164,4 +216,4 @@ if [[ "$actual_catalog" != "$expected_catalog" ]]; then
   echo 'Restored columns, enums, constraints, indexes or access controls differ from the source.' >&2
   exit 1
 fi
-echo "Recovered both synthetic clinics and matched rows, columns, enums, constraints, indexes and access controls in $((SECONDS - start))s."
+echo "Recovered both synthetic clinics, clinical, billing and insurance rows, columns, enums, constraints, indexes and access controls in $((SECONDS - start))s."
