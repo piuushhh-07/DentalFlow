@@ -1,4 +1,5 @@
 import { exerciseAutoPayLifecycle } from "./autopay-lifecycle";
+import { exercisePatientDirectoryLoad } from "./patient-directory-load";
 import { activatePendingClinicInvitations } from "@/features/auth/lib/invitation-repository";
 import {
   markNotificationReceipts,
@@ -594,6 +595,12 @@ after(async () => {
 });
 
 test("existing clinic workflows persist and enforce tenant boundaries", async (t) => {
+  await t.test(
+    "bounded concurrent patient directory reads remain complete and isolated",
+    async () => {
+      await exercisePatientDirectoryLoad(clinicAId, clinicBId);
+    },
+  );
   await t.test(
     "platform directory returns only bounded clinic registration fields",
     async () => {
