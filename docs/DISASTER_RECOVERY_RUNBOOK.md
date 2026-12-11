@@ -158,6 +158,8 @@ Use a current, trusted checkout and run:
 node scripts/migration-readiness.mjs < migration-ledger.json
 ```
 
+For a read-only checksum classification, run `node scripts/migration-readiness.mjs --explain-checksums < migration-ledger.json`. It separately reports exact matches, CRLF/LF-only differences, the previously reviewed checksum for the patient-lead conversion migration at historical revision `68cc3e9`, and unexplained mismatches. The diagnostic flag **does not** relax the original strict exit status, authorize deployment, edit migration files, or rewrite the ledger. Review historical SQL and actual schema state independently before approving any migration.
+
 The checker does not connect to a database, access credentials, or apply migrations. A nonzero exit indicates pending migrations, incomplete or duplicate records, unexpected active migration names, missing or mismatched SHA-256 checksums, or invalid input. Checksums compare the exact committed SQL bytes in the local checkout to completed ledger records; use a trusted checkout with original line endings. A current ledger does not verify actual schema contents, the target project's identity, backup readiness, or authorization to deploy. Record the source environment and capture time independently. Keep the exported ledger private; do not commit it.
 
 ## 8. Incident execution guardrails
