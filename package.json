@@ -11,7 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "pretest": "npm run db:generate",
-    "test": "tsx --test src/lib/health/*.test.ts src/features/*/lib/*.test.ts src/features/*/*.test.ts scripts/staging-charge-evidence.test.ts scripts/staging-webhook-preflight.test.ts scripts/reviewed-staging-login.test.ts scripts/integration-test.test.ts scripts/dependency-audit.test.mjs scripts/migration-security.test.mjs scripts/migration-readiness.test.mjs scripts/production-health-monitor.test.mjs",
+    "test": "tsx --test src/lib/health/*.test.ts src/features/*/lib/*.test.ts src/features/*/*.test.ts scripts/staging-charge-evidence.test.ts scripts/staging-plan-evidence.test.ts scripts/staging-webhook-preflight.test.ts scripts/reviewed-staging-login.test.ts scripts/integration-test.test.ts scripts/dependency-audit.test.mjs scripts/migration-security.test.mjs scripts/migration-readiness.test.mjs scripts/production-health-monitor.test.mjs",
     "audit:dependencies": "node scripts/dependency-audit.mjs",
     "test:integration:diagnose": "tsx scripts/integration-test.ts diagnose",
     "test:integration:diagnose:migrate": "tsx scripts/integration-test.ts diagnose-migrate",
