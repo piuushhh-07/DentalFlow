@@ -5718,7 +5718,10 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         .from(bucket)
         .download(storagePath);
       assert.equal(staffRead.error, null);
-      assert.ok(staffRead.data, "Active staff must be able to read the fixture.");
+      assert.ok(
+        staffRead.data,
+        "Active staff must be able to read the fixture.",
+      );
       const originalBytes = Buffer.from(await staffRead.data.arrayBuffer());
       assert.ok(originalBytes.length > 0);
 
