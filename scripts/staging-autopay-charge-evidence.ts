@@ -3,7 +3,10 @@ import { createPrismaClient } from "../src/lib/db/prisma-client";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "../src/features/billing/lib/billing-commercial-plans";
 import { storedTrialConsentSchema } from "../src/features/billing/lib/trial-consent";
 import { isStagingWebhookTarget } from "../src/features/billing/lib/staging-webhook-target";
-import { matchesCapturedCharge } from "./staging-charge-evidence";
+import {
+  matchesCapturedCharge,
+  verifyChargePeriod,
+} from "./staging-charge-evidence";
 
 function required(key: string) {
   const value = process.env[key];
@@ -81,7 +84,10 @@ async function main() {
       "Scheduled captured charges are not yet evidenced",
     );
 
-    let previousEnd: number | undefined;
+    let latestPeriod = {
+      start: consent.firstChargeAt,
+      end: consent.firstChargeAt,
+    };
     for (const payment of subscription.payments) {
       assert.equal(payment.clinicId, claim.clinicId);
       assert.equal(payment.amountMinor, plan.amountMinor);
@@ -117,23 +123,15 @@ async function main() {
       );
       assert.ok(event, "Missing matching processed charge webhook");
       assert.ok(+event.eventCreatedAt >= consent.firstChargeAt);
-      const payload = event.payload as {
-        subscription: { currentStart: string; currentEnd: string };
-      };
-      const start = Date.parse(payload.subscription.currentStart);
-      const end = Date.parse(payload.subscription.currentEnd);
-      assert.ok(Number.isFinite(start) && Number.isFinite(end));
-      assert.ok(end > start);
-      if (previousEnd === undefined) {
-        assert.ok(start >= consent.firstChargeAt);
-      } else {
-        assert.ok(start >= previousEnd, "Renewal periods overlap");
-      }
-      previousEnd = end;
+      latestPeriod = verifyChargePeriod(event.payload, latestPeriod.end);
     }
-    assert.ok(subscription.currentPeriodEnd);
-    assert.equal(+subscription.currentPeriodEnd, previousEnd);
-    assert.equal(remote.current_end * 1000, previousEnd);
+    assert.equal(
+      subscription.currentPeriodStart?.getTime(),
+      latestPeriod.start,
+    );
+    assert.equal(subscription.currentPeriodEnd?.getTime(), latestPeriod.end);
+    assert.equal(remote.current_start * 1000, latestPeriod.start);
+    assert.equal(remote.current_end * 1000, latestPeriod.end);
     console.log(
       "Verified Test Mode captured charges and matching persisted webhooks:",
       subscription.payments.length,
