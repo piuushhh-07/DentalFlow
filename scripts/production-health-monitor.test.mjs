@@ -55,7 +55,7 @@ test("checks liveness and database readiness with bounded, non-redirecting reque
   }
 });
 
-test("rejects a non-success HTTP response without probing further endpoints", async () => {
+test("checks readiness even when liveness fails and reports both failures", async () => {
   let calls = 0;
 
   await assert.rejects(
@@ -67,9 +67,9 @@ test("rejects a non-success HTTP response without probing further endpoints", as
       },
       log: () => {},
     }),
-    /\/api\/health\/live failed its health contract \(HTTP 503\)/,
+    /\/api\/health\/live failed its health contract \(HTTP 503\)\.; \/api\/health failed its health contract \(HTTP 503\)/,
   );
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
 });
 
 test("rejects malformed or incomplete readiness responses", async () => {
@@ -140,7 +140,10 @@ test("does not expose arbitrary transport errors or invalid base URLs", async ()
         },
         log: () => {},
       }),
-      { message: "/api/health/live (request failed)." },
+      {
+        message:
+          "/api/health/live (request failed).; /api/health (request failed).",
+      },
     );
   }
 });
@@ -215,4 +218,21 @@ test("CLI production target rejects unreviewed origins without leaking input", (
       message: "Production monitor requires its reviewed HTTPS origin.",
     });
   }
+});
+
+test("a failed liveness probe still records successful readiness evidence", async () => {
+  const logs = [];
+  await assert.rejects(
+    runProductionHealthChecks({
+      baseUrl: "https://dentalflow.example",
+      fetchImpl: async (url) =>
+        url.pathname.endsWith("/live")
+          ? response(503, { status: "degraded" })
+          : response(200, { status: "ok", checks: { database: "ok" } }),
+      log: (message) => logs.push(message),
+    }),
+    { message: "/api/health/live failed its health contract (HTTP 503)." },
+  );
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /^PASS \/api\/health \(HTTP 200, \d+ms\)$/);
 });
