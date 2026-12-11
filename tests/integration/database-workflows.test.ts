@@ -1,4 +1,5 @@
 import { exerciseAutoPayLifecycle } from "./autopay-lifecycle";
+import { activatePendingClinicInvitations } from "@/features/auth/lib/invitation-repository";
 import {
   markNotificationReceipts,
   readNotificationReceipts,
@@ -5673,13 +5674,53 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         () => authorizeClinicMembership(userBId, clinicAId, null),
         ClinicAccessDeniedError,
       );
-      await prisma.clinicMembership.create({
+      const email = env("DENTALFLOW_TEST_USER_B_EMAIL").toLowerCase();
+      const invitationData = {
+        clinicId: clinicAId,
+        email,
+        normalizedEmail: email,
+        role: ClinicRole.STAFF,
+        invitedByUserId: userAId,
+      };
+      const expired = await prisma.clinicInvitation.create({
         data: {
-          clinicId: clinicAId,
-          userId: userBId,
-          role: ClinicRole.STAFF,
+          ...invitationData,
+          expiresAt: new Date(Date.now() - 60_000),
         },
       });
+      await activatePendingClinicInvitations(userBId, email);
+      assert.equal(
+        await freshReader.clinicMembership.findUnique({
+          where: {
+            userId_clinicId: { userId: userBId, clinicId: clinicAId },
+          },
+        }),
+        null,
+      );
+      assert.equal(
+        (
+          await freshReader.clinicInvitation.findUniqueOrThrow({
+            where: { id: expired.id },
+          })
+        ).acceptedAt,
+        null,
+      );
+      await prisma.clinicInvitation.update({
+        where: { id: expired.id },
+        data: { status: "REVOKED" },
+      });
+      const invitation = await prisma.clinicInvitation.create({
+        data: {
+          ...invitationData,
+          expiresAt: new Date(Date.now() + 60 * 60_000),
+        },
+      });
+      await activatePendingClinicInvitations(userBId, email.toUpperCase());
+      const accepted = await freshReader.clinicInvitation.findUniqueOrThrow({
+        where: { id: invitation.id },
+      });
+      assert.equal(accepted.status, "ACCEPTED");
+      assert.ok(accepted.acceptedAt);
       const staffMembership =
         await freshReader.clinicMembership.findUniqueOrThrow({
           where: {
@@ -5751,6 +5792,21 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           },
         });
       assert.ok(revokedMembership.revokedAt);
+      await activatePendingClinicInvitations(userBId, email);
+      const replayed = await freshReader.clinicMembership.findUniqueOrThrow({
+        where: {
+          userId_clinicId: { userId: userBId, clinicId: clinicAId },
+        },
+      });
+      assert.deepEqual(replayed.revokedAt, revokedMembership.revokedAt);
+      assert.equal(
+        (
+          await freshReader.clinicInvitation.findUniqueOrThrow({
+            where: { id: invitation.id },
+          })
+        ).acceptedAt?.getTime(),
+        accepted.acceptedAt.getTime(),
+      );
       assert.throws(
         () => authorizeClinicMembership(userBId, clinicAId, revokedMembership),
         ClinicAccessDeniedError,
