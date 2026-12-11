@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 
+import { openProtectedStagingPreview } from "./staging-billing-preview";
 import { STAGING_BILLING_VERIFIED_MARKER } from "../src/features/billing/lib/staging-webhook-target";
 
 import {
@@ -123,4 +124,44 @@ test("staff sign-in accepts the staging workspace picker", () => {
   ]) {
     assert.equal(isStagingStaffLanding(new URL(path, base), base), false);
   }
+});
+
+test("protected Preview access sends the credential only to its guard request", async () => {
+  const preview = new URL(
+    "https://dental-flow-fixture-piuushhh-07s-projects.vercel.app/",
+  );
+  const guardUrl = new URL("/staging/billing-walkthrough", preview).href;
+  const calls: Array<{
+    url: string;
+    options: { headers?: Record<string, string>; maxRedirects: number };
+  }> = [];
+  const context = {
+    request: {
+      async get(url: string, options: (typeof calls)[number]["options"]) {
+        calls.push({ url, options });
+        return {
+          status: () => (calls.length === 1 ? 302 : 200),
+          dispose: async () => {},
+        };
+      },
+    },
+  } as unknown as BrowserContext;
+
+  await assert.rejects(
+    openProtectedStagingPreview(context, new URL(origin), "fixture"),
+    /reviewed Preview/,
+  );
+  assert.equal(calls.length, 0);
+  await openProtectedStagingPreview(context, preview, "fixture");
+  assert.deepEqual(
+    calls.map(({ url, options }) => [
+      url,
+      options.maxRedirects,
+      options.headers?.["x-vercel-protection-bypass"],
+    ]),
+    [
+      [guardUrl, 0, "fixture"],
+      [guardUrl, 0, undefined],
+    ],
+  );
 });
