@@ -108,6 +108,7 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
             at: Date,
             payment?: { id: string; amount: number },
             eventId = syntheticId("evt_"),
+            periodStart = at,
           ) => {
             eventIds.push(eventId);
             return processRazorpayWebhook(
@@ -122,8 +123,8 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
                       id: providerId,
                       plan_id: providerPlanId,
                       status,
-                      current_start: +at / 1000,
-                      current_end: +nextPeriod(at) / 1000,
+                      current_start: +periodStart / 1000,
+                      current_end: +nextPeriod(periodStart) / 1000,
                     },
                   },
                   ...(payment
@@ -226,6 +227,43 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
               canUsePaidEntitlements(renewed, nextPeriod(renewalAt)),
               false,
             );
+            // A distinct captured payment can arrive with a newer event
+            // timestamp but a previously settled period. Keep its receipt
+            // without regressing the current access window or watermark.
+            const lateAt = new Date(+renewalAt + 1000);
+            const latePayment = {
+              id: syntheticId("pay_"),
+              amount: plan.amountMinor,
+            };
+            await send(
+              "subscription.charged",
+              "active",
+              lateAt,
+              latePayment,
+              syntheticId("evt_"),
+              endsAt,
+            );
+            const afterLate = await read();
+            assert.equal(afterLate.status, "ACTIVE");
+            assert.equal(afterLate.payments.length, 3);
+            assert.ok(
+              afterLate.payments.some(
+                (row) => row.providerPaymentId === latePayment.id,
+              ),
+            );
+            assert.deepEqual(
+              afterLate.currentPeriodStart,
+              renewed.currentPeriodStart,
+            );
+            assert.deepEqual(
+              afterLate.currentPeriodEnd,
+              renewed.currentPeriodEnd,
+            );
+            assert.deepEqual(
+              afterLate.lastProviderEventCreatedAt,
+              renewed.lastProviderEventCreatedAt,
+            );
+            assert.equal(canUsePaidEntitlements(afterLate, lateAt), true);
             await send(
               "subscription.completed",
               "completed",
@@ -233,7 +271,7 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
             );
             const expired = await read();
             assert.equal(expired.status, "EXPIRED");
-            assert.equal(expired.payments.length, 2);
+            assert.equal(expired.payments.length, 3);
             assert.equal(
               canUsePaidEntitlements(expired, nextPeriod(renewalAt)),
               false,
