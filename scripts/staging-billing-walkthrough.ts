@@ -120,6 +120,7 @@ async function main() {
         },
       });
       const home = origin.origin + "/clinic/" + clinic.id;
+      const billingRequired = home + "/billing?required=1";
       assert.equal(
         new URL(page.url()).pathname,
         new URL(home + "/billing").pathname,
@@ -198,7 +199,7 @@ async function main() {
       assert.equal(remote.expire_by * 1000, consent.checkoutExpiresAt);
       assert.equal(remote.short_url, url);
       await page.goto(home);
-      await expect(page).toHaveURL(home + "/billing");
+      await expect(page).toHaveURL(billingRequired);
 
       console.log(
         "Authorize using Razorpay TEST credentials only, before the deadline.",
@@ -261,7 +262,7 @@ async function main() {
       assert.equal((await provider(providerPath)).status, "cancelled");
       await assertNoSubscriptionPayments();
       await page.goto(home);
-      await expect(page).toHaveURL(home + "/billing");
+      await expect(page).toHaveURL(billingRequired);
       await expect(
         page.getByRole("button", { name: "Review 7-day free trial" }),
       ).toHaveCount(0);
