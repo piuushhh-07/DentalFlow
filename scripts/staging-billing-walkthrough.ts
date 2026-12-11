@@ -23,6 +23,12 @@ import {
   verifyStoredCommercialPlan,
 } from "./staging-plan-evidence";
 
+let checkpoint = "configuration";
+function markCheckpoint(next: string) {
+  checkpoint = next;
+  console.log("Staging billing checkpoint: " + checkpoint);
+}
+
 function required(key: string) {
   const value = process.env[key];
   if (!value) throw new Error(`Missing ${key}`);
@@ -30,6 +36,7 @@ function required(key: string) {
 }
 
 async function main() {
+  markCheckpoint("configuration");
   // The operator must review the immutable preview and its environment first.
   assert.equal(required("APPROVE_STAGING_AUTOPAY_WALKTHROUGH"), "true");
   const retainMandate = process.env.APPROVE_STAGING_RETAIN_MANDATE === "true";
@@ -64,9 +71,11 @@ async function main() {
   }
 
   try {
+    markCheckpoint("launch interactive Chromium");
     const browser = await chromium.launch({ headless: false });
     try {
       const page = await browser.newPage();
+      markCheckpoint("protected Preview access and staging isolation");
       const previewSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
       if (previewSecret) {
         await openProtectedStagingPreview(
@@ -76,8 +85,10 @@ async function main() {
         );
       }
       await verifyStagingBillingPreview(page, origin);
+      markCheckpoint("unsigned receiver rejection");
       await verifyStagingWebhookReceiver();
 
+      markCheckpoint("confirmed synthetic owner and trial eligibility");
       const supabase = createClient(
         `https://${project}.supabase.co`,
         required("STAGING_SUPABASE_ANON_KEY"),
@@ -102,6 +113,7 @@ async function main() {
         await db.billingTrialClaim.count({ where: { ownerId: userId } }),
         0,
       );
+      markCheckpoint("all six provider plan mappings and commercial terms");
       for (const plan of DENTALFLOW_COMMERCIAL_PLANS) {
         const version = await db.billingPlanVersion.findFirstOrThrow({
           where: { code: plan.code, availableForSale: true },
@@ -112,6 +124,7 @@ async function main() {
         verifyProviderCommercialPlan(plan, id, remote);
       }
 
+      markCheckpoint("reviewed staging login");
       await openReviewedStagingLogin(page, {
         PLAYWRIGHT_BASE_URL: origin.origin,
         E2E_ALLOWED_HOST: origin.hostname,
@@ -120,6 +133,7 @@ async function main() {
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
       await expect(page).toHaveURL(origin.origin + "/onboarding");
+      markCheckpoint("synthetic clinic onboarding");
       const name = "Synthetic billing " + randomUUID();
       await page.getByLabel("Clinic name").fill(name);
       await page.getByLabel("Clinic phone").fill("9990000123");
@@ -139,6 +153,7 @@ async function main() {
         new URL(page.url()).pathname,
         new URL(home + "/billing").pathname,
       );
+      markCheckpoint("monthly and annual pricing display");
       const card = (tier: string) =>
         page.locator("article").filter({
           has: page.getByRole("heading", { name: tier, exact: true }),
@@ -162,6 +177,7 @@ async function main() {
           exact: true,
         })
         .click();
+      markCheckpoint("trial terms and consent");
       const planCard = card(selected.displayName);
       await planCard
         .getByRole("button", { name: "Review 7-day free trial" })
@@ -175,6 +191,7 @@ async function main() {
       await expect(authorize).toBeEnabled();
       await authorize.click();
 
+      markCheckpoint("provider reservation and delayed charge schedule");
       const link = page
         .getByRole("link", { name: /Continue (to )?provider checkout/ })
         .first();
@@ -215,6 +232,7 @@ async function main() {
       await page.goto(home);
       await expect(page).toHaveURL(billingRequired);
 
+      markCheckpoint("interactive Test Mode mandate authorization");
       console.log(
         "Authorize using Razorpay TEST credentials only, before the deadline.",
       );
@@ -230,6 +248,7 @@ async function main() {
           intervals: [5000],
         })
         .toBe("TRIALING");
+      markCheckpoint("processed authorization webhook and trial timing");
       const trial = await read();
       assert.ok(trial.trialStartedAt && trial.trialEndsAt);
       assert.ok(+trial.trialStartedAt <= consent.checkoutExpiresAt);
@@ -272,6 +291,7 @@ async function main() {
       await page.goto(home);
       await expect(page).toHaveURL(home);
 
+      markCheckpoint("trial entitlement and no subscription fee");
       if (retainMandate) {
         console.log(
           "Authorized test mandate retained with explicit approval. " +
@@ -280,6 +300,7 @@ async function main() {
         return;
       }
 
+      markCheckpoint("provider cancellation before first subscription fee");
       // Cancel this synthetic test before its first scheduled subscription fee.
       assert.ok(Date.now() < consent.firstChargeAt);
       await page.goto(home + "/billing");
@@ -299,6 +320,7 @@ async function main() {
           { timeout: 120_000, intervals: [2_000, 5_000] },
         )
         .toBeGreaterThan(0);
+      markCheckpoint("processed cancellation and revoked trial access");
       await assertNoSubscriptionPayments();
       await page.goto(home);
       await expect(page).toHaveURL(billingRequired);
@@ -316,6 +338,7 @@ async function main() {
   }
 }
 void main().catch((error: unknown) => {
+  console.error("Walkthrough failed at checkpoint: " + checkpoint);
   console.error(
     error instanceof StagingWebhookPreflightError
       ? error.message
