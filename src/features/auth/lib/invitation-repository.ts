@@ -39,7 +39,8 @@ export async function activatePendingClinicInvitations(
           // upgrade or after the clinic frees a staff seat.
           if (
             error instanceof BillingAccessRestrictedError ||
-            (error instanceof BillingLimitReachedError && error.limit === "staff")
+            (error instanceof BillingLimitReachedError &&
+              error.limit === "staff")
           ) {
             continue;
           }
