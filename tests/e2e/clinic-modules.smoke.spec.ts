@@ -105,9 +105,7 @@ test("OWNER can open clinic operations modules without changing records", async 
   }
 });
 
-test("OWNER can review staff invitations", async ({
-  page,
-}) => {
+test("OWNER can review staff invitations", async ({ page }) => {
   const clinicId = await signInOwner(page);
   await page.goto(`/clinic/${clinicId}/settings/staff`);
 
