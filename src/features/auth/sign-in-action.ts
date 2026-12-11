@@ -157,7 +157,7 @@ export async function signIn(formData: FormData) {
     redirect("/login?error=database");
   }
 
-  if (normalizedEmail) {
+  if (normalizedEmail && user.email_confirmed_at) {
     try {
       await activatePendingClinicInvitations(user.id, normalizedEmail);
     } catch (error) {

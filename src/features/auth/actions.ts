@@ -130,6 +130,18 @@ export async function inviteClinicStaffAction(
     const { error } = await supabase.auth.admin.inviteUserByEmail(email.data, {
       redirectTo,
     });
+    if (
+      error?.code === "email_exists" ||
+      error?.code === "user_already_exists"
+    ) {
+      // Existing accounts cannot receive a Supabase new-user invitation.
+      // Retain the owner-authorized pending invitation for verified sign-in.
+      revalidatePath(`/clinic/${owner.clinicId}/settings/staff`);
+      return {
+        success:
+          "Invitation saved. Ask the recipient to sign in with their existing verified account. No new invitation email was sent.",
+      };
+    }
     if (error) {
       await prisma.clinicInvitation.updateMany({
         where: { id: invitationId, status: ClinicInvitationStatus.PENDING },
