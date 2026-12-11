@@ -32,6 +32,7 @@ export async function runProductionHealthChecks({
     throw new Error("PRODUCTION_BASE_URL is required.");
   }
 
+  const failures = [];
   for (const check of HEALTH_CHECKS) {
     const startedAt = performance.now();
     const controller = new AbortController();
@@ -72,9 +73,15 @@ export async function runProductionHealthChecks({
       const status = await Promise.race([probe(), deadline]);
       const elapsedMs = Math.round(performance.now() - startedAt);
       log(`PASS ${check.path} (HTTP ${status}, ${elapsedMs}ms)`);
+    } catch (error) {
+      // Probe errors contain only fixed endpoint names and safe status labels.
+      failures.push(error);
     } finally {
       clearTimeout(timeout);
     }
+  }
+  if (failures.length) {
+    throw new Error(failures.map((error) => error.message).join("; "));
   }
 }
 
