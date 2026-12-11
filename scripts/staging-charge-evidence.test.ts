@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchesCapturedCharge } from "./staging-charge-evidence";
+import {
+  matchesCapturedCharge,
+  verifyChargePeriod,
+} from "./staging-charge-evidence";
 
 test("a captured charge must match the subscription, receipt, amount and currency", () => {
   const subscription = { id: "sub_fixture" };
@@ -30,4 +33,39 @@ test("a captured charge must match the subscription, receipt, amount and currenc
     ].map((change) => ({ subscription, payment: { ...payment, ...change } })),
   ])
     assert.equal(matches(payload), false);
+});
+
+test("a charge must cover a valid period starting at the scheduled boundary", () => {
+  const start = "2026-12-20T10:00:00.000Z";
+  const end = "2027-01-20T10:00:00.000Z";
+  const expected = Date.parse(start);
+  const payload = { subscription: { currentStart: start, currentEnd: end } };
+  assert.deepEqual(verifyChargePeriod(payload, expected), {
+    start: expected,
+    end: Date.parse(end),
+  });
+  assert.throws(
+    () => verifyChargePeriod(payload, expected - 1000),
+    /scheduled boundary/,
+  );
+  assert.throws(
+    () => verifyChargePeriod(payload, expected + 1000),
+    /scheduled boundary/,
+  );
+  assert.throws(
+    () =>
+      verifyChargePeriod(
+        { subscription: { currentStart: start, currentEnd: null } },
+        expected,
+      ),
+    /valid billing period/,
+  );
+  assert.throws(
+    () =>
+      verifyChargePeriod(
+        { subscription: { currentStart: start, currentEnd: start } },
+        expected,
+      ),
+    /end after/,
+  );
 });
