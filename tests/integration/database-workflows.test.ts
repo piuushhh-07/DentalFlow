@@ -183,7 +183,11 @@ import {
   TRIAL_AUTHORIZATION_WINDOW,
   TRIAL_DURATION,
 } from "@/features/billing/lib/trial-window";
-import { BillingLimitReachedError } from "@/features/billing/lib/billing-entitlements";
+import {
+  assertFeatureEnabled,
+  BillingAccessRestrictedError,
+  BillingLimitReachedError,
+} from "@/features/billing/lib/billing-entitlements";
 import {
   createDigitalPrescription,
   listClinicPrescriptionMedicineCatalogue,
@@ -620,6 +624,43 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         clinicDirectoryFilters({ q: "' OR 1=1 --" }),
       );
       assert.equal(literal.rows.length, 0);
+    },
+  );
+  await t.test(
+    "entitlement checks use the same latest subscription ordering as auth",
+    async () => {
+      const rollback = new Error("Rollback subscription ordering fixture.");
+      await assert.rejects(
+        prisma.$transaction(async (tx) => {
+          const active = await tx.clinicSubscription.findFirstOrThrow({
+            where: { clinicId: clinicAId, status: "ACTIVE" },
+          });
+          await assertFeatureEnabled(tx, clinicAId, "publicBooking");
+          const terminal = await tx.clinicSubscription.create({
+            data: {
+              id: "ffffffff-ffff-4fff-bfff-ffffffffffff",
+              clinicId: clinicAId,
+              planVersionId: active.planVersionId,
+              status: "CANCELLED",
+              createdAt: active.createdAt,
+            },
+          });
+          const latest = await tx.clinicSubscription.findFirstOrThrow({
+            where: { clinicId: clinicAId },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          });
+          assert.equal(latest.id, terminal.id);
+          await assert.rejects(
+            assertFeatureEnabled(tx, clinicAId, "publicBooking"),
+            BillingAccessRestrictedError,
+          );
+          await assertFeatureEnabled(tx, clinicBId, "publicBooking");
+          await tx.clinicSubscription.delete({ where: { id: terminal.id } });
+          await assertFeatureEnabled(tx, clinicAId, "publicBooking");
+          throw rollback;
+        }),
+        (error) => error === rollback,
+      );
     },
   );
   await t.test(
