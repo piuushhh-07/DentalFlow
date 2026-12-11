@@ -105,7 +105,9 @@ test("OWNER can open clinic operations modules without changing records", async 
   }
 });
 
-test("OWNER can review staff invitations", async ({ page }) => {
+test("OWNER can review staff invitations and patient portal sign-in is public", async ({
+  page,
+}) => {
   const clinicId = await signInOwner(page);
   await page.goto(`/clinic/${clinicId}/settings/staff`);
 
@@ -118,9 +120,7 @@ test("OWNER can review staff invitations", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Pending invitations", exact: true }),
   ).toBeVisible();
-});
 
-test("patient portal sign-in is public", async ({ page }) => {
   await page.goto("/portal");
   await expect(
     page.getByRole("heading", { name: "Patient portal", exact: true }),
