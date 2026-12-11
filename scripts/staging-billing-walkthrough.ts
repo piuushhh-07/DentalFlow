@@ -11,6 +11,7 @@ import { storedTrialConsentSchema } from "../src/features/billing/lib/trial-cons
 import { isStagingWebhookTarget } from "../src/features/billing/lib/staging-webhook-target";
 import { verifyStagingBillingPreview } from "./staging-billing-preview";
 import { verifyStagingWebhookReceiver } from "./staging-webhook-preflight";
+import { openReviewedStagingLogin } from "../tests/e2e/reviewed-staging-login";
 
 function required(key: string) {
   const value = process.env[key];
@@ -46,6 +47,7 @@ async function main() {
     const response = await fetch("https://api.razorpay.com/v1/" + path, {
       headers: { Authorization: "Basic " + auth },
       redirect: "error",
+      signal: AbortSignal.timeout(10000),
     });
     assert.ok(response.ok, "Razorpay Test Mode lookup failed");
     return response.json();
@@ -67,6 +69,10 @@ async function main() {
       assert.ok(
         !login.error && login.data.user,
         "Staging must recognize the dedicated synthetic owner",
+      );
+      assert.ok(
+        login.data.user.email_confirmed_at,
+        "The dedicated synthetic owner must have a verified email",
       );
       const userId = login.data.user.id;
       assert.equal(
@@ -98,8 +104,10 @@ async function main() {
         assert.equal(version.interval, plan.interval);
       }
 
-      await page.goto(origin.origin + "/login");
-      await expect(page).toHaveURL(origin.origin + "/login");
+      await openReviewedStagingLogin(page, {
+        PLAYWRIGHT_BASE_URL: origin.origin,
+        E2E_ALLOWED_HOST: origin.hostname,
+      });
       await page.getByRole("textbox", { name: "Email address" }).fill(email);
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
