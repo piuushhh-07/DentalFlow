@@ -577,6 +577,21 @@ async function applySubscriptionEvent(
     planVersion,
   });
   if (capturedReplay) return;
+  // A late notification can carry a newer event timestamp for an older
+  // captured period. Keep the payment record, but never shorten or rewind
+  // a previously established paid billing window.
+  if (
+    event.eventType === "subscription.charged" &&
+    subscription.payments.length > 0 &&
+    ((subscription.currentPeriodStart &&
+      providerSubscription.currentStart &&
+      providerSubscription.currentStart < subscription.currentPeriodStart) ||
+      (subscription.currentPeriodEnd &&
+        providerSubscription.currentEnd &&
+        providerSubscription.currentEnd < subscription.currentPeriodEnd))
+  ) {
+    return;
+  }
   // Do not consume the event watermark or activate a new plan on an
   // active notification before the corresponding charge is captured.
   if (
