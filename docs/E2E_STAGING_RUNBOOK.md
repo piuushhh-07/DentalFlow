@@ -51,7 +51,7 @@ The workflow maps the resource test clinic and host to the same validated E2E cl
 
 ## Hosted Razorpay Test Mode walkthrough
 
-Run `node --import tsx scripts/staging-billing-walkthrough.ts` in a trusted interactive environment with Chromium installed (`npx playwright install chromium`). Use an immutable Vercel Preview of the reviewed mandate-first revision. Confirm that its Vercel Preview variables point to staging Supabase and Razorpay Test Mode. Resolve deployment protection before running.
+Run `node --import tsx scripts/staging-billing-walkthrough.ts` in a trusted interactive environment with Chromium installed (`npx playwright install chromium`). Use an immutable Vercel Preview of the reviewed mandate-first revision. Confirm that its Vercel Preview variables point to staging Supabase and Razorpay Test Mode. For a protected Preview, supply `VERCEL_AUTOMATION_BYPASS_SECRET` through the runner’s secret environment. The walkthrough uses it for the reviewed Vercel origin and opens Razorpay in a separate browser context.
 
 Verify that the dedicated receiver also runs the reviewed mandate-first revision. It needs the staging `DATABASE_URL`, staging `SUPABASE_CA_CERT`, Test Mode `RAZORPAY_KEY_ID`, and matching Test Mode `RAZORPAY_WEBHOOK_SECRET`. Confirm that Razorpay Test Mode is configured to send subscription webhooks, including `subscription.authenticated` and `subscription.charged`, to `https://dentalflow-staging-webhook.vercel.app/api/webhooks/razorpay`. Before signing in, the runner requires an unsigned request to return HTTP 400 with `Invalid webhook signature.` This checks receiver reachability and its configuration guard. A processed provider event is required to verify delivery and persistence.
 

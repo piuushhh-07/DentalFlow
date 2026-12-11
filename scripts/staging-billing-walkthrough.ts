@@ -9,7 +9,10 @@ import { isRazorpayCheckoutUrl } from "../src/features/billing/lib/razorpay-sign
 
 import { storedTrialConsentSchema } from "../src/features/billing/lib/trial-consent";
 import { isStagingWebhookTarget } from "../src/features/billing/lib/staging-webhook-target";
-import { verifyStagingBillingPreview } from "./staging-billing-preview";
+import {
+  openProtectedStagingPreview,
+  verifyStagingBillingPreview,
+} from "./staging-billing-preview";
 import { verifyStagingWebhookReceiver } from "./staging-webhook-preflight";
 import { openReviewedStagingLogin } from "../tests/e2e/reviewed-staging-login";
 import {
@@ -61,6 +64,14 @@ async function main() {
     const browser = await chromium.launch({ headless: false });
     try {
       const page = await browser.newPage();
+      const previewSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+      if (previewSecret) {
+        await openProtectedStagingPreview(
+          page.context(),
+          origin,
+          previewSecret,
+        );
+      }
       await verifyStagingBillingPreview(page, origin);
       await verifyStagingWebhookReceiver();
 
