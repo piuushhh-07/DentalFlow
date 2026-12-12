@@ -77,6 +77,7 @@ type BillingUsage = Readonly<{
 
 type BillingPortalProps = Readonly<{
   clinicId: string;
+  checkoutAvailable: boolean;
   offerTrial: boolean;
   autoPayEnabled: boolean;
   canManageBilling: boolean;
@@ -385,6 +386,7 @@ function humanizeStatus(status: string): string {
 export function BillingPortal({
   clinicId,
   canManageBilling,
+  checkoutAvailable,
   offerTrial,
   autoPayEnabled,
   plans,
@@ -406,8 +408,9 @@ export function BillingPortal({
   const router = useRouter();
   const cards = plans.map((plan) => ({
     ...plan,
-    purchasable: true,
+    purchasable: checkoutAvailable,
     trial:
+      checkoutAvailable &&
       offerTrial &&
       DENTALFLOW_COMMERCIAL_PLANS.some((entry) => entry.code === plan.code),
   }));
@@ -531,6 +534,16 @@ export function BillingPortal({
         </div>
       )}
 
+      {canManageBilling && !checkoutAvailable && (
+        <p
+          role="status"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          Checkout and plan changes are temporarily unavailable. You can still
+          review plans and billing history. Contact support for help.
+        </p>
+      )}
+
       {!canManageBilling && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Your clinic subscription is managed by the clinic owner. Ask the owner
@@ -542,33 +555,35 @@ export function BillingPortal({
         <UsageSummary usage={usage} subscription={subscription} />
       )}
 
-      {subscription?.status === "CHECKOUT_PENDING" && canManageBilling && (
-        <section
-          aria-labelledby="authorization-heading"
-          className="rounded-xl border border-teal-200 bg-teal-50 p-5"
-        >
-          <h2
-            id="authorization-heading"
-            className="font-semibold text-teal-950"
+      {subscription?.status === "CHECKOUT_PENDING" &&
+        canManageBilling &&
+        checkoutAvailable && (
+          <section
+            aria-labelledby="authorization-heading"
+            className="rounded-xl border border-teal-200 bg-teal-50 p-5"
           >
-            Complete your subscription
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-teal-900">
-            Complete the provider checkout below, then return and refresh
-            billing. A successful browser redirect is not proof of payment or
-            authorization. Clinic access requires verified provider
-            confirmation.
-          </p>
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={() => router.refresh()}
-            className="mt-3 min-h-10 rounded-md border border-teal-700 bg-white px-4 text-sm font-semibold text-teal-900 disabled:opacity-60"
-          >
-            Refresh authorization status
-          </button>
-        </section>
-      )}
+            <h2
+              id="authorization-heading"
+              className="font-semibold text-teal-950"
+            >
+              Complete your subscription
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-teal-900">
+              Complete the provider checkout below, then return and refresh
+              billing. A successful browser redirect is not proof of payment or
+              authorization. Clinic access requires verified provider
+              confirmation.
+            </p>
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => router.refresh()}
+              className="mt-3 min-h-10 rounded-md border border-teal-700 bg-white px-4 text-sm font-semibold text-teal-900 disabled:opacity-60"
+            >
+              Refresh authorization status
+            </button>
+          </section>
+        )}
 
       {subscription && (
         <section
@@ -677,6 +692,7 @@ export function BillingPortal({
           />
 
           {canManageBilling &&
+            checkoutAvailable &&
             subscription.checkoutUrl &&
             !subscription.checkoutExpired &&
             [
@@ -694,7 +710,8 @@ export function BillingPortal({
                 Continue provider checkout
               </a>
             )}
-          {autoPayEnabled &&
+          {checkoutAvailable &&
+            autoPayEnabled &&
             canManageBilling &&
             subscription.status === "CHECKOUT_PENDING" &&
             subscription.trialEndsAt &&
@@ -812,11 +829,13 @@ export function BillingPortal({
                 {canStart ? "Choose your clinic plan" : "Compare clinic plans"}
               </h2>
               <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600">
-                {offerTrial
-                  ? "Authorize recurring payments with Razorpay to start a free trial. Your first subscription charge is scheduled at least seven days after authorization."
-                  : canStart
-                    ? "Payment is due at checkout. Clinic access starts when Razorpay confirms your subscription."
-                    : "Plan changes take effect at the end of the current billing period."}
+                {!checkoutAvailable
+                  ? "Compare subscription pricing and capacity for your clinic."
+                  : offerTrial
+                    ? "Authorize recurring payments with Razorpay to start a free trial. Your first subscription charge is scheduled at least seven days after authorization."
+                    : canStart
+                      ? "Payment is due at checkout. Clinic access starts when Razorpay confirms your subscription."
+                      : "Plan changes take effect at the end of the current billing period."}
               </p>
             </div>
             {selection.intervals.length > 1 && (
@@ -1002,12 +1021,12 @@ export function BillingPortal({
           {displayPlans.length > 1 && <PlanComparison plans={displayPlans} />}
         </section>
       )}
-      {!subscription && canManageBilling && (
+      {!subscription && canManageBilling && checkoutAvailable && (
         <p className="text-sm text-slate-600">
           Your workspace is ready. Choose an available plan to activate access.
         </p>
       )}
-      {checkoutUrl && (
+      {checkoutAvailable && checkoutUrl && (
         <a
           className="inline-flex min-h-10 items-center justify-center rounded-md border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
           href={checkoutUrl}

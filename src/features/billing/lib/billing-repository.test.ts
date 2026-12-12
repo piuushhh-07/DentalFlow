@@ -59,6 +59,7 @@ before(async () => {
 function installCheckoutMocks(
   context: TestContext,
   options: {
+    checkoutTracking?: boolean;
     failFirstPersistence?: boolean;
     providerCreateStatus?: number;
   } = {},
@@ -83,8 +84,10 @@ function installCheckoutMocks(
 
   const descriptors = [
     [prisma, "$transaction"],
+    [prisma, "$queryRaw"],
     [prisma.billingPlanVersion, "findFirst"],
     [prisma.clinicSubscription, "updateMany"],
+    [prisma.clinicSubscription, "findFirst"],
   ] as const;
   const originals = descriptors.map(([target, key]) => ({
     target,
@@ -92,6 +95,10 @@ function installCheckoutMocks(
     descriptor: Object.getOwnPropertyDescriptor(target, key),
   }));
 
+  Object.defineProperty(prisma, "$queryRaw", {
+    configurable: true,
+    value: async () => [{ available: options.checkoutTracking ?? true }],
+  });
   Object.defineProperty(prisma, "$transaction", {
     configurable: true,
     value: async (callback: (transaction: unknown) => Promise<unknown>) => {
@@ -235,6 +242,46 @@ function installCheckoutMocks(
     },
   };
 }
+
+test("the clinic billing portal omits only the unsupported tracking column", async (context) => {
+  installCheckoutMocks(context, { checkoutTracking: false });
+  let queried = false;
+  Object.defineProperty(prisma.clinicSubscription, "findFirst", {
+    configurable: true,
+    value: async ({
+      where,
+      select,
+    }: {
+      where: unknown;
+      select: Record<string, unknown>;
+    }) => {
+      queried = true;
+      assert.deepEqual(where, { clinicId });
+      assert.equal(select.providerCheckoutAttemptedAt, false);
+      assert.equal(select.providerSubscriptionId, true);
+      assert.equal(select.trialStartedAt, true);
+      assert.ok(select.payments);
+      return null;
+    },
+  });
+  assert.equal(await repository.getClinicBillingPortalData(clinicId), null);
+  assert.ok(queried);
+});
+
+test("an older schema cannot reserve checkout or schedule a provider change", async (context) => {
+  const state = installCheckoutMocks(context, { checkoutTracking: false });
+  await assert.rejects(
+    repository.startClinicSubscriptionCheckout(clinicId, planVersionId),
+    repository.BillingCheckoutUnavailableError,
+  );
+  await assert.rejects(
+    repository.scheduleClinicPlanChange(clinicId, planVersionId),
+    repository.BillingPlanChangeUnavailableError,
+  );
+  assert.equal(state.subscriptionStatus, null);
+  assert.equal(state.postCount, 0);
+  assert.equal(state.listCount, 0);
+});
 
 test("reconciles provider success after local persistence fails without creating a duplicate", async (context) => {
   const state = installCheckoutMocks(context, {

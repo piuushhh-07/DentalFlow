@@ -1,5 +1,6 @@
 import "server-only";
 
+import { subscriptionAccessFields } from "./subscription-access";
 import { ClinicRole, Prisma } from "@prisma/client";
 
 import {
@@ -50,19 +51,7 @@ async function getCurrentEntitlements(
     where: { clinicId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: {
-      status: true,
-      currentPeriodEnd: true,
-      trialEndsAt: true,
-      trialStartedAt: true,
-      providerSubscriptionId: true,
-      checkoutExpiresAt: true,
-      providerCheckoutAttemptedAt: true,
-      payments: {
-        where: { status: "SUCCEEDED" },
-        take: 1,
-        select: { id: true },
-      },
-      graceUntil: true,
+      ...(await subscriptionAccessFields(transaction)),
       planVersion: { select: { entitlements: true } },
     },
   });

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { AppNavigation } from "@/components/layout/app-navigation";
 import { signOut } from "@/features/auth/sign-out-action";
 import { notificationCentreEnabled } from "@/features/notifications/lib/notification-centre";
+import { readClinicSubscriptionAccess } from "@/features/billing/lib/subscription-access";
 import { canUsePaidEntitlements } from "@/features/billing/lib/billing-validation";
 import { prisma } from "@/lib/db/prisma";
 
@@ -44,25 +45,7 @@ export async function AppShell({
 }: AppShellProps) {
   let trialNotice: ReturnType<typeof trialDashboardNotice> = null;
   if (!allowUnpaid) {
-    const subscription = await prisma.clinicSubscription.findFirst({
-      where: { clinicId },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: {
-        status: true,
-        currentPeriodEnd: true,
-        trialEndsAt: true,
-        trialStartedAt: true,
-        providerSubscriptionId: true,
-        checkoutExpiresAt: true,
-        providerCheckoutAttemptedAt: true,
-        payments: {
-          where: { status: "SUCCEEDED" },
-          take: 1,
-          select: { id: true },
-        },
-        graceUntil: true,
-      },
-    });
+    const subscription = await readClinicSubscriptionAccess(prisma, clinicId);
 
     trialNotice = subscription ? trialDashboardNotice(subscription) : null;
     if (!canUsePaidEntitlements(subscription)) {

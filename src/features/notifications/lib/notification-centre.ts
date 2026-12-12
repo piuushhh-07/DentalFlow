@@ -1,12 +1,16 @@
 import { Prisma } from "@prisma/client";
 
+import { hasCheckoutTracking } from "@/features/billing/lib/subscription-access";
 import { billingReminder } from "@/features/billing/lib/billing-reminder";
 
 type Identity = Readonly<{ clinicId: string; userId: string; role: string }>;
 
 type Database = Pick<
   Prisma.TransactionClient,
-  "clinicSubscription" | "supportTicketTransition" | "billingPayment"
+  | "$queryRaw"
+  | "clinicSubscription"
+  | "supportTicketTransition"
+  | "billingPayment"
 >;
 
 export function notificationCentreEnabled(
@@ -39,7 +43,7 @@ export async function readNotificationCentre(
             status: true,
             providerSubscriptionId: true,
             checkoutExpiresAt: true,
-            providerCheckoutAttemptedAt: true,
+            providerCheckoutAttemptedAt: await hasCheckoutTracking(db),
             trialStartedAt: true,
             trialEndsAt: true,
             currentPeriodEnd: true,
