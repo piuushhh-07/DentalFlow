@@ -5,6 +5,8 @@
 
 ## Snapshot
 
+The 12 December 2026 automated inventory covers 37 modules and 114 actions. An active owner may refresh the authorization for their own pending staging mandate. The server binds the provider reference and trial claim to the clinic and owner. The original discovery counts below are historical.
+
 The recursive Git tree for the baseline commit returned `truncated: false` and contained:
 
 - **23** feature `actions.ts` modules containing **91** exports.
@@ -40,7 +42,7 @@ The export list below was extracted from the checked-in files. Guard markers wer
 ### Insurance, finance, and business operations
 
 - `src/features/insurance/actions.ts` — 17 exports: `createInsuranceProviderAction`, `updateInsuranceProviderAction`, `archiveInsuranceProviderAction`, `createInsurancePolicyAction`, `createInsuranceClaimAction`, `updateInsuranceClaimDetailsAction`, `updateInsuranceClaimStatusAction`, `scheduleInsuranceFollowUpAction`, `createInsurancePaymentAction`, `createInsurancePreAuthorizationAction`, `updateInsurancePreAuthorizationStatusAction`, `createInsuranceDocumentRequirementAction`, `registerInsuranceDocumentUploadAction`, `authorizeInsuranceDocumentUploadAction`, `completeInsuranceDocumentStorageCleanupAction`, `updateInsuranceDocumentStatusAction`, `getInsuranceDocumentPathAction`. Static guard markers: `requireClinicMembership`, `requireClinicRole`; document path and Storage operations require independent object-level review.
-- `src/features/billing/actions.ts` — 4 exports: `startBillingTrialAction`, `startBillingCheckoutAction`, `cancelBillingSubscriptionAction`, `scheduleBillingPlanChangeAction`. Static guard marker: `requireClinicRole`.
+- `src/features/billing/actions.ts` — 5 exports: `refreshTrialAuthorizationAction`, `startBillingTrialAction`, `startBillingCheckoutAction`, `cancelBillingSubscriptionAction`, `scheduleBillingPlanChangeAction`. Static guard marker: `requireClinicRole`.
 - `src/features/finance/actions.ts` — 1 export: `closeCashRegister`. Static guard marker: `requireClinicRole`.
 - `src/features/expenses/actions.ts` — 1 export: `createClinicExpense`. Static guard marker: `requireClinicRole`.
 - `src/features/inventory/actions.ts` — 2 exports: `createInventoryItem`, `recordInventoryMovement`. Static guard marker: `requireClinicRole`.

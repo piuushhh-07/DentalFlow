@@ -226,6 +226,13 @@ async function main() {
       assert.ok(providerId);
       const providerPath = "subscriptions/" + encodeURIComponent(providerId);
       const remote = await provider(providerPath);
+      assert.equal(remote.id, providerId);
+      assert.equal(remote.notes.clinic_id, clinic.id);
+      assert.equal(remote.notes.plan_code, selected.code);
+      assert.equal(
+        remote.notes.plan_version,
+        String(reservation.planVersion.version),
+      );
       assert.equal(remote.notes.local_subscription_id, reservation.id);
       assert.equal(remote.plan_id, reservation.planVersion.providerPlanId);
       assert.equal(remote.start_at * 1000, consent.firstChargeAt);
@@ -241,7 +248,7 @@ async function main() {
           new Date(consent.checkoutExpiresAt).toLocaleString("en-IN", {
             timeZone: "Asia/Kolkata",
           }) +
-          " IST. Use test details only.",
+          " IST. Use only a subscription test card from https://razorpay.com/docs/payments/subscriptions/test",
       );
       const checkout = await browser.newPage();
       await checkout.goto(url);
@@ -249,21 +256,59 @@ async function main() {
         db.clinicSubscription.findUniqueOrThrow({
           where: { id: reservation.id },
         });
+      // Future-start Test Mode authentication may have no webhook. Exercise
+      // the owner action once. The runner never writes an entitlement.
+      let lookupStartedAt: number | undefined;
+      const verifyMandate = (current: typeof remote) => {
+        assert.equal(current.id, providerId);
+        assert.equal(current.status, "authenticated");
+        assert.equal(current.plan_id, remote.plan_id);
+        assert.deepEqual(current.notes, remote.notes);
+        assert.equal(current.start_at, remote.start_at);
+        assert.equal(current.expire_by, remote.expire_by);
+        assert.equal(current.paid_count, 0);
+      };
       await expect
-        .poll(async () => (await read()).status, {
-          // Allow delivery lag for an authorization made before the deadline.
-          timeout:
-            Math.max(0, consent.checkoutExpiresAt - Date.now()) + 120_000,
-          intervals: [5000],
-        })
+        .poll(
+          async () => {
+            const state = await read();
+            if (
+              state.status === "CHECKOUT_PENDING" &&
+              !lookupStartedAt &&
+              Date.now() < consent.checkoutExpiresAt
+            ) {
+              const current = await provider(providerPath);
+              if (current.status === "authenticated") {
+                verifyMandate(current);
+                const refresh = page.getByRole("button", {
+                  name: "Refresh authorization status",
+                  exact: true,
+                });
+                if (await refresh.isVisible()) {
+                  lookupStartedAt = Date.now();
+                  await refresh.click();
+                }
+              }
+            }
+            return state.status;
+          },
+          {
+            // Allow delivery lag for an authorization made before the deadline.
+            timeout:
+              Math.max(0, consent.checkoutExpiresAt - Date.now()) + 120_000,
+            intervals: [5000, 10000, 15000],
+          },
+        )
         .toBe("TRIALING");
-      markCheckpoint("processed authorization webhook and trial timing");
+      markCheckpoint("authenticated provider mandate and trial timing");
       const trial = await read();
       assert.ok(trial.trialStartedAt && trial.trialEndsAt);
       assert.ok(+trial.trialStartedAt <= consent.checkoutExpiresAt);
       assert.ok(+trial.trialEndsAt - +trial.trialStartedAt >= TRIAL_DURATION);
       const trialStartedAt = trial.trialStartedAt;
-      assert.equal((await provider(providerPath)).status, "authenticated");
+      assert.equal(+trial.trialEndsAt, consent.firstChargeAt);
+      assert.equal(trial.providerSubscriptionId, providerId);
+      verifyMandate(await provider(providerPath));
       const countProcessedMandateEvents = (
         eventType: "subscription.authenticated" | "subscription.cancelled",
         eventCreatedAt: Date | { gte: Date; lt: Date },
@@ -276,16 +321,27 @@ async function main() {
             payload: { path: ["subscription", "id"], equals: providerId },
           },
         });
-      await expect
-        .poll(
-          () =>
-            countProcessedMandateEvents(
-              "subscription.authenticated",
-              trialStartedAt,
-            ),
-          { timeout: 120_000, intervals: [2_000, 5_000] },
-        )
-        .toBeGreaterThan(0);
+      if (trial.lastProviderEventCreatedAt === null) {
+        assert.ok(
+          lookupStartedAt && +trialStartedAt >= lookupStartedAt,
+          "No matching authorization lookup",
+        );
+        markCheckpoint(
+          "verified Test Mode lookup (no signed authorization event observed)",
+        );
+      } else {
+        await expect
+          .poll(
+            () =>
+              countProcessedMandateEvents(
+                "subscription.authenticated",
+                trialStartedAt,
+              ),
+            { timeout: 120_000, intervals: [2_000, 5_000] },
+          )
+          .toBeGreaterThan(0);
+        markCheckpoint("processed authorization webhook");
+      }
       const assertNoSubscriptionPayments = async () => {
         assert.equal(
           await db.billingPayment.count({

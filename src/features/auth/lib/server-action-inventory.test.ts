@@ -35,6 +35,7 @@ const actionInventory = {
   "src/features/billing/actions.ts": [
     "startBillingCheckoutAction",
     "startBillingTrialAction",
+    "refreshTrialAuthorizationAction",
     "cancelBillingSubscriptionAction",
     "scheduleBillingPlanChangeAction",
   ],
@@ -276,7 +277,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
     actionCount += actualNames.length;
   }
 
-  assert.equal(actionCount, 113);
+  assert.equal(actionCount, 114);
 });
 
 test("each Server Action has a guard or explicit access exception", () => {

@@ -542,3 +542,34 @@ test("delayed trial checkout preserves at least seven days after the authorizati
     /did not confirm the requested trial schedule/,
   );
 });
+
+test("provider confirmation uses an uncached bounded GET for one subscription", async (context) => {
+  installCheckoutMocks(context);
+  const { fetchRazorpaySubscription } = await import("./razorpay-client");
+  let requests = 0;
+  globalThis.fetch = async (input, init) => {
+    requests++;
+    assert.equal(
+      String(input),
+      "https://api.razorpay.com/v1/subscriptions/sub_Test1",
+    );
+    assert.equal(init?.method, "GET");
+    assert.equal(init?.cache, "no-store");
+    assert.equal(init?.redirect, "error");
+    assert.ok(init?.signal);
+    assert.ok(new Headers(init?.headers).has("Authorization"));
+    return Response.json({ status: "authenticated" });
+  };
+  for (const invalid of [
+    "",
+    "sub_",
+    "sub_other/../plans",
+    "sub_x?redirect=1",
+  ]) {
+    await assert.rejects(fetchRazorpaySubscription(invalid));
+  }
+  assert.deepEqual(await fetchRazorpaySubscription("sub_Test1"), {
+    status: "authenticated",
+  });
+  assert.equal(requests, 1);
+});

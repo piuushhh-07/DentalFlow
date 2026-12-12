@@ -1,8 +1,8 @@
 # DentalFlow commercial billing plans
 
 This setup uses the existing `BillingPlanVersion`, `ClinicSubscription`,
-`BillingPayment`, and `BillingWebhookEvent` tables. It does not add duplicate
-billing tables or require a database migration.
+`BillingPayment`, `BillingWebhookEvent` and `BillingTrialClaim` tables. Verify the
+[required migrations and launch gates](./COMMERCIAL_LAUNCH_GATES.md) before enabling checkout.
 
 ## Commercial catalogue
 
@@ -18,7 +18,9 @@ features are not included in this launch catalogue. Patient and team limits are
 enforced by server-side billing entitlement checks; monthly appointment limits
 are not configured.
 
-Owners of new clinics may start one seven-day trial without payment details after the trial-claim migration is applied. Each owner and clinic can claim once. The trial uses the selected tier’s limits and ends without a provider request or charge. Expiry preserves the clinic’s records. To continue after expiry, the owner chooses a paid checkout. Paid access starts on verified provider activation.
+New seven-day AutoPay trials are gated to the [isolated Test Mode Preview](./E2E_STAGING_RUNBOOK.md#hosted-razorpay-test-mode-walkthrough). The owner reviews the amount, interval, authorization deadline and first charge date before consenting. Each owner and clinic can reserve once. Abandoning the provider checkout does not release the claim. A verified, timely mandate starts trial access with the selected plan’s limits. The first subscription fee is scheduled seven days after the authorization deadline. Cancel before that fee to stop renewal.
+
+Existing card-free trials retain their original terms. Expiry preserves clinic data. Paid access requires verified payment evidence. Browser redirects and authorization checks cannot grant paid access.
 
 Staff can view billing status. Owners can enroll, check out, change plans or cancel. The workspace routes members to Billing when their clinic has no eligible trial or paid subscription.
 

@@ -11,6 +11,7 @@ import { useState } from "react";
 
 import {
   startBillingTrialAction,
+  refreshTrialAuthorizationAction,
   cancelBillingSubscriptionAction,
   startBillingCheckoutAction,
   scheduleBillingPlanChangeAction,
@@ -416,6 +417,33 @@ export function BillingPortal({
   }));
   const selection = selectBillingInterval(cards, interval);
 
+  async function refreshAuthorization() {
+    setError(null);
+    setNotice(null);
+    setCheckoutUrl(null);
+    if (
+      autoPayEnabled &&
+      subscription?.trialEndsAt &&
+      !subscription.checkoutExpired
+    ) {
+      setIsPending(true);
+      try {
+        const confirmed = await refreshTrialAuthorizationAction(clinicId);
+        if (!confirmed)
+          setNotice(
+            "Authorization is still unconfirmed. Check the billing status below before trying again.",
+          );
+      } catch {
+        setError(
+          "Could not check authorization. Refresh billing to try again.",
+        );
+      } finally {
+        setIsPending(false);
+      }
+    }
+    router.refresh();
+  }
+
   async function beginTrial(consent: TrialConsent) {
     setIsPending(true);
     setError(null);
@@ -569,15 +597,14 @@ export function BillingPortal({
               Complete your subscription
             </h2>
             <p className="mt-2 text-sm leading-6 text-teal-900">
-              Complete the provider checkout below, then return and refresh
-              billing. A successful browser redirect is not proof of payment or
-              authorization. Clinic access requires verified provider
+              Complete checkout in Razorpay, then return here and refresh
+              authorization status. Clinic access requires verified provider
               confirmation.
             </p>
             <button
               type="button"
               disabled={isPending}
-              onClick={() => router.refresh()}
+              onClick={() => void refreshAuthorization()}
               className="mt-3 min-h-10 rounded-md border border-teal-700 bg-white px-4 text-sm font-semibold text-teal-900 disabled:opacity-60"
             >
               Refresh authorization status

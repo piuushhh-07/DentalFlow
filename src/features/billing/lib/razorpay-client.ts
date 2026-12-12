@@ -61,11 +61,13 @@ async function razorpayRequest(
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
     cache: "no-store",
+    redirect: "error",
+    ...(method === "GET" ? { signal: AbortSignal.timeout(10_000) } : {}),
   });
 
   if (!response.ok) {
     console.error("Razorpay API request failed", {
-      operation: path.split("?")[0],
+      operation: path.split(/[/?]/)[0],
       status: response.status,
     });
     const ambiguous =
@@ -74,6 +76,13 @@ async function razorpayRequest(
   }
 
   return response.json();
+}
+
+export async function fetchRazorpaySubscription(providerId: string) {
+  if (!/^sub_[A-Za-z0-9]+$/.test(providerId)) {
+    throw new Error("Invalid subscription reference.");
+  }
+  return razorpayRequest("subscriptions/" + providerId, "GET");
 }
 
 type TrialSchedule = {
