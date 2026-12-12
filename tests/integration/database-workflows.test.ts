@@ -6431,9 +6431,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         emptySearchPath: true,
       });
 
-      const [bucket] = await freshReader.$queryRaw<
-        Array<{ public: boolean }>
-      >`
+      const [bucket] = await freshReader.$queryRaw<Array<{ public: boolean }>>`
         SELECT public FROM storage.buckets
         WHERE id = 'dentalflow-insurance-private'
       `;
