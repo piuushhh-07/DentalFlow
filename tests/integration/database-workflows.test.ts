@@ -2723,8 +2723,26 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         await submit("subscription.activated", "active", 4_500);
         await submit("subscription.activated", "active", 7_000);
 
-        const finalA = await getClinicBillingPortalData(clinicAId);
-        const finalB = await getClinicBillingPortalData(clinicBId);
+        const ownerA = {
+          clinicId: clinicAId,
+          userId: userAId,
+          role: "OWNER",
+        } as const;
+        const ownerB = {
+          clinicId: clinicBId,
+          userId: userBId,
+          role: "OWNER",
+        } as const;
+        await assert.rejects(
+          getClinicBillingPortalData({ ...ownerA, role: "STAFF" }),
+          { name: "ClinicRoleDeniedError" },
+        );
+        assert.equal(
+          await getClinicBillingPortalData({ ...ownerA, clinicId: clinicBId }),
+          null,
+        );
+        const finalA = await getClinicBillingPortalData(ownerA);
+        const finalB = await getClinicBillingPortalData(ownerB);
         assert.ok(finalA);
         assert.ok(finalB);
         assert.equal(finalA.id, subscriptionA.id);
@@ -2739,13 +2757,15 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         );
         assert.equal(
           finalA.payments.some(
-            (payment) => payment.providerPaymentId === paymentForB,
+            (payment) => payment.id === preservedClinicBPayment.id,
           ),
           false,
         );
         assert.equal(finalB.id, subscriptionB.id);
         assert.equal(finalB.payments.length, 1);
-        assert.equal(finalB.payments[0].providerPaymentId, paymentForB);
+        assert.equal(finalB.payments[0].id, preservedClinicBPayment.id);
+        assert.equal("providerPaymentId" in finalB.payments[0], false);
+        assert.equal("failureCode" in finalB.payments[0], false);
         assert.equal(finalB.status, BillingSubscriptionStatus.CHECKOUT_PENDING);
         const {
           data: clinicBVisibleSubscription,

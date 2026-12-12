@@ -2,6 +2,10 @@ import "server-only";
 
 import { BillingSubscriptionStatus, Prisma } from "@prisma/client";
 
+import {
+  authorizeClinicRole,
+  type VerifiedClinicMembership,
+} from "@/features/auth/lib/authorization";
 import { hasCheckoutTracking } from "./subscription-access";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "./billing-commercial-plans";
 import { shouldCancelTrialImmediately, TRIAL_DURATION } from "./trial-window";
@@ -174,9 +178,19 @@ export function isCheckoutAvailable() {
   return hasCheckoutTracking(prisma);
 }
 
-export async function getClinicBillingPortalData(clinicId: string) {
+export async function getClinicBillingPortalData(
+  membership: VerifiedClinicMembership,
+) {
+  const { clinicId, userId } = authorizeClinicRole(membership, ["OWNER"]);
   return prisma.clinicSubscription.findFirst({
-    where: { clinicId },
+    where: {
+      clinicId,
+      clinic: {
+        memberships: {
+          some: { userId, role: "OWNER", active: true, revokedAt: null },
+        },
+      },
+    },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: {
       id: true,
@@ -214,11 +228,9 @@ export async function getClinicBillingPortalData(clinicId: string) {
         take: 10,
         select: {
           id: true,
-          providerPaymentId: true,
           amountMinor: true,
           currency: true,
           status: true,
-          failureCode: true,
           paidAt: true,
           createdAt: true,
         },

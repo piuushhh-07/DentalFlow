@@ -118,6 +118,29 @@ test("staff can use clinic operations but not owner administration", async ({
     page.getByRole("link", { name: "Billing", exact: true }),
   ).toHaveCount(0);
 
+  const response = await page.goto(`${clinicPath}/billing`);
+  expect(response?.status()).toBe(200);
+  await expect(
+    page.getByRole("heading", { name: "Clinic subscription", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Open workspace", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Recent billing records", { exact: true }),
+  ).toHaveCount(0);
+  // Check the serialized server-component props too, without printing the body.
+  const html = await response!.text();
+  expect(
+    /providerSubscriptionId|providerPaymentId|checkoutUrl|providerCheckoutAttemptedAt/.test(
+      html,
+    ),
+  ).toBe(false);
+  for (const path of ["billing/history", "billing/notifications"]) {
+    const denied = await page.goto(`${clinicPath}/${path}`);
+    expect(denied?.status()).toBe(404);
+  }
+
   await page.goto(`${clinicPath}/setup`);
   await expect(
     page.getByRole("heading", { name: "404", exact: true }),

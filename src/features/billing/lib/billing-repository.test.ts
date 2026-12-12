@@ -243,6 +243,26 @@ function installCheckoutMocks(
   };
 }
 
+test("staff are denied before reading any private subscription data", async (context) => {
+  installCheckoutMocks(context);
+  Object.defineProperty(prisma, "$queryRaw", {
+    configurable: true,
+    value: async () => assert.fail("Unexpected schema lookup"),
+  });
+  Object.defineProperty(prisma.clinicSubscription, "findFirst", {
+    configurable: true,
+    value: async () => assert.fail("Unexpected portal query"),
+  });
+  await assert.rejects(
+    repository.getClinicBillingPortalData({
+      clinicId,
+      userId: "staff",
+      role: "STAFF",
+    }),
+    { name: "ClinicRoleDeniedError" },
+  );
+});
+
 test("the clinic billing portal omits only the unsupported tracking column", async (context) => {
   installCheckoutMocks(context, { checkoutTracking: false });
   let queried = false;
@@ -256,15 +276,38 @@ test("the clinic billing portal omits only the unsupported tracking column", asy
       select: Record<string, unknown>;
     }) => {
       queried = true;
-      assert.deepEqual(where, { clinicId });
+      assert.deepEqual(where, {
+        clinicId,
+        clinic: {
+          memberships: {
+            some: {
+              userId: "owner",
+              role: "OWNER",
+              active: true,
+              revokedAt: null,
+            },
+          },
+        },
+      });
       assert.equal(select.providerCheckoutAttemptedAt, false);
       assert.equal(select.providerSubscriptionId, true);
       assert.equal(select.trialStartedAt, true);
-      assert.ok(select.payments);
+      const fields = (select.payments as { select: Record<string, unknown> })
+        .select;
+      assert.equal(fields.providerPaymentId, undefined);
+      assert.equal(fields.failureCode, undefined);
+      assert.equal(fields.status, true);
       return null;
     },
   });
-  assert.equal(await repository.getClinicBillingPortalData(clinicId), null);
+  assert.equal(
+    await repository.getClinicBillingPortalData({
+      clinicId,
+      userId: "owner",
+      role: "OWNER",
+    }),
+    null,
+  );
   assert.ok(queried);
 });
 

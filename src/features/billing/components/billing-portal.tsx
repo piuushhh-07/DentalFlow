@@ -60,11 +60,9 @@ type BillingPortalData = Readonly<{
   }>;
   payments: readonly Readonly<{
     id: string;
-    providerPaymentId: string;
     amountMinor: number;
     currency: string;
     status: string;
-    failureCode: string | null;
     paidAt: Date | null;
     createdAt: Date;
   }>[];
