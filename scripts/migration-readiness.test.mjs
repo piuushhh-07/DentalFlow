@@ -26,6 +26,7 @@ test("reports current only when all expected migrations are completed", () => {
   assert.deepEqual(report, {
     status: "current",
     pending: [],
+    appliedAfterGap: [],
     unfinished: 0,
     unexpected: 0,
     duplicates: 0,
@@ -108,4 +109,27 @@ test("diagnostics distinguish exact, line endings, reviewed history and unknown 
   );
   assert.equal(strict.status, "blocked");
   assert.equal(strict.checksumMismatches, 3);
+});
+
+test("blocks an applied migration after an unapplied predecessor", () => {
+  const inventory = new Map([
+    ["003_latest", checksum],
+    ["001_initial", checksum],
+    ["002_security", checksum],
+  ]);
+  const gap = assessMigrationLedger(inventory, [
+    row("003_latest"),
+    row("001_initial"),
+    row("002_security", { rolled_back_at: "2026-12-05" }),
+  ]);
+  assert.equal(gap.status, "blocked");
+  assert.deepEqual(gap.pending, ["002_security"]);
+  assert.deepEqual(gap.appliedAfterGap, ["003_latest"]);
+  const prefix = assessMigrationLedger(inventory, [
+    row("002_security"),
+    row("001_initial"),
+  ]);
+  assert.equal(prefix.status, "pending");
+  assert.deepEqual(prefix.appliedAfterGap, []);
+  assert.deepEqual(prefix.pending, ["003_latest"]);
 });
