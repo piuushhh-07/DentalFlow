@@ -66,3 +66,7 @@ Keep checkout disabled until Razorpay test-mode subscriptions and webhooks have
 been exercised end to end. Configure the webhook URL and secret separately.
 Do not onboard clinics with real patient records until production security,
 backup/restore, privacy, and provider-account checks are complete.
+
+### Grace-period recovery
+
+Grace-period expiry ends paid access; it does not terminate an existing Razorpay mandate. A new checkout is blocked while an expired past-due or grace-period reservation has a provider reference, a provider attempt marker, or a checkout URL. Resolve the existing subscription with the provider or obtain confirmed cancellation before replacing it. Only an entirely unsent expired reservation can be closed locally and replaced. No automatic provider cancellation or charge is performed by this guard.
