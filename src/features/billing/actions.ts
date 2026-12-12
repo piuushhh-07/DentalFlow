@@ -233,7 +233,9 @@ export async function refreshTrialAuthorizationAction(
   try {
     if (mode !== "authorization" && mode !== "expired") return false;
     const check =
-      mode === "expired" ? reconcileExpiredStagingCheckout : confirmStagingTrial;
+      mode === "expired"
+        ? reconcileExpiredStagingCheckout
+        : confirmStagingTrial;
     const confirmed = await check(
       prisma,
       membership.clinicId,
