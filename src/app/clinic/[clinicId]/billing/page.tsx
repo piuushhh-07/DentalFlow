@@ -105,6 +105,12 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
     membership.role === "OWNER" &&
     !subscription &&
     (await canOfferClinicTrial(membership.userId, membership.clinicId));
+  const asOf = new Date();
+  const serverNow = asOf.getTime();
+  const checkoutExpired = Boolean(
+    subscription?.checkoutExpiresAt &&
+    +subscription.checkoutExpiresAt <= serverNow,
+  );
   const portalSubscription = subscription
     ? {
         ...subscription,
@@ -112,22 +118,26 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
           subscription.status === "TRIALING" &&
           subscription.providerSubscriptionId === null &&
           subscription.trialEndsAt &&
-          subscription.trialEndsAt <= new Date()
+          subscription.trialEndsAt <= asOf
             ? "EXPIRED"
             : subscription.status,
-        checkoutExpired:
-          subscription.checkoutExpiresAt !== null &&
-          subscription.checkoutExpiresAt <= new Date(),
+        checkoutUrl: checkoutExpired ? null : subscription.checkoutUrl,
+        providerLinked: Boolean(subscription.providerSubscriptionId),
+        checkoutUnsent:
+          subscription.providerCheckoutAttemptedAt === null &&
+          subscription.providerSubscriptionId === null &&
+          subscription.checkoutUrl === null,
       }
     : null;
 
   const reminder =
     membership.role === "OWNER" && subscription
-      ? billingReminder(subscription, new Date())
+      ? billingReminder(subscription, asOf)
       : null;
 
   const portal = (
     <BillingPortal
+      serverNow={serverNow}
       clinicId={membership.clinicId}
       canManageBilling={membership.role === "OWNER"}
       usage={usage}
@@ -138,7 +148,7 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
       subscription={portalSubscription}
       paymentSummary={
         portalSubscription
-          ? billingPaymentSummary(portalSubscription, new Date())
+          ? billingPaymentSummary(portalSubscription, asOf)
           : null
       }
     />
