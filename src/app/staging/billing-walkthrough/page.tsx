@@ -1,6 +1,10 @@
 import { unstable_cache } from "next/cache";
 import { checkStagingCatalogue } from "@/features/billing/lib/staging-plan-evidence";
-import { fetchRazorpayTestPlan } from "@/features/billing/lib/razorpay-client";
+import {
+  fetchRazorpaySubscription,
+  fetchRazorpayTestPlan,
+} from "@/features/billing/lib/razorpay-client";
+import { checkStagingReceiverAndExpiredCheckouts } from "@/features/billing/lib/staging-receiver-evidence";
 import { prisma } from "@/lib/db/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -53,6 +57,33 @@ const readCatalogue = unstable_cache(
   { revalidate: 300 },
 );
 
+const readReceiverEvidence = unstable_cache(
+  async () =>
+    checkStagingReceiverAndExpiredCheckouts(
+      process.env,
+      () =>
+        prisma.clinicSubscription.findMany({
+          where: {
+            status: "CHECKOUT_PENDING",
+            providerSubscriptionId: { not: null },
+            checkoutExpiresAt: { lte: new Date() },
+          },
+          take: 11,
+          orderBy: [{ checkoutExpiresAt: "asc" }, { id: "asc" }],
+          select: {
+            providerSubscriptionId: true,
+            planVersion: { select: { providerPlanId: true } },
+          },
+        }),
+      fetchRazorpaySubscription,
+    ),
+  [
+    "staging-receiver-evidence",
+    process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_URL ?? "local",
+  ],
+  { revalidate: 300 },
+);
+
 export default async function BillingWalkthroughPage({
   searchParams,
 }: {
@@ -60,7 +91,10 @@ export default async function BillingWalkthroughPage({
 }) {
   if (!isStagingBillingTarget(process.env)) notFound();
   const enabled = process.env.DENTALFLOW_AUTOPAY_TRIALS_ENABLED === "true";
-  const requested = enabled && (await searchParams).verify === "plans";
+  const verification = (await searchParams).verify;
+  const requested = enabled && verification === "plans";
+  const receiverRequested = enabled && verification === "receiver";
+  const receiverReport = receiverRequested ? await readReceiverEvidence() : null;
   const report = requested ? await readCatalogue() : null;
   const plans = DENTALFLOW_COMMERCIAL_PLANS.map(
     ({ code, displayName, interval, amountMinor, entitlements }) => ({
@@ -146,6 +180,56 @@ export default async function BillingWalkthroughPage({
                     Resolve the unverified plans before starting checkout.
                   </p>
                 )}
+              </>
+            )}
+          </section>
+        )}
+        {enabled && (
+          <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+            <h2 className="text-lg font-semibold">Receiver and expired checkouts</h2>
+            <p className="text-sm text-slate-600">
+              Check unsigned webhook rejection and review expired Test Mode
+              reservations. This does not cancel or update any subscription.
+            </p>
+            {!receiverRequested ? (
+              <Link
+                href="?verify=receiver"
+                prefetch={false}
+                className="button-secondary"
+              >
+                Verify receiver and expired checkouts
+              </Link>
+            ) : !receiverReport ? (
+              <p role="alert">Staging verification unavailable.</p>
+            ) : (
+              <>
+                <p role="status">
+                  Unsigned webhook:{" "}
+                  {receiverReport.receiver ? "Rejected as expected" : "Not verified"}
+                </p>
+                {receiverReport.expired ? (
+                  <dl className="space-y-1 text-sm">
+                    <dt>Expired reservations checked</dt>
+                    <dd>{receiverReport.expired.checked}</dd>
+                    <dt>Provider terminal, zero paid cycles</dt>
+                    <dd>{receiverReport.expired.terminal}</dd>
+                    <dt>Non-terminal, needs review</dt>
+                    <dd>{receiverReport.expired.review}</dd>
+                    <dt>Provider reports paid cycles</dt>
+                    <dd>{receiverReport.expired.paid}</dd>
+                    <dt>Lookup unverified</dt>
+                    <dd>{receiverReport.expired.unverified}</dd>
+                    {receiverReport.expired.more && (
+                      <p>Additional reservations require separate review.</p>
+                    )}
+                  </dl>
+                ) : (
+                  <p role="alert">Expired reservation lookup unavailable.</p>
+                )}
+                <p className="text-xs text-slate-600">
+                  This report is not signed webhook delivery or cancellation
+                  evidence. Results may be reused for five minutes.
+                </p>
               </>
             )}
           </section>
