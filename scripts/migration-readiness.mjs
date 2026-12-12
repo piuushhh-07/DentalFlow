@@ -62,7 +62,7 @@ function validTimestamp(value) {
 }
 
 export function assessMigrationLedger(expectedChecksums, rows) {
-  const expectedNames = [...expectedChecksums.keys()];
+  const expectedNames = [...expectedChecksums.keys()].sort();
   if (!Array.isArray(rows) || expectedNames.length === 0) {
     throw new Error("Invalid migration inventory.");
   }
@@ -97,7 +97,15 @@ export function assessMigrationLedger(expectedChecksums, rows) {
   }
 
   const pending = expectedNames.filter((name) => !applied.has(name)).sort();
+  // An applied successor with an unapplied predecessor is not an ordinary
+  // pending batch. Review its schema and history before any deployment.
+  const firstPending = expectedNames.findIndex((name) => !applied.has(name));
+  const appliedAfterGap =
+    firstPending === -1
+      ? []
+      : expectedNames.slice(firstPending + 1).filter((name) => applied.has(name));
   const blocked =
+    appliedAfterGap.length > 0 ||
     unfinished > 0 ||
     unexpected > 0 ||
     duplicates > 0 ||
@@ -105,6 +113,7 @@ export function assessMigrationLedger(expectedChecksums, rows) {
   return {
     status: blocked ? "blocked" : pending.length ? "pending" : "current",
     pending,
+    appliedAfterGap,
     unfinished,
     unexpected,
     duplicates,
