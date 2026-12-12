@@ -337,8 +337,7 @@ export async function startClinicSubscriptionCheckout(
         activeSubscription?.status ===
           BillingSubscriptionStatus.CHECKOUT_PENDING &&
         activeSubscription.checkoutExpiresAt !== null &&
-        activeSubscription.checkoutExpiresAt <= now &&
-        activeSubscription.providerCheckoutAttemptedAt === null;
+        activeSubscription.checkoutExpiresAt <= new Date();
       const gracePeriodExpired = activeSubscription
         ? hasBillingGracePeriodExpired(
             {
@@ -384,14 +383,27 @@ export async function startClinicSubscriptionCheckout(
           throw new BillingSubscriptionAlreadyExistsError();
         }
       } else if (pendingCheckoutExpired && activeSubscription) {
-        await transaction.clinicSubscription.updateMany({
+        // Only an unsent reservation is safe to replace. A delayed provider
+        // response or webhook can still arrive after the browser deadline.
+        if (
+          activeSubscription.providerCheckoutAttemptedAt !== null ||
+          activeSubscription.providerSubscriptionId !== null ||
+          activeSubscription.checkoutUrl !== null
+        )
+          throw new BillingCheckoutConflictError();
+        const expired = await transaction.clinicSubscription.updateMany({
           where: {
             id: activeSubscription.id,
             clinicId,
             status: BillingSubscriptionStatus.CHECKOUT_PENDING,
+            checkoutExpiresAt: activeSubscription.checkoutExpiresAt,
+            providerCheckoutAttemptedAt: null,
+            providerSubscriptionId: null,
+            checkoutUrl: null,
           },
           data: { status: BillingSubscriptionStatus.FAILED },
         });
+        if (expired.count !== 1) throw new BillingCheckoutConflictError();
       } else if (
         activeSubscription?.status ===
           BillingSubscriptionStatus.CHECKOUT_PENDING &&
@@ -506,6 +518,15 @@ export async function startClinicSubscriptionCheckout(
     throw error;
   }
 
+  const ensureOpen = () => {
+    if (
+      reservation.checkoutExpiresAt &&
+      reservation.checkoutExpiresAt <= new Date()
+    ) {
+      throw new BillingCheckoutConflictError();
+    }
+  };
+  ensureOpen();
   if (reservation.checkoutUrl) {
     return { checkoutUrl: reservation.checkoutUrl };
   }
@@ -527,6 +548,7 @@ export async function startClinicSubscriptionCheckout(
         status: BillingSubscriptionStatus.CHECKOUT_PENDING,
         providerCheckoutAttemptedAt: null,
         providerSubscriptionId: null,
+        checkoutExpiresAt: { gt: new Date() },
       },
       data: { providerCheckoutAttemptedAt: new Date() },
     });
@@ -576,6 +598,9 @@ export async function startClinicSubscriptionCheckout(
     if (updated.count !== 1) {
       throw new BillingCheckoutConflictError();
     }
+    // Keep the provider reference for reconciliation even if the response
+    // crossed the deadline, but never return a stale URL.
+    ensureOpen();
     return { checkoutUrl: providerSubscription.checkoutUrl };
   } catch (error) {
     if (

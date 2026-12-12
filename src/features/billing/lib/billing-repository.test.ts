@@ -234,6 +234,9 @@ function installCheckoutMocks(
     get listCount() {
       return listCount;
     },
+    get reservation() {
+      return activeSubscription;
+    },
     get subscriptionStatus() {
       return activeSubscription?.status ?? null;
     },
@@ -615,4 +618,54 @@ test("provider confirmation uses an uncached bounded GET for one subscription", 
     status: "authenticated",
   });
   assert.equal(requests, 1);
+});
+
+test("a linked or attempted checkout cannot be reused or replaced at expiry", async (context) => {
+  context.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-12-12T01:00:00Z"),
+  });
+  const state = installCheckoutMocks(context);
+  const start = () =>
+    repository.startClinicSubscriptionCheckout(clinicId, planVersionId);
+  await start();
+  assert.ok(state.reservation);
+  const row = state.reservation;
+  context.mock.timers.setTime(+row.checkoutExpiresAt - 1);
+  assert.equal((await start()).checkoutUrl, providerSubscription.short_url);
+  context.mock.timers.setTime(+row.checkoutExpiresAt);
+  await assert.rejects(start(), repository.BillingCheckoutConflictError);
+  row.checkoutUrl = null;
+  row.providerCheckoutAttemptedAt = null;
+  await assert.rejects(start(), repository.BillingCheckoutConflictError);
+  row.providerSubscriptionId = null;
+  row.providerCheckoutAttemptedAt = row.createdAt;
+  await assert.rejects(start(), repository.BillingCheckoutConflictError);
+  assert.equal(state.postCount, 1);
+  assert.equal(state.listCount, 0);
+  assert.equal(state.subscriptionStatus, "CHECKOUT_PENDING");
+});
+
+test("a late create response preserves the reference but cannot expose a stale link", async (context) => {
+  context.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-12-12T01:00:00Z"),
+  });
+  const state = installCheckoutMocks(context);
+  const mock = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const response = await mock(input, init);
+    assert.ok(state.reservation);
+    context.mock.timers.setTime(+state.reservation.checkoutExpiresAt + 1);
+    return response;
+  };
+  await assert.rejects(
+    repository.startClinicSubscriptionCheckout(clinicId, planVersionId),
+    repository.BillingCheckoutConflictError,
+  );
+  assert.equal(
+    state.reservation?.providerSubscriptionId,
+    providerSubscription.id,
+  );
+  assert.equal(state.postCount, 1);
 });

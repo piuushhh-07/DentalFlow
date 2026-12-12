@@ -27,7 +27,6 @@ import { trialConsentSchema } from "@/features/billing/lib/trial-consent";
 const uuidSchema = z.string().uuid();
 
 export type BillingActionResult = Readonly<{
-  checkoutUrl?: string;
   error?: string;
   success?: string;
 }>;
@@ -49,12 +48,12 @@ export async function startBillingCheckoutAction(
   );
 
   try {
-    const { checkoutUrl } = await startClinicSubscriptionCheckout(
+    await startClinicSubscriptionCheckout(
       membership.clinicId,
       planVersionId.data,
     );
     revalidatePath(`/clinic/${membership.clinicId}/billing`);
-    return { checkoutUrl };
+    return {};
   } catch (error) {
     if (error instanceof BillingCheckoutUnavailableError) {
       return {
@@ -185,13 +184,13 @@ export async function startBillingTrialAction(
     { allowUnpaid: true },
   );
   try {
-    const { checkoutUrl } = await startClinicSubscriptionCheckout(
+    await startClinicSubscriptionCheckout(
       membership.clinicId,
       consent.data.planVersionId,
       { ownerId: membership.userId, consent: consent.data },
     );
     revalidatePath(`/clinic/${membership.clinicId}/billing`);
-    return { checkoutUrl };
+    return {};
   } catch (error) {
     if (error instanceof BillingCheckoutUnavailableError) {
       return {

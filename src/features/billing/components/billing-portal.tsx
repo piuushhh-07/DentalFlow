@@ -7,7 +7,7 @@ import {
   type TrialConsent,
 } from "@/features/billing/lib/trial-consent";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "@/features/billing/lib/billing-commercial-plans";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   startBillingTrialAction,
@@ -39,7 +39,8 @@ type BillingPlan = Readonly<{
 type BillingPortalData = Readonly<{
   status: string;
   checkoutUrl: string | null;
-  checkoutExpired: boolean;
+  providerLinked: boolean;
+  checkoutUnsent: boolean;
   checkoutExpiresAt: Date | null;
   trialEndsAt: Date | null;
   currentPeriodEnd: Date | null;
@@ -75,6 +76,7 @@ type BillingUsage = Readonly<{
 }>;
 
 type BillingPortalProps = Readonly<{
+  serverNow: number;
   clinicId: string;
   checkoutAvailable: boolean;
   offerTrial: boolean;
@@ -382,7 +384,13 @@ function humanizeStatus(status: string): string {
   return status.toLowerCase().replaceAll("_", " ");
 }
 
+function timeLeft(deadline: number, now: number) {
+  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
 export function BillingPortal({
+  serverNow,
   clinicId,
   canManageBilling,
   checkoutAvailable,
@@ -396,7 +404,7 @@ export function BillingPortal({
   const [isPending, setIsPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
+  const [clock, setClock] = useState(serverNow);
   const [confirmCancellation, setConfirmCancellation] = useState(false);
   const [trialConsent, setTrialConsent] = useState<TrialConsent | null>(null);
   const [accepted, setAccepted] = useState(false);
@@ -405,6 +413,42 @@ export function BillingPortal({
     subscription?.planVersion.interval ?? "MONTH",
   );
   const router = useRouter();
+  const now = Math.max(serverNow, clock);
+  const checkoutDeadline = subscription?.checkoutExpiresAt?.getTime();
+  const checkoutExpired = checkoutDeadline != null && checkoutDeadline <= now;
+  const termsExpired = Boolean(
+    trialConsent && trialConsent.checkoutExpiresAt <= now,
+  );
+  const deadline = trialConsent?.checkoutExpiresAt ?? checkoutDeadline;
+  const countingDown = Boolean(
+    trialConsent ||
+    (subscription?.status === "CHECKOUT_PENDING" && subscription.trialEndsAt),
+  );
+  const ticking =
+    deadline != null &&
+    deadline > now &&
+    (trialConsent ||
+      ["CHECKOUT_PENDING", "PAST_DUE", "GRACE_PERIOD"].includes(
+        subscription?.status ?? "",
+      ));
+  useEffect(() => {
+    if (!ticking || deadline == null) return;
+    const update = () => setClock(Date.now());
+    const timer = window.setTimeout(
+      update,
+      Math.min(
+        countingDown ? 1000 : 86_400_000,
+        Math.max(1, deadline - Date.now()),
+      ),
+    );
+    window.addEventListener("focus", update);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [ticking, deadline, countingDown, clock]);
   const cards = plans.map((plan) => ({
     ...plan,
     purchasable: checkoutAvailable,
@@ -418,12 +462,7 @@ export function BillingPortal({
   async function refreshAuthorization() {
     setError(null);
     setNotice(null);
-    setCheckoutUrl(null);
-    if (
-      autoPayEnabled &&
-      subscription?.trialEndsAt &&
-      !subscription.checkoutExpired
-    ) {
+    if (autoPayEnabled && subscription?.trialEndsAt && !checkoutExpired) {
       setIsPending(true);
       try {
         const confirmed = await refreshTrialAuthorizationAction(clinicId);
@@ -443,6 +482,10 @@ export function BillingPortal({
   }
 
   async function beginTrial(consent: TrialConsent) {
+    if (Date.now() >= consent.checkoutExpiresAt) {
+      setClock(Date.now());
+      return;
+    }
     setIsPending(true);
     setError(null);
     setNotice(null);
@@ -450,10 +493,6 @@ export function BillingPortal({
       const result = await startBillingTrialAction(clinicId, consent);
       if (result.error) setError(result.error);
       else {
-        setCheckoutUrl(result.checkoutUrl ?? null);
-        setNotice(
-          "Checkout reserved. Complete authorization with Razorpay, then refresh billing. Access is not active until confirmed.",
-        );
         setTrialConsent(null);
         setAccepted(false);
         router.refresh();
@@ -471,10 +510,9 @@ export function BillingPortal({
     setIsPending(true);
     setNotice(null);
     setError(null);
-    setCheckoutUrl(null);
     try {
       const result = await startBillingCheckoutAction(clinicId, planVersionId);
-      setCheckoutUrl(result.checkoutUrl ?? null);
+      if (!result.error) router.refresh();
       setError(result.error ?? null);
       setNotice(result.success ?? null);
     } catch {
@@ -521,7 +559,7 @@ export function BillingPortal({
 
   const canRequestCancellation = Boolean(
     canManageBilling &&
-    subscription?.checkoutUrl &&
+    subscription?.providerLinked &&
     !subscription.cancelAtPeriodEnd &&
     !["CANCELLED", "EXPIRED", "FAILED"].includes(subscription.status),
   );
@@ -530,10 +568,11 @@ export function BillingPortal({
     !subscription ||
     ["CANCELLED", "EXPIRED", "FAILED"].includes(subscription.status) ||
     (subscription.status === "CHECKOUT_PENDING" &&
-      subscription.checkoutExpired) ||
+      checkoutExpired &&
+      subscription.checkoutUnsent) ||
     (["PAST_DUE", "GRACE_PERIOD"].includes(subscription.status) &&
       subscription.graceUntil !== null &&
-      subscription.graceUntil.getTime() <= Date.now());
+      subscription.graceUntil.getTime() <= now);
   const canChange =
     subscription?.status === "ACTIVE" &&
     !subscription.cancelAtPeriodEnd &&
@@ -592,13 +631,56 @@ export function BillingPortal({
               id="authorization-heading"
               className="font-semibold text-teal-950"
             >
-              Complete your subscription
+              {checkoutExpired
+                ? "Checkout expired"
+                : "Complete your subscription"}
             </h2>
-            <p className="mt-2 text-sm leading-6 text-teal-900">
-              Complete checkout in Razorpay, then return here and refresh
-              authorization status. Clinic access requires verified provider
-              confirmation.
-            </p>
+            {checkoutExpired ? (
+              <div
+                role="status"
+                className="mt-2 space-y-2 text-sm leading-6 text-teal-900"
+              >
+                <p>
+                  {subscription.checkoutUnsent
+                    ? "This reservation was never sent to Razorpay. You can choose a paid plan below."
+                    : "Close the old Razorpay tab. Refresh the status here before taking any further action. If it stays pending, contact support."}
+                </p>
+                {subscription.trialEndsAt && (
+                  <p>
+                    The trial reservation cannot be reused. Your clinic data is
+                    preserved.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="mt-2 space-y-2 text-sm leading-6 text-teal-900">
+                {checkoutDeadline != null && (
+                  <p className="font-semibold">
+                    Complete by {formatDateTime(checkoutDeadline)} IST
+                    {subscription.trialEndsAt && (
+                      <span
+                        role="timer"
+                        className="ml-2 inline-block rounded-md bg-white px-2 tabular-nums"
+                      >
+                        {timeLeft(checkoutDeadline, now)} left
+                      </span>
+                    )}
+                  </p>
+                )}
+                <p>
+                  Complete checkout in Razorpay, then come back and refresh
+                  authorization status before the deadline. Access requires
+                  provider confirmation.
+                </p>
+                {autoPayEnabled && subscription.trialEndsAt && (
+                  <p>
+                    Test Mode only. Use a Razorpay subscription test card. Never
+                    use a real card or scan a UPI code. The ₹5 verification is
+                    separate from the plan fee.
+                  </p>
+                )}
+              </div>
+            )}
             <button
               type="button"
               disabled={isPending}
@@ -646,39 +728,41 @@ export function BillingPortal({
             </p>
           </div>
 
-          {paymentSummary && canManageBilling && (
-            <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <p className="text-sm font-semibold text-slate-900">
-                {paymentSummary.label}
-              </p>
-              {paymentSummary.amountMinor !== null && (
-                <p className="mt-1 text-xl font-semibold text-slate-900">
-                  {formatPrice(
-                    paymentSummary.amountMinor,
-                    paymentSummary.currency,
-                  )}
+          {paymentSummary &&
+            subscription.status !== "CHECKOUT_PENDING" &&
+            canManageBilling && (
+              <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <p className="text-sm font-semibold text-slate-900">
+                  {paymentSummary.label}
                 </p>
-              )}
-              {paymentSummary.date && (
-                <p className="mt-1 text-sm text-slate-700">
-                  {formatDateTime(+paymentSummary.date)} IST
+                {paymentSummary.amountMinor !== null && (
+                  <p className="mt-1 text-xl font-semibold text-slate-900">
+                    {formatPrice(
+                      paymentSummary.amountMinor,
+                      paymentSummary.currency,
+                    )}
+                  </p>
+                )}
+                {paymentSummary.date && (
+                  <p className="mt-1 text-sm text-slate-700">
+                    {formatDateTime(+paymentSummary.date)} IST
+                  </p>
+                )}
+                <p className="mt-2 text-sm text-slate-600">
+                  {paymentSummary.detail}
                 </p>
-              )}
-              <p className="mt-2 text-sm text-slate-600">
-                {paymentSummary.detail}
-              </p>
-              <button
-                type="button"
-                className="mt-3 min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-100"
-                onClick={() => router.refresh()}
-              >
-                Refresh billing status
-              </button>
-            </div>
-          )}
+                <button
+                  type="button"
+                  className="mt-3 min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-100"
+                  onClick={() => router.refresh()}
+                >
+                  Refresh billing status
+                </button>
+              </div>
+            )}
 
           <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2">
-            {subscription.trialEndsAt && (
+            {subscription.status === "TRIALING" && subscription.trialEndsAt && (
               <div>
                 <dt className="text-slate-500">Trial ends</dt>
                 <dd className="mt-1 font-medium text-slate-800">
@@ -719,15 +803,21 @@ export function BillingPortal({
           {canManageBilling &&
             checkoutAvailable &&
             subscription.checkoutUrl &&
-            !subscription.checkoutExpired &&
-            [
-              "CHECKOUT_PENDING",
-              "TRIALING",
-              "PAST_DUE",
-              "GRACE_PERIOD",
-            ].includes(subscription.status) && (
+            !checkoutExpired &&
+            ["CHECKOUT_PENDING", "PAST_DUE", "GRACE_PERIOD"].includes(
+              subscription.status,
+            ) && (
               <a
                 className="mt-5 inline-flex min-h-10 items-center justify-center rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+                onClick={(event) => {
+                  if (
+                    checkoutDeadline != null &&
+                    checkoutDeadline <= Date.now()
+                  ) {
+                    event.preventDefault();
+                    setClock(Date.now());
+                  }
+                }}
                 href={subscription.checkoutUrl}
                 rel="noreferrer"
                 target="_blank"
@@ -741,7 +831,7 @@ export function BillingPortal({
             subscription.status === "CHECKOUT_PENDING" &&
             subscription.trialEndsAt &&
             subscription.checkoutExpiresAt &&
-            !subscription.checkoutExpired &&
+            !checkoutExpired &&
             !subscription.checkoutUrl && (
               <button
                 type="button"
@@ -759,14 +849,11 @@ export function BillingPortal({
                 Resume reserved AutoPay checkout
               </button>
             )}
-          {subscription.checkoutExpired &&
-            ["CHECKOUT_PENDING", "PAST_DUE", "GRACE_PERIOD"].includes(
-              subscription.status,
-            ) && (
+          {checkoutExpired &&
+            ["PAST_DUE", "GRACE_PERIOD"].includes(subscription.status) && (
               <p className="mt-4 text-sm text-amber-800">
-                {subscription.status === "CHECKOUT_PENDING"
-                  ? "The provider checkout link has expired. Contact support if a new checkout cannot be started."
-                  : "The provider checkout link has expired. Contact support to request payment-method help."}
+                The checkout link has expired. Contact support for help updating
+                your payment method.
               </p>
             )}
 
@@ -859,8 +946,10 @@ export function BillingPortal({
                   : offerTrial
                     ? "Authorize recurring payments with Razorpay to start a free trial. Your first subscription charge is scheduled at least seven days after authorization."
                     : canStart
-                      ? "Payment is due at checkout. Clinic access starts when Razorpay confirms your subscription."
-                      : "Plan changes take effect at the end of the current billing period."}
+                      ? "Payment is due at checkout. Clinic access starts after verified payment."
+                      : subscription?.status === "CHECKOUT_PENDING"
+                        ? "Check your existing reservation before choosing another plan."
+                        : "Plan changes take effect at the end of the current billing period."}
               </p>
             </div>
             {selection.intervals.length > 1 && (
@@ -940,6 +1029,7 @@ export function BillingPortal({
                       type="button"
                       disabled={isPending}
                       onClick={() => {
+                        setClock(Date.now());
                         setTrialConsent(
                           buildTrialConsent(
                             plan,
@@ -950,7 +1040,9 @@ export function BillingPortal({
                       }}
                       className="mt-4 min-h-11 w-full rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-60"
                     >
-                      Review 7-day free trial
+                      {termsExpired && trialConsent?.planVersionId === plan.id
+                        ? "Review fresh trial terms"
+                        : "Review 7-day free trial"}
                     </button>
                   )}
                   {plan.trial &&
@@ -959,6 +1051,20 @@ export function BillingPortal({
                     trialConsent?.planVersionId === plan.id && (
                       <div className="mt-4 space-y-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm">
                         <p className="font-semibold">Payment terms</p>
+                        {termsExpired ? (
+                          <p role="alert">
+                            These terms expired. Review fresh trial terms above
+                            and confirm the new charge date.
+                          </p>
+                        ) : (
+                          <p
+                            role="timer"
+                            className="font-semibold tabular-nums"
+                          >
+                            {timeLeft(trialConsent.checkoutExpiresAt, now)} left
+                            to finish authorization
+                          </p>
+                        )}
                         <p>
                           Authorize by{" "}
                           {formatDateTime(trialConsent.checkoutExpiresAt)} IST.
@@ -984,15 +1090,15 @@ export function BillingPortal({
                         <label className="flex items-start gap-2">
                           <input
                             type="checkbox"
-                            checked={accepted}
-                            disabled={isPending}
+                            checked={accepted && !termsExpired}
+                            disabled={isPending || termsExpired}
                             onChange={(e) => setAccepted(e.target.checked)}
                           />
                           <span>I agree to the recurring payment terms.</span>
                         </label>
                         <button
                           type="button"
-                          disabled={isPending || !accepted}
+                          disabled={isPending || !accepted || termsExpired}
                           onClick={() => void beginTrial(trialConsent)}
                           className="min-h-11 w-full rounded-lg bg-teal-800 px-3 font-semibold text-white disabled:opacity-60"
                         >
@@ -1050,16 +1156,6 @@ export function BillingPortal({
         <p className="text-sm text-slate-600">
           Your workspace is ready. Choose an available plan to activate access.
         </p>
-      )}
-      {checkoutAvailable && checkoutUrl && (
-        <a
-          className="inline-flex min-h-10 items-center justify-center rounded-md border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
-          href={checkoutUrl}
-          rel="noreferrer"
-          target="_blank"
-        >
-          Open Razorpay checkout
-        </a>
       )}
       <p className="text-xs leading-5 text-slate-500">
         DentalFlow stores subscription and payment references only. Card details
