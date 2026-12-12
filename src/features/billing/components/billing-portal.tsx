@@ -2,6 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import {
+  canReplaceExpiredBillingGrace,
+  hasBillingGracePeriodExpired,
+} from "@/features/billing/lib/billing-validation";
+import {
   buildTrialConsent,
   trialAuthorizationDeadline,
   type TrialConsent,
@@ -573,15 +577,16 @@ export function BillingPortal({
     !["CANCELLED", "EXPIRED", "FAILED"].includes(subscription.status),
   );
 
+  const graceExpired = Boolean(
+    subscription && hasBillingGracePeriodExpired(subscription, new Date(now)),
+  );
   const canStart =
     !subscription ||
     ["CANCELLED", "EXPIRED", "FAILED"].includes(subscription.status) ||
     (subscription.status === "CHECKOUT_PENDING" &&
       checkoutExpired &&
       subscription.checkoutUnsent) ||
-    (["PAST_DUE", "GRACE_PERIOD"].includes(subscription.status) &&
-      subscription.graceUntil !== null &&
-      subscription.graceUntil.getTime() <= now);
+    canReplaceExpiredBillingGrace(subscription, new Date(now));
   const canChange =
     subscription?.status === "ACTIVE" &&
     !subscription.cancelAtPeriodEnd &&
@@ -858,6 +863,13 @@ export function BillingPortal({
                 Resume reserved AutoPay checkout
               </button>
             )}
+          {canManageBilling && graceExpired && !subscription.checkoutUnsent && (
+            <p className="mt-4 text-sm text-amber-800">
+              Your grace period has ended. Resolve the existing provider
+              subscription or confirm cancellation before selecting another
+              plan. Contact support if its status remains unresolved.
+            </p>
+          )}
           {checkoutExpired &&
             ["PAST_DUE", "GRACE_PERIOD"].includes(subscription.status) && (
               <p className="mt-4 text-sm text-amber-800">
