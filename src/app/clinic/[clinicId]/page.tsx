@@ -139,7 +139,7 @@ export default async function ClinicDashboardPage({
     ),
     membership.role === "OWNER"
       ? measureServerOperation("dashboard.billing_reminder", () =>
-          getClinicBillingPortalData(membership.clinicId),
+          getClinicBillingPortalData(membership),
         )
       : Promise.resolve(null),
   ]);

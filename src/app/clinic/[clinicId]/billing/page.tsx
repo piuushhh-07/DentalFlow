@@ -3,6 +3,9 @@ import { ArrowLeft, HeartHandshake } from "lucide-react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
+import { canUsePaidEntitlements } from "@/features/billing/lib/billing-validation";
+import { readClinicSubscriptionAccess } from "@/features/billing/lib/subscription-access";
+import { prisma } from "@/lib/db/prisma";
 import { AppShell } from "@/components/layout/app-shell";
 import { signOut } from "@/features/auth/sign-out-action";
 import { BillingReminder } from "@/features/billing/components/billing-reminder";
@@ -44,9 +47,49 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
     throw error;
   }
 
+  // This is also the unpaid redirect target for staff. Never serialize the
+  // owner portal (including provider links and payments) into a staff response.
+  if (membership.role !== "OWNER") {
+    const eligible = canUsePaidEntitlements(
+      await readClinicSubscriptionAccess(prisma, membership.clinicId),
+    );
+    return (
+      <main className="min-h-svh bg-slate-50 px-5 py-16 text-slate-900">
+        <section className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
+          <p className="text-sm font-semibold text-teal-800">
+            DentalFlow · Staff access
+          </p>
+          <h1 className="mt-3 text-2xl font-semibold">Clinic subscription</h1>
+          <p className="mt-4 text-sm leading-6 text-slate-700">
+            Your clinic owner manages this subscription.{" "}
+            {eligible
+              ? "Your workspace is available."
+              : "Ask the owner to restore workspace access. You can also switch to another clinic."}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-4 text-sm font-semibold text-teal-800">
+            <Link
+              className="rounded-lg bg-teal-700 px-4 py-3 text-white"
+              href={`/clinic/${membership.clinicId}`}
+            >
+              {eligible ? "Open workspace" : "Check access again"}
+            </Link>
+            <Link className="underline" href="/clinics">
+              Switch clinic
+            </Link>
+            <form action={signOut}>
+              <button className="py-3 underline" type="submit">
+                Sign out
+              </button>
+            </form>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   const [subscription, plans, usage, checkoutAvailable] = await Promise.all([
     measureServerOperation("billing.subscription_portal", () =>
-      getClinicBillingPortalData(membership.clinicId),
+      getClinicBillingPortalData(membership),
     ),
     measureServerOperation("billing.available_plans", () =>
       listAvailableBillingPlans(),
