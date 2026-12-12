@@ -7,6 +7,16 @@ establish hosted billing, recovery, migration or incident-response readiness.
 
 ## P0 — Hosted billing
 
+On 13 December 2026 at 00:36:48 IST, the protected Preview at master
+`74024f31` ([PR #485](https://github.com/piuushhh-07/DentalFlow/pull/485))
+returned **6 of 6 plans verified** from the actual Razorpay Test Mode
+catalogue, with the isolated database marker. Its database health check
+returned HTTP 200. The [dedicated staging receiver deployment](https://vercel.com/piuushhh-07s-projects/dentalflow-staging-webhook/CbyYU6sMrC3ZRAYJd3uEPrCf7ZZB)
+is Ready at the same revision. These checks do not establish signed event
+delivery, mandate authorization, cancellation or payment capture. A read-only
+staging snapshot found two expired provider-linked checkout reservations;
+their remote status needs reconciliation before another attempt.
+
 On 2026-12-10 the [dedicated staging receiver](https://vercel.com/piuushhh-07s-projects/dentalflow-staging-webhook/settings/environment-variables)
 was Ready at [PR #385](https://github.com/piuushhh-07/DentalFlow/pull/385),
 Vercel listed all four expected secret names, and the unsigned
