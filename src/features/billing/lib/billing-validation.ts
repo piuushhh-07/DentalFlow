@@ -255,7 +255,7 @@ function addDays(date: Date, days: number): Date {
 }
 
 export function hasBillingGracePeriodExpired(
-  subscription: Pick<BillingStateSnapshot, "status" | "graceUntil">,
+  subscription: { status: string; graceUntil: Date | null },
   now = new Date(),
 ): boolean {
   return (
@@ -263,6 +263,21 @@ export function hasBillingGracePeriodExpired(
       subscription.status === BillingSubscriptionStatus.GRACE_PERIOD) &&
     subscription.graceUntil !== null &&
     subscription.graceUntil <= now
+  );
+}
+
+// An expired access window is not proof that the payment mandate ended.
+export function canReplaceExpiredBillingGrace(
+  subscription: {
+    status: string;
+    graceUntil: Date | null;
+    checkoutUnsent: boolean;
+  },
+  now = new Date(),
+): boolean {
+  return (
+    subscription.checkoutUnsent &&
+    hasBillingGracePeriodExpired(subscription, now)
   );
 }
 
