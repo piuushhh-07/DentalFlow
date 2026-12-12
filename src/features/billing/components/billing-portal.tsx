@@ -462,13 +462,23 @@ export function BillingPortal({
   async function refreshAuthorization() {
     setError(null);
     setNotice(null);
-    if (autoPayEnabled && subscription?.trialEndsAt && !checkoutExpired) {
+    const reconcileExpired =
+      checkoutExpired && subscription?.providerLinked;
+    if (
+      autoPayEnabled &&
+      (reconcileExpired || (subscription?.trialEndsAt && !checkoutExpired))
+    ) {
       setIsPending(true);
       try {
-        const confirmed = await refreshTrialAuthorizationAction(clinicId);
+        const confirmed = await refreshTrialAuthorizationAction(
+          clinicId,
+          reconcileExpired ? "expired" : "authorization",
+        );
         if (!confirmed)
           setNotice(
-            "Authorization is still unconfirmed. Check the billing status below before trying again.",
+            reconcileExpired
+              ? "Expired reservation could not be safely reconciled. Contact support."
+              : "Authorization is still unconfirmed. Check the billing status below before trying again.",
           );
       } catch {
         setError(
