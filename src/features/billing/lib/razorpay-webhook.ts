@@ -9,6 +9,7 @@ import {
 import { z } from "zod";
 
 import { prisma } from "@/lib/db/prisma";
+import { webhookLeaseMs } from "./webhook-lease";
 import {
   canApplyRazorpayEvent,
   effectiveRenewalPlan,
@@ -38,8 +39,6 @@ const supportedSubscriptionEvents = new Set([
   "subscription.paused",
   "subscription.resumed",
 ]);
-
-const eventLeaseMs = 5 * 60 * 1000;
 
 type SanitizedPayment = Readonly<{
   id: string;
@@ -293,7 +292,7 @@ async function storeWebhookEvent(event: ParsedRazorpayEvent) {
 
 async function claimWebhookEvent(eventId: string): Promise<Date | null> {
   const now = new Date();
-  const staleBefore = new Date(now.getTime() - eventLeaseMs);
+  const staleBefore = new Date(now.getTime() - webhookLeaseMs);
   const event = await prisma.billingWebhookEvent.findUnique({
     where: { providerEventId: eventId },
     select: { status: true, processingStartedAt: true },
@@ -305,7 +304,7 @@ async function claimWebhookEvent(eventId: string): Promise<Date | null> {
       event.status,
       event.processingStartedAt,
       now,
-      eventLeaseMs,
+      webhookLeaseMs,
     )
   ) {
     throw new RazorpayWebhookProcessingBusyError(
