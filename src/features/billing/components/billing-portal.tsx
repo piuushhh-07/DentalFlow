@@ -462,8 +462,7 @@ export function BillingPortal({
   async function refreshAuthorization() {
     setError(null);
     setNotice(null);
-    const reconcileExpired =
-      checkoutExpired && subscription?.providerLinked;
+    const reconcileExpired = checkoutExpired && subscription?.providerLinked;
     if (
       autoPayEnabled &&
       (reconcileExpired || (subscription?.trialEndsAt && !checkoutExpired))
