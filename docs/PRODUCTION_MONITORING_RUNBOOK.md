@@ -74,6 +74,15 @@ A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, is
 
 WhatsApp reminders remain deferred. Do not enable the existing cron route or add a schedule as part of this task.
 
+The MFA-protected, audited platform overview includes aggregate counts of
+failed webhook events, pending events at least five minutes old, expired
+processing leases and processing records without a lease timestamp. Counts
+are based only on stored events and use the worker's five-minute lease
+duration. Query errors display unavailable rather than zero. No event
+payloads or identifiers are displayed, and the report performs no retries
+or status changes. This manual view is not automated alert delivery or
+evidence that Razorpay delivered all expected events.
+
 ## 4. Alert policy proposal — not yet configured
 
 Use the following as starting thresholds for an approved monitoring provider. Tune them against real traffic before treating them as service-level objectives.
