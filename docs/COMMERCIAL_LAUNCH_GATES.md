@@ -101,12 +101,12 @@ and complete an incident/rollback rehearsal.
 
 On 13 December 2026, read-only hosted catalog checks confirmed:
 
-| Insurance Storage authorization | Staging | Production |
-| --- | --- | --- |
-| Legacy public helper exists | No | Yes |
-| Private stable SECURITY DEFINER helper with empty search path and restricted execution | Yes | No |
-| Authenticated Storage policies using the private helper | 3 | 0 |
-| Private bucket | Yes | Yes |
+| Insurance Storage authorization                                                        | Staging | Production |
+| -------------------------------------------------------------------------------------- | ------- | ---------- |
+| Legacy public helper exists                                                            | No      | Yes        |
+| Private stable SECURITY DEFINER helper with empty search path and restricted execution | Yes     | No         |
+| Authenticated Storage policies using the private helper                                | 3       | 0          |
+| Private bucket                                                                         | Yes     | Yes        |
 
 Supabase Security Advisor still reports leaked-password protection disabled in
 both projects. The production advisor also reports authenticated execution of
