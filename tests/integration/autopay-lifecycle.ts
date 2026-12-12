@@ -277,10 +277,11 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
             } finally {
               fetchMock.mock.restore();
             }
-            const failedReceipt =
-              await prisma.billingPayment.findUniqueOrThrow({
+            const failedReceipt = await prisma.billingPayment.findUniqueOrThrow(
+              {
                 where: { providerPaymentId: failedPayment.id },
-              });
+              },
+            );
             assert.equal(failedReceipt.status, "FAILED");
             assert.equal(failedReceipt.subscriptionId, subscription.id);
             const recoveredAt = new Date(+renewalAt + 2000);
