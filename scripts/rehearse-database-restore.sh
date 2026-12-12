@@ -13,6 +13,7 @@ done
 docker exec "$container" pg_isready -h 127.0.0.1 -U postgres >/dev/null
 docker exec "$container" createdb -U postgres source_clinic
 docker exec "$container" createdb -U postgres restored_clinic
+docker exec "$container" createdb -U postgres conflicting_clinic
 psql_in() {
   docker exec -i "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$1" "${@:2}"
 }
@@ -201,10 +202,30 @@ grep -q '^\["column",' <<< "$expected_catalog"
 grep -q '^\["enum",' <<< "$expected_catalog"
 grep -q '^\["constraint",' <<< "$expected_catalog"
 grep -q '^\["index",' <<< "$expected_catalog"
+dump_start=$SECONDS
 docker exec "$container" pg_dump -U postgres -Fc -f /tmp/synthetic-clinics.dump source_clinic
+printf 'Synthetic archive created in %ss; bytes=%s\n' "$((SECONDS - dump_start))" "$(docker exec "$container" stat -c %s /tmp/synthetic-clinics.dump)"
 archive_checksum=$(docker exec "$container" sha256sum /tmp/synthetic-clinics.dump)
 docker exec "$container" pg_restore --list /tmp/synthetic-clinics.dump >/dev/null
 [[ "$(docker exec "$container" sha256sum /tmp/synthetic-clinics.dump)" == "$archive_checksum" ]]
+# Negative control: a conflicting table forces restore to fail. A single
+# transaction must roll back every archive change and preserve existing data.
+psql_in conflicting_clinic <<'SQL'
+CREATE TABLE public.user_profiles (sentinel text NOT NULL);
+INSERT INTO public.user_profiles VALUES ('synthetic restore conflict');
+SQL
+conflict_catalog=$(catalog_snapshot conflicting_clinic)
+if conflict_output=$(docker exec "$container" pg_restore -U postgres --exit-on-error --single-transaction -d conflicting_clinic /tmp/synthetic-clinics.dump 2>&1); then
+  echo 'Conflicting restore unexpectedly succeeded.' >&2
+  exit 1
+fi
+if ! grep -q 'relation "user_profiles" already exists' <<< "$conflict_output"; then
+  echo 'Conflicting restore failed for an unexpected reason.' >&2
+  exit 1
+fi
+[[ "$(catalog_snapshot conflicting_clinic)" == "$conflict_catalog" ]]
+[[ "$(psql_in conflicting_clinic -Atc 'SELECT sentinel FROM public.user_profiles')" == "synthetic restore conflict" ]]
+echo 'Verified atomic rollback of a conflicting synthetic archive restore.'
 start=$SECONDS
 docker exec "$container" pg_restore -U postgres --exit-on-error --single-transaction -d restored_clinic /tmp/synthetic-clinics.dump
 check_role_access restored_clinic
