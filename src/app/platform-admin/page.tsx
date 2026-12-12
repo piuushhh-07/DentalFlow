@@ -118,6 +118,34 @@ export default async function PlatformAdminPage() {
             ))}
           </dl>
         </section>
+        <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
+          <h2 className="text-xl font-semibold">Billing webhook backlog</h2>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
+            Stored unresolved events and processing leases at least five
+            minutes old. This is not a live provider reconciliation or alert.
+          </p>
+          {overview.webhookBacklog ? (
+            <dl className="mt-5 divide-y divide-slate-100">
+              {Object.entries(overview.webhookBacklog).map(([status, count]) => (
+                <div
+                  className="flex items-center justify-between gap-4 py-3 text-sm"
+                  key={status}
+                >
+                  <dt className="break-words text-slate-700">
+                    {status.replaceAll("_", " ").toLowerCase()}
+                  </dt>
+                  <dd className="font-semibold tabular-nums">
+                    {format.format(count)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p role="alert" className="mt-4 text-sm text-amber-800">
+              Webhook backlog unavailable. Do not assume there are no failures.
+            </p>
+          )}
+        </section>
         <p className="mt-6 text-sm text-slate-600">
           Revenue reconciliation, account actions and clinical records are not
           available in this view.
