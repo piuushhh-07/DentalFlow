@@ -18,6 +18,7 @@ import { DENTALFLOW_PLAN_ENTITLEMENTS } from "@/features/billing/lib/billing-pla
 import {
   billingEntitlementsSchema,
   canApplyRazorpayEvent,
+  canReplaceExpiredBillingGrace,
   canUsePaidEntitlements,
   effectiveRenewalPlan,
   hasBillingGracePeriodExpired,
@@ -243,6 +244,29 @@ test("grace expiry is detected only after the configured deadline", () => {
     hasBillingGracePeriodExpired(
       { status: BillingSubscriptionStatus.GRACE_PERIOD, graceUntil: null },
       new Date(graceUntil.getTime() + 1),
+    ),
+    false,
+  );
+});
+
+test("expired grace permits replacement only when no provider attempt exists", () => {
+  const graceUntil = new Date(baseTime.getTime() + 60_000);
+  for (const status of ["PAST_DUE", "GRACE_PERIOD"]) {
+    const subscription = { status, graceUntil, checkoutUnsent: true };
+    assert.equal(canReplaceExpiredBillingGrace(subscription, baseTime), false);
+    assert.equal(canReplaceExpiredBillingGrace(subscription, graceUntil), true);
+    assert.equal(
+      canReplaceExpiredBillingGrace(
+        { ...subscription, checkoutUnsent: false },
+        graceUntil,
+      ),
+      false,
+    );
+  }
+  assert.equal(
+    canReplaceExpiredBillingGrace(
+      { status: "ACTIVE", graceUntil, checkoutUnsent: true },
+      graceUntil,
     ),
     false,
   );
