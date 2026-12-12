@@ -7,10 +7,11 @@ import {
   verifiedProductionOrigin,
 } from "./production-health-monitor.mjs";
 
-function response(status, body) {
+function response(status, body, headers = { "cache-control": "no-store" }) {
   return {
     ok: status >= 200 && status < 300,
     status,
+    headers: new Headers(headers),
     async json() {
       return body;
     },
@@ -43,6 +44,8 @@ test("checks liveness and database readiness with bounded, non-redirecting reque
   for (const { options } of requests) {
     assert.equal(options.redirect, "error");
     assert.equal(options.headers.accept, "application/json");
+    assert.equal(options.headers["cache-control"], "no-cache, no-store");
+    assert.equal(options.cache, "no-store");
     assert.ok(options.signal instanceof AbortSignal);
     assert.equal(options.signal.aborted, false);
   }
@@ -179,6 +182,7 @@ test("bounds the entire response including a stalled JSON body", async () => {
       fetchImpl: async () => ({
         ok: true,
         status: 200,
+        headers: new Headers({ "cache-control": "no-store" }),
         json: () => new Promise(() => {}),
       }),
       log: (message) => logs.push(message),
@@ -235,4 +239,36 @@ test("a failed liveness probe still records successful readiness evidence", asyn
   );
   assert.equal(logs.length, 1);
   assert.match(logs[0], /^PASS \/api\/health \(HTTP 200, \d+ms\)$/);
+});
+
+test("rejects cached successes and still checks database readiness", async () => {
+  for (const headers of [
+    {},
+    { "cache-control": "public, max-age=60" },
+    { "cache-control": "no-store", age: "12" },
+    { "cache-control": "no-store", age: "invalid" },
+  ]) {
+    let calls = 0;
+    const logs = [];
+    await assert.rejects(
+      runProductionHealthChecks({
+        baseUrl: "https://dentalflow.example",
+        fetchImpl: async () => {
+          calls += 1;
+          return calls === 1
+            ? response(200, { status: "ok" }, headers)
+            : response(
+                200,
+                { status: "ok", checks: { database: "ok" } },
+                { "cache-control": "No-Store, max-age=0", age: "0" },
+              );
+        },
+        log: (message) => logs.push(message),
+      }),
+      { message: "/api/health/live (unverified cache freshness)." },
+    );
+    assert.equal(calls, 2);
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], /^PASS \/api\/health /);
+  }
 });
