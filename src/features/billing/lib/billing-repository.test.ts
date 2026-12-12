@@ -669,3 +669,23 @@ test("a late create response preserves the reference but cannot expose a stale l
   );
   assert.equal(state.postCount, 1);
 });
+
+test("Test Mode plan verification only reads one validated plan and rejects live keys", async (context) => {
+  installCheckoutMocks(context);
+  const { fetchRazorpayTestPlan } = await import("./razorpay-client");
+  let count = 0;
+  globalThis.fetch = async (input, init) => {
+    count++;
+    assert.equal(String(input), "https://api.razorpay.com/v1/plans/plan_123");
+    assert.equal(init?.method, "GET");
+    assert.equal(init?.redirect, "error");
+    assert.ok(init?.signal);
+    return Response.json({ id: "plan_123" });
+  };
+  await assert.rejects(fetchRazorpayTestPlan("plan_123/../orders"));
+  await assert.rejects(fetchRazorpayTestPlan("plan_123?redirect=1"));
+  assert.deepEqual(await fetchRazorpayTestPlan("plan_123"), { id: "plan_123" });
+  process.env.RAZORPAY_KEY_ID = "rzp_live_fixture";
+  await assert.rejects(fetchRazorpayTestPlan("plan_123"));
+  assert.equal(count, 1);
+});

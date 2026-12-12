@@ -78,6 +78,16 @@ async function razorpayRequest(
   return response.json();
 }
 
+export async function fetchRazorpayTestPlan(planId: string) {
+  if (
+    !process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test_") ||
+    !/^plan_[A-Za-z0-9]+$/.test(planId)
+  ) {
+    throw new Error("Invalid Test Mode plan reference.");
+  }
+  return razorpayRequest("plans/" + planId, "GET");
+}
+
 export async function fetchRazorpaySubscription(providerId: string) {
   if (!/^sub_[A-Za-z0-9]+$/.test(providerId)) {
     throw new Error("Invalid subscription reference.");
