@@ -16,7 +16,10 @@ import {
 } from "./trial-consent";
 import { isStagingBillingTarget } from "./staging-webhook-target";
 import { prisma } from "@/lib/db/prisma";
-import { hasBillingGracePeriodExpired } from "@/features/billing/lib/billing-validation";
+import {
+  canReplaceExpiredBillingGrace,
+  hasBillingGracePeriodExpired,
+} from "@/features/billing/lib/billing-validation";
 import {
   cancelRazorpaySubscription,
   createRazorpaySubscription,
@@ -366,14 +369,31 @@ export async function startClinicSubscriptionCheckout(
         if (expired.count !== 1)
           throw new BillingSubscriptionAlreadyExistsError();
       } else if (gracePeriodExpired && activeSubscription) {
-        // Once the configured grace window has elapsed, allow a fresh checkout
-        // instead of leaving the clinic permanently blocked in a past-due state.
+        // Access expiry does not cancel a provider mandate. Keep the current
+        // reservation until its provider confirms a terminal state.
+        if (
+          !canReplaceExpiredBillingGrace(
+            {
+              ...activeSubscription,
+              checkoutUnsent:
+                activeSubscription.providerSubscriptionId === null &&
+                activeSubscription.providerCheckoutAttemptedAt === null &&
+                activeSubscription.checkoutUrl === null,
+            },
+            now,
+          )
+        ) {
+          throw new BillingSubscriptionAlreadyExistsError();
+        }
         const expired = await transaction.clinicSubscription.updateMany({
           where: {
             id: activeSubscription.id,
             clinicId,
             status: activeSubscription.status,
             graceUntil: { lte: now },
+            providerSubscriptionId: null,
+            providerCheckoutAttemptedAt: null,
+            checkoutUrl: null,
           },
           data: { status: BillingSubscriptionStatus.EXPIRED },
         });
