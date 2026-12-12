@@ -94,7 +94,9 @@ export default async function BillingWalkthroughPage({
   const verification = (await searchParams).verify;
   const requested = enabled && verification === "plans";
   const receiverRequested = enabled && verification === "receiver";
-  const receiverReport = receiverRequested ? await readReceiverEvidence() : null;
+  const receiverReport = receiverRequested
+    ? await readReceiverEvidence()
+    : null;
   const report = requested ? await readCatalogue() : null;
   const plans = DENTALFLOW_COMMERCIAL_PLANS.map(
     ({ code, displayName, interval, amountMinor, entitlements }) => ({
@@ -186,7 +188,9 @@ export default async function BillingWalkthroughPage({
         )}
         {enabled && (
           <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-            <h2 className="text-lg font-semibold">Receiver and expired checkouts</h2>
+            <h2 className="text-lg font-semibold">
+              Receiver and expired checkouts
+            </h2>
             <p className="text-sm text-slate-600">
               Check unsigned webhook rejection and review expired Test Mode
               reservations. This does not cancel or update any subscription.
@@ -205,7 +209,9 @@ export default async function BillingWalkthroughPage({
               <>
                 <p role="status">
                   Unsigned webhook:{" "}
-                  {receiverReport.receiver ? "Rejected as expected" : "Not verified"}
+                  {receiverReport.receiver
+                    ? "Rejected as expected"
+                    : "Not verified"}
                 </p>
                 {receiverReport.expired ? (
                   <dl className="space-y-1 text-sm">
