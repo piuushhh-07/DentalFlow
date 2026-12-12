@@ -1,6 +1,7 @@
 # DentalFlow commercial launch gates
 
-Evidence reviewed through 12 December 2026 on master at `94f273c`.
+Evidence reviewed through 13 December 2026, including the hosted staging
+checks at master `91f85bc`.
 
 **Decision: NO-GO for paid-clinic onboarding.** Green repository CI does not
 establish hosted billing, recovery, migration or incident-response readiness.
@@ -15,7 +16,11 @@ returned HTTP 200. The [dedicated staging receiver deployment](https://vercel.co
 is Ready at the same revision. These checks do not establish signed event
 delivery, mandate authorization, cancellation or payment capture. A read-only
 staging snapshot found two expired provider-linked checkout reservations;
-their remote status needs reconciliation before another attempt.
+their remote status was checked on the protected [PR #486 staging Preview](https://dental-flow-6idkj8vd4-piuushhh-07s-projects.vercel.app/staging/billing-walkthrough?verify=receiver).
+Both returned terminal provider states with zero paid cycles; no non-terminal,
+paid or unverified reservation was reported. The same hosted diagnostic
+confirmed unsigned webhook rejection. No local reservation was changed.
+Signed delivery and actual mandate authorization remain unverified.
 
 On 2026-12-10 the [dedicated staging receiver](https://vercel.com/piuushhh-07s-projects/dentalflow-staging-webhook/settings/environment-variables)
 was Ready at [PR #385](https://github.com/piuushhh-07/DentalFlow/pull/385),
