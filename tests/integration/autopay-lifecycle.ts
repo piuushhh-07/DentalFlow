@@ -5,6 +5,10 @@ import { prisma } from "@/lib/db/prisma";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "@/features/billing/lib/billing-commercial-plans";
 import { readClinicSubscriptionAccess } from "@/features/billing/lib/subscription-access";
 import { canUsePaidEntitlements } from "@/features/billing/lib/billing-validation";
+import {
+  BillingSubscriptionAlreadyExistsError,
+  startClinicSubscriptionCheckout,
+} from "@/features/billing/lib/billing-repository";
 import { readLifecycleAnalytics } from "@/features/platform-admin/lib/lifecycle-analytics";
 import { processRazorpayWebhook } from "@/features/billing/lib/razorpay-webhook";
 import {
@@ -17,7 +21,7 @@ const syntheticId = (prefix: string) =>
 
 export async function exerciseAutoPayLifecycle(context: TestContext) {
   for (const plan of DENTALFLOW_COMMERCIAL_PLANS) {
-    await context.test(plan.code, async () => {
+    await context.test(plan.code, async (t) => {
       // Historical synthetic timestamps avoid any real wait or provider calls.
       const attemptedAt = new Date("2023-01-01T00:00:00Z");
       const deadline = new Date(+attemptedAt + TRIAL_AUTHORIZATION_WINDOW);
@@ -44,7 +48,7 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
           graceDays: 7,
           entitlements: plan.entitlements,
           providerPlanId,
-          availableForSale: false,
+          availableForSale: true,
         },
       });
       const clinicIds: string[] = [];
@@ -133,7 +137,10 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
                         payment: {
                           entity: {
                             id: payment.id,
-                            status: "captured",
+                            status:
+                              event === "subscription.charged"
+                                ? "captured"
+                                : "failed",
                             amount: payment.amount,
                             currency: "INR",
                             created_at: +at / 1000,
@@ -219,11 +226,75 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
             assert.equal(canUsePaidEntitlements(active, endsAt), true);
             const renewalAt = nextPeriod(endsAt);
             assert.equal(+active.currentPeriodEnd!, +renewalAt);
-            await send("subscription.charged", "active", renewalAt, {
+            const failedPayment = {
               id: syntheticId("pay_"),
               amount: plan.amountMinor,
+            };
+            const retryAt = new Date(+renewalAt + 1000);
+            await send(
+              "subscription.pending",
+              "pending",
+              renewalAt,
+              failedPayment,
+            );
+            const pending = await read();
+            assert.equal(pending.status, "PAST_DUE");
+            assert.equal(+pending.graceUntil!, +renewalAt + TRIAL_DURATION);
+            assert.equal(canUsePaidEntitlements(pending, renewalAt), true);
+            assert.equal(
+              canUsePaidEntitlements(pending, pending.graceUntil!),
+              false,
+            );
+
+            // The historical grace window is expired at actual checkout time.
+            // Block provider traffic even if a future regression reaches it.
+            const fetchMock = t.mock.method(globalThis, "fetch", async () => {
+              throw new Error("Synthetic integration must not call a provider");
             });
+            try {
+              await assert.rejects(
+                startClinicSubscriptionCheckout(clinicId, version.id),
+                BillingSubscriptionAlreadyExistsError,
+              );
+              await send(
+                "subscription.halted",
+                "halted",
+                retryAt,
+                failedPayment,
+              );
+              const halted = await read();
+              assert.equal(halted.status, "GRACE_PERIOD");
+              assert.deepEqual(halted.graceUntil, pending.graceUntil);
+              await assert.rejects(
+                startClinicSubscriptionCheckout(clinicId, version.id),
+                BillingSubscriptionAlreadyExistsError,
+              );
+              assert.equal(fetchMock.mock.callCount(), 0);
+              assert.equal(
+                await prisma.clinicSubscription.count({ where: { clinicId } }),
+                1,
+              );
+            } finally {
+              fetchMock.mock.restore();
+            }
+            const failedReceipt =
+              await prisma.billingPayment.findUniqueOrThrow({
+                where: { providerPaymentId: failedPayment.id },
+              });
+            assert.equal(failedReceipt.status, "FAILED");
+            assert.equal(failedReceipt.subscriptionId, subscription.id);
+            const recoveredAt = new Date(+renewalAt + 2000);
+            await send(
+              "subscription.charged",
+              "active",
+              recoveredAt,
+              { id: syntheticId("pay_"), amount: plan.amountMinor },
+              syntheticId("evt_"),
+              renewalAt,
+            );
             const renewed = await read();
+            assert.equal(renewed.status, "ACTIVE");
+            assert.equal(renewed.graceUntil, null);
             assert.equal(renewed.payments.length, 2);
             assert.equal(+renewed.currentPeriodEnd!, +nextPeriod(renewalAt));
             assert.equal(canUsePaidEntitlements(renewed, renewalAt), true);
@@ -234,7 +305,7 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
             // A distinct captured payment can arrive with a newer event
             // timestamp but a previously settled period. Keep its receipt
             // without regressing the current access window or watermark.
-            const lateAt = new Date(+renewalAt + 1000);
+            const lateAt = new Date(+renewalAt + 3000);
             const latePayment = {
               id: syntheticId("pay_"),
               amount: plan.amountMinor,
