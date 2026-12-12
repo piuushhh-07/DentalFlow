@@ -1,12 +1,33 @@
 # DentalFlow commercial launch gates
 
 Evidence reviewed through 13 December 2026, including the hosted staging
-checks at master `91f85bc`.
+checks at master `a32447b`.
 
 **Decision: NO-GO for paid-clinic onboarding.** Green repository CI does not
 establish hosted billing, recovery, migration or incident-response readiness.
 
 ## P0 — Hosted billing
+
+On 13 December 2026 at 02:03:31 IST, the [reviewed staging Preview at
+PR #494](https://dental-flow-1l5evo9mi-piuushhh-07s-projects.vercel.app/staging/billing-walkthrough)
+was Ready, its database health endpoint returned HTTP 200, and its protected
+read-only diagnostics returned 6 of 6 Razorpay Test Mode plans verified,
+unsigned webhook rejection, and two terminal expired reservations with zero
+paid cycles (zero nonterminal, paid or unverified lookups). A separate
+read-only staging database query found six saleable mapped plans, zero
+processed webhook events, zero successful payments, zero provider-linked
+trials and two expired pending provider-linked reservations. The updated
+Preview includes owner-initiated expired reservation reconciliation
+([PR #492](https://github.com/piuushhh-07/DentalFlow/pull/492)); neither
+reservation was changed during this review. The two outstanding reservations
+must not be counted as accepted mandates or completed cancellation tests.
+
+The remaining hosted billing steps require a synthetic owner session and
+actual Test Mode provider interaction: verify a new mandate and disclosed
+trial dates, confirm a cancellation before the first subscription fee, and
+separately verify the scheduled first charge and renewal with processed
+signed webhook events. No live payment or production data change is authorized.
+The unsigned receiver probe does not replace signed event evidence.
 
 On 13 December 2026 at 00:36:48 IST, the protected Preview at master
 `74024f31` ([PR #485](https://github.com/piuushhh-07/DentalFlow/pull/485))
@@ -78,12 +99,32 @@ and complete an incident/rollback rehearsal.
 
 ## P1 — Security and final acceptance
 
+On 13 December 2026, read-only hosted catalog checks confirmed:
+
+| Insurance Storage authorization | Staging | Production |
+| --- | --- | --- |
+| Legacy public helper exists | No | Yes |
+| Private stable SECURITY DEFINER helper with empty search path and restricted execution | Yes | No |
+| Authenticated Storage policies using the private helper | 3 | 0 |
+| Private bucket | Yes | Yes |
+
+Supabase Security Advisor still reports leaked-password protection disabled in
+both projects. The production advisor also reports authenticated execution of
+the legacy public SECURITY DEFINER helper. The staging advisor no longer
+reports that helper. These catalog and advisor checks do not prove hosted
+role-revocation behavior or authorize production migration. See
+[issue #329](https://github.com/piuushhh-07/DentalFlow/issues/329) and
+[issue #331](https://github.com/piuushhh-07/DentalFlow/issues/331).
+
 Verify private insurance Storage authorization in production after approved
 migration. Resolve leaked-password protection in
 [issue #331](https://github.com/piuushhh-07/DentalFlow/issues/331), including
 provider plan requirements and any owner-approved change. The hosted [staging E2E run](https://github.com/piuushhh-07/DentalFlow/actions/runs/48845797419) passed 16 checks with zero failures and one optional resource-mutation check skipped. It verified staff workspace access, platform-admin and patient-export denials, and anonymous portal access. Hosted mandate billing and full onboarding and access-revocation acceptance remain separate.
 
 ## Consolidated repository verification
+
+- Billing recovery, PR #494: [master CI](https://github.com/piuushhh-07/DentalFlow/actions/runs/49022422856) and [disposable Supabase integration](https://github.com/piuushhh-07/DentalFlow/actions/runs/49022422899) passed. All six synthetic plan lifecycle fixtures exercise failed renewal, fixed grace expiry, blocked overlapping checkout, and captured payment recovery. These are not actual Razorpay transactions.
+- Production monitoring, PR #490: [production health monitor](https://github.com/piuushhh-07/DentalFlow/actions/runs/49018646345) passed with the fresh-response contract. The MFA-protected manual webhook backlog report in PR #491 is not automated alert delivery.
 
 - Billing hardening, PR #381: [master CI](https://github.com/piuushhh-07/DentalFlow/actions/runs/47686292897), [staging receiver CI](https://github.com/piuushhh-07/DentalFlow/actions/runs/47686292899) and [disposable integration](https://github.com/piuushhh-07/DentalFlow/actions/runs/47686292940) passed. These cover synthetic charge handling, recovery, cancellation and webhook consistency, not hosted Razorpay settlement.
 - Database and security, PR #382: [master CI](https://github.com/piuushhh-07/DentalFlow/actions/runs/47688509482) and [disposable integration](https://github.com/piuushhh-07/DentalFlow/actions/runs/47688509562) passed. The latter verifies local migration checksums, 70 protected tables, and patient portal cancellation boundaries. Hosted checksums and production migration approval remain separate.
