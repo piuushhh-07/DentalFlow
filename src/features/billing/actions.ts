@@ -19,6 +19,9 @@ import {
   startClinicSubscriptionCheckout,
 } from "@/features/billing/lib/billing-repository";
 
+import { prisma } from "@/lib/db/prisma";
+import { fetchRazorpaySubscription } from "./lib/razorpay-client";
+import { confirmStagingTrial } from "./lib/staging-trial-lookup";
 import { trialConsentSchema } from "@/features/billing/lib/trial-consent";
 
 const uuidSchema = z.string().uuid();
@@ -215,5 +218,25 @@ export async function startBillingTrialAction(
     return {
       error: "We couldn’t start the trial. Refresh billing and try again.",
     };
+  }
+}
+
+export async function refreshTrialAuthorizationAction(clinicIdInput: string) {
+  const parsed = uuidSchema.safeParse(clinicIdInput);
+  if (!parsed.success) return false;
+  const membership = await requireClinicRole(parsed.data, [ClinicRole.OWNER], {
+    allowUnpaid: true,
+  });
+  try {
+    const confirmed = await confirmStagingTrial(
+      prisma,
+      membership.clinicId,
+      membership.userId,
+      fetchRazorpaySubscription,
+    );
+    if (confirmed) revalidatePath(`/clinic/${membership.clinicId}/billing`);
+    return confirmed;
+  } catch {
+    return false;
   }
 }
