@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
 
+import { readClinicSubscriptionAccess } from "@/features/billing/lib/subscription-access";
 import { canUsePaidEntitlements } from "@/features/billing/lib/billing-validation";
 import { prisma } from "@/lib/db/prisma";
 import { measureServerOperation } from "@/lib/performance/server-timing";
@@ -90,25 +91,10 @@ export const requireClinicMembership = cache(
     );
 
     if (!options.allowUnpaid) {
-      const subscription = await prisma.clinicSubscription.findFirst({
-        where: { clinicId: verifiedMembership.clinicId },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        select: {
-          status: true,
-          currentPeriodEnd: true,
-          trialEndsAt: true,
-          trialStartedAt: true,
-          providerSubscriptionId: true,
-          checkoutExpiresAt: true,
-          providerCheckoutAttemptedAt: true,
-          payments: {
-            where: { status: "SUCCEEDED" },
-            take: 1,
-            select: { id: true },
-          },
-          graceUntil: true,
-        },
-      });
+      const subscription = await readClinicSubscriptionAccess(
+        prisma,
+        verifiedMembership.clinicId,
+      );
 
       if (!canUsePaidEntitlements(subscription)) {
         redirect(`/clinic/${verifiedMembership.clinicId}/billing?required=1`);

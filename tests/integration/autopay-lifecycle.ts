@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { TestContext } from "node:test";
 import { prisma } from "@/lib/db/prisma";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "@/features/billing/lib/billing-commercial-plans";
+import { readClinicSubscriptionAccess } from "@/features/billing/lib/subscription-access";
 import { canUsePaidEntitlements } from "@/features/billing/lib/billing-validation";
 import { readLifecycleAnalytics } from "@/features/platform-admin/lib/lifecycle-analytics";
 import { processRazorpayWebhook } from "@/features/billing/lib/razorpay-webhook";
@@ -156,6 +157,9 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
           const trial = await read();
           assert.equal(trial.status, "TRIALING");
           assert.equal(+trial.trialStartedAt!, +attemptedAt);
+          const access = await readClinicSubscriptionAccess(prisma, clinicId);
+          assert.equal(canUsePaidEntitlements(access, attemptedAt), true);
+          assert.equal(canUsePaidEntitlements(access, endsAt), false);
           assert.equal(canUsePaidEntitlements(trial, attemptedAt), true);
           assert.equal(canUsePaidEntitlements(trial, endsAt), false);
           assert.equal(trial.payments.length, 0);

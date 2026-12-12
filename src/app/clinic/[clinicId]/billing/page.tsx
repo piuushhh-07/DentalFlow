@@ -17,6 +17,7 @@ import {
   getClinicBillingUsage,
   listAvailableBillingPlans,
   isAutoPayTrialEnabled,
+  isCheckoutAvailable,
 } from "@/features/billing/lib/billing-repository";
 import { measureServerOperation } from "@/lib/performance/server-timing";
 
@@ -43,7 +44,7 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
     throw error;
   }
 
-  const [subscription, plans, usage] = await Promise.all([
+  const [subscription, plans, usage, checkoutAvailable] = await Promise.all([
     measureServerOperation("billing.subscription_portal", () =>
       getClinicBillingPortalData(membership.clinicId),
     ),
@@ -53,8 +54,9 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
     measureServerOperation("billing.usage", () =>
       getClinicBillingUsage(membership.clinicId),
     ),
+    isCheckoutAvailable(),
   ]);
-  const autoPayEnabled = isAutoPayTrialEnabled();
+  const autoPayEnabled = checkoutAvailable && isAutoPayTrialEnabled();
   const offerTrial =
     autoPayEnabled &&
     membership.role === "OWNER" &&
@@ -87,6 +89,7 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
       canManageBilling={membership.role === "OWNER"}
       usage={usage}
       plans={plans}
+      checkoutAvailable={checkoutAvailable}
       offerTrial={offerTrial}
       autoPayEnabled={autoPayEnabled}
       subscription={portalSubscription}

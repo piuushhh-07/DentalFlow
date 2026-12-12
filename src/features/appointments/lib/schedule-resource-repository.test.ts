@@ -64,6 +64,7 @@ function mockDentistTransaction(
     "$transaction",
   );
   const transaction = {
+    $queryRaw: async () => [{ available: false }],
     clinicSubscription: {
       findFirst: async () => ({
         status: "ACTIVE",

@@ -2,6 +2,7 @@ import "server-only";
 
 import { BillingSubscriptionStatus, Prisma } from "@prisma/client";
 
+import { hasCheckoutTracking } from "./subscription-access";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "./billing-commercial-plans";
 import { shouldCancelTrialImmediately, TRIAL_DURATION } from "./trial-window";
 import {
@@ -22,6 +23,7 @@ import {
 
 export class BillingPlanUnavailableError extends Error {}
 export class BillingSubscriptionAlreadyExistsError extends Error {}
+export class BillingCheckoutUnavailableError extends Error {}
 export class BillingCheckoutConflictError extends Error {}
 export class BillingSubscriptionNotFoundError extends Error {}
 export class BillingPlanChangeUnavailableError extends Error {}
@@ -168,6 +170,10 @@ export async function listAvailableBillingPlans() {
   });
 }
 
+export function isCheckoutAvailable() {
+  return hasCheckoutTracking(prisma);
+}
+
 export async function getClinicBillingPortalData(clinicId: string) {
   return prisma.clinicSubscription.findFirst({
     where: { clinicId },
@@ -179,7 +185,7 @@ export async function getClinicBillingPortalData(clinicId: string) {
       providerSubscriptionId: true,
       checkoutUrl: true,
       checkoutExpiresAt: true,
-      providerCheckoutAttemptedAt: true,
+      providerCheckoutAttemptedAt: await isCheckoutAvailable(),
       trialStartedAt: true,
       trialEndsAt: true,
       currentPeriodStart: true,
@@ -230,6 +236,8 @@ export async function startClinicSubscriptionCheckout(
   if (trial && !isAutoPayTrialEnabled()) {
     throw new BillingTrialUnavailableError();
   }
+  if (!(await isCheckoutAvailable()))
+    throw new BillingCheckoutUnavailableError();
   const plan = await prisma.billingPlanVersion.findFirst({
     where: {
       id: planVersionId,
@@ -584,6 +592,8 @@ export async function scheduleClinicPlanChange(
   clinicId: string,
   targetPlanVersionId: string,
 ): Promise<{ effectiveAt: Date }> {
+  if (!(await isCheckoutAvailable()))
+    throw new BillingPlanChangeUnavailableError();
   const targetPlan = await prisma.billingPlanVersion.findFirst({
     where: {
       id: targetPlanVersionId,

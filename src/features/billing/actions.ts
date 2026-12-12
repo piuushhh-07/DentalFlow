@@ -7,6 +7,7 @@ import { requireClinicRole } from "@/features/auth/lib/server-auth";
 import { ClinicRole } from "@prisma/client";
 import {
   BillingCheckoutConflictError,
+  BillingCheckoutUnavailableError,
   BillingTrialUnavailableError,
   BillingPlanUnavailableError,
   BillingSubscriptionAlreadyExistsError,
@@ -52,6 +53,11 @@ export async function startBillingCheckoutAction(
     revalidatePath(`/clinic/${membership.clinicId}/billing`);
     return { checkoutUrl };
   } catch (error) {
+    if (error instanceof BillingCheckoutUnavailableError) {
+      return {
+        error: "Checkout is temporarily unavailable. Please contact support.",
+      };
+    }
     if (error instanceof BillingPlanUnavailableError) {
       return { error: "This subscription plan is not currently available." };
     }
@@ -184,6 +190,11 @@ export async function startBillingTrialAction(
     revalidatePath(`/clinic/${membership.clinicId}/billing`);
     return { checkoutUrl };
   } catch (error) {
+    if (error instanceof BillingCheckoutUnavailableError) {
+      return {
+        error: "Checkout is temporarily unavailable. Please contact support.",
+      };
+    }
     if (error instanceof BillingTrialUnavailableError)
       return {
         error:
