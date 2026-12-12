@@ -103,7 +103,9 @@ export function assessMigrationLedger(expectedChecksums, rows) {
   const appliedAfterGap =
     firstPending === -1
       ? []
-      : expectedNames.slice(firstPending + 1).filter((name) => applied.has(name));
+      : expectedNames
+          .slice(firstPending + 1)
+          .filter((name) => applied.has(name));
   const blocked =
     appliedAfterGap.length > 0 ||
     unfinished > 0 ||
