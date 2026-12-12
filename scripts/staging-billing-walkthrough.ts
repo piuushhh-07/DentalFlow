@@ -17,6 +17,7 @@ import {
   StagingWebhookPreflightError,
   verifyStagingWebhookReceiver,
 } from "./staging-webhook-preflight";
+import { registerSyntheticClinic } from "./staging-billing-onboarding";
 import { openReviewedStagingLogin } from "../tests/e2e/reviewed-staging-login";
 import {
   verifyProviderCommercialPlan,
@@ -132,15 +133,19 @@ async function main() {
       await page.getByRole("textbox", { name: "Email address" }).fill(email);
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      await expect(page).toHaveURL(origin.origin + "/onboarding");
+      await expect(page).toHaveURL(origin.origin + "/onboarding", {
+        timeout: 30_000,
+      });
       markCheckpoint("synthetic clinic onboarding");
       const name = "Synthetic billing " + randomUUID();
-      await page.getByLabel("Clinic name").fill(name);
-      await page.getByLabel("Clinic phone").fill("9990000123");
-      await page
-        .getByRole("button", { name: "Create clinic workspace" })
-        .click();
-      await expect(page).toHaveURL(/\/clinic\/[\da-f-]+\/billing/);
+      await registerSyntheticClinic(page, name);
+      await expect(page).toHaveURL(
+        (url) =>
+          url.origin === origin.origin &&
+          /^\/clinic\/[\da-f-]{36}\/billing$/.test(url.pathname) &&
+          url.search === "?required=1",
+        { timeout: 30_000 },
+      );
       const clinic = await db.clinic.findFirstOrThrow({
         where: {
           name,
@@ -149,10 +154,7 @@ async function main() {
       });
       const home = origin.origin + "/clinic/" + clinic.id;
       const billingRequired = home + "/billing?required=1";
-      assert.equal(
-        new URL(page.url()).pathname,
-        new URL(home + "/billing").pathname,
-      );
+      await expect(page).toHaveURL(billingRequired);
       markCheckpoint("monthly and annual pricing display");
       const card = (tier: string) =>
         page.locator("article").filter({
@@ -233,8 +235,13 @@ async function main() {
       await expect(page).toHaveURL(billingRequired);
 
       markCheckpoint("interactive Test Mode mandate authorization");
+      assert.ok(Date.now() < consent.checkoutExpiresAt, "Checkout expired");
       console.log(
-        "Authorize using Razorpay TEST credentials only, before the deadline.",
+        "Authorize in Razorpay Test Mode before " +
+          new Date(consent.checkoutExpiresAt).toLocaleString("en-IN", {
+            timeZone: "Asia/Kolkata",
+          }) +
+          " IST. Use test details only.",
       );
       const checkout = await browser.newPage();
       await checkout.goto(url);
@@ -244,7 +251,9 @@ async function main() {
         });
       await expect
         .poll(async () => (await read()).status, {
-          timeout: 600000,
+          // Allow delivery lag for an authorization made before the deadline.
+          timeout:
+            Math.max(0, consent.checkoutExpiresAt - Date.now()) + 120_000,
           intervals: [5000],
         })
         .toBe("TRIALING");
@@ -290,6 +299,9 @@ async function main() {
       await assertNoSubscriptionPayments();
       await page.goto(home);
       await expect(page).toHaveURL(home);
+      await expect(
+        page.getByText(/7 days left in your free trial/),
+      ).toBeVisible();
 
       markCheckpoint("trial entitlement and no subscription fee");
       if (retainMandate) {

@@ -88,9 +88,10 @@ jobs:
           curl --silent --show-error --fail --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:3178/api/health/live > /dev/null
           node --test scripts/app-routing.smoke.mjs
 
-      - name: Verify responsive public marketing pages
+      - name: Verify isolated billing UI and responsive public marketing pages
         run: |
           npx playwright install --with-deps chromium
+          npx playwright test --config tests/browser --workers=1
           node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3178 > "$RUNNER_TEMP/dentalflow-marketing.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
