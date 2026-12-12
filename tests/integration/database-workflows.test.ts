@@ -6409,6 +6409,79 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         publicRpcExists: false,
       });
 
+      const [definition] = await freshReader.$queryRaw<
+        Array<{
+          securityDefiner: boolean;
+          stable: boolean;
+          emptySearchPath: boolean;
+        }>
+      >`
+        SELECT proc.prosecdef AS "securityDefiner",
+          proc.provolatile = 's' AS "stable",
+          COALESCE('search_path=""' = ANY(proc.proconfig), false)
+            AS "emptySearchPath"
+        FROM pg_proc proc
+        JOIN pg_namespace ns ON ns.oid = proc.pronamespace
+        WHERE ns.nspname = 'private'
+          AND proc.proname = 'can_access_insurance_storage_object'
+      `;
+      assert.deepEqual(definition, {
+        securityDefiner: true,
+        stable: true,
+        emptySearchPath: true,
+      });
+
+      const [bucket] = await freshReader.$queryRaw<
+        Array<{ public: boolean }>
+      >`
+        SELECT public FROM storage.buckets
+        WHERE id = 'dentalflow-insurance-private'
+      `;
+      assert.deepEqual(bucket, { public: false });
+
+      const policies = await freshReader.$queryRaw<
+        Array<{
+          name: string;
+          command: string;
+          roles: string;
+          predicate: string | null;
+          check: string | null;
+        }>
+      >`
+        SELECT policyname AS name, cmd AS command, roles::text AS roles,
+          qual AS predicate, with_check AS check
+        FROM pg_policies
+        WHERE schemaname = 'storage' AND tablename = 'objects'
+          AND policyname IN (
+            'insurance_documents_private_read',
+            'insurance_documents_private_upload',
+            'insurance_documents_private_cleanup'
+          )
+        ORDER BY policyname
+      `;
+      assert.equal(policies.length, 3);
+      for (const [policy, command, mode] of [
+        [policies[0], "DELETE", "delete"],
+        [policies[1], "SELECT", "read"],
+        [policies[2], "INSERT", "upload"],
+      ] as const) {
+        assert.equal(policy.command, command);
+        assert.equal(policy.roles, "{authenticated}");
+        const expression =
+          command === "INSERT" ? policy.check : policy.predicate;
+        assert.ok(expression);
+        assert.match(expression, /dentalflow-insurance-private/);
+        assert.match(
+          expression,
+          /private\.can_access_insurance_storage_object\(/,
+        );
+        assert.ok(expression.includes("'" + mode + "'"));
+        assert.equal(
+          command === "INSERT" ? policy.predicate : policy.check,
+          null,
+        );
+      }
+
       const directRpc = await supabaseA
         .schema("private")
         .rpc("can_access_insurance_storage_object", {
