@@ -48,13 +48,31 @@ export async function runProductionHealthChecks({
       let response;
       try {
         response = await fetchImpl(new URL(check.path, baseUrl), {
-          headers: { accept: "application/json" },
+          headers: {
+            accept: "application/json",
+            "cache-control": "no-cache, no-store",
+          },
+          cache: "no-store",
           redirect: "error",
           signal: controller.signal,
         });
       } catch {
         const reason = controller.signal.aborted ? "timeout" : "request failed";
         throw new Error(`${check.path} (${reason}).`);
+      }
+      // A cached success can conceal a real outage. Both health routes
+      // explicitly advertise no-store; require that contract at the edge.
+      const cacheControl = response.headers.get("cache-control") ?? "";
+      const directives = cacheControl
+        .split(",")
+        .map((value) => value.trim().toLowerCase());
+      const age = response.headers.get("age");
+      if (
+        response.ok &&
+        (!directives.includes("no-store") ||
+          (age !== null && !/^0+$/.test(age.trim())))
+      ) {
+        throw new Error(`${check.path} (unverified cache freshness).`);
       }
       const body = await response.json().catch(() => null);
 
