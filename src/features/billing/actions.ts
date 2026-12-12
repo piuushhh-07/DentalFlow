@@ -22,6 +22,7 @@ import {
 import { prisma } from "@/lib/db/prisma";
 import { fetchRazorpaySubscription } from "./lib/razorpay-client";
 import { confirmStagingTrial } from "./lib/staging-trial-lookup";
+import { reconcileExpiredStagingCheckout } from "./lib/staging-expired-checkout";
 import { trialConsentSchema } from "@/features/billing/lib/trial-consent";
 
 const uuidSchema = z.string().uuid();
@@ -220,14 +221,22 @@ export async function startBillingTrialAction(
   }
 }
 
-export async function refreshTrialAuthorizationAction(clinicIdInput: string) {
+export async function refreshTrialAuthorizationAction(
+  clinicIdInput: string,
+  mode: "authorization" | "expired" = "authorization",
+) {
   const parsed = uuidSchema.safeParse(clinicIdInput);
   if (!parsed.success) return false;
   const membership = await requireClinicRole(parsed.data, [ClinicRole.OWNER], {
     allowUnpaid: true,
   });
   try {
-    const confirmed = await confirmStagingTrial(
+    if (mode !== "authorization" && mode !== "expired") return false;
+    const check =
+      mode === "expired"
+        ? reconcileExpiredStagingCheckout
+        : confirmStagingTrial;
+    const confirmed = await check(
       prisma,
       membership.clinicId,
       membership.userId,
