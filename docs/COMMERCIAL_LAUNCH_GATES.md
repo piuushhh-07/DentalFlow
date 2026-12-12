@@ -44,6 +44,20 @@ criteria in [issue #387](https://github.com/piuushhh-07/DentalFlow/issues/387).
 | Staging                 |        70 |       0 |          0 |
 | Production              |        53 |      17 |          0 |
 
+On 13 December 2026, a fresh read-only ledger check at master `f81960d`
+confirmed that production has the first 53 of 70 migration names and staging
+has all 70, with no unfinished, duplicate completed or unexpected active
+completed entries in either environment. The 17 pending production names
+form a contiguous suffix. This name/status check does not refresh checksum
+verification or prove schema equivalence.
+
+The pending batch includes foreign-key indexes, billing grant revocation,
+payout idempotency, private insurance Storage policies, checkout tracking,
+trial claims and consent, billing notification tables, operator permissions
+and audit, support tickets and notification receipts. Review lock duration,
+constraint validation and dependency order before a separately approved
+deployment. No production migration was run.
+
 All completed production migration names appear in staging. The production batch includes the private insurance Storage authorization helper and the AutoPay, platform operator, support, and notification migrations. Of the 70 staging entries, 41 match the current Git files byte for byte and 28 match after accounting for LF and CRLF. Of the 53 production entries, two match byte for byte and 50 match after accounting for line endings. The remaining entry in both databases, `20261118170000_patient_lead_conversion`, matches historical revision `68cc3e9`. Both catalogs contain the `PatientLeadStatus.CONVERTED` enum value. Record this baseline alongside schema and runtime checks before a separately approved migration. [Migration issue #329](https://github.com/piuushhh-07/DentalFlow/issues/329)
 
 The [synthetic archive restore](https://github.com/piuushhh-07/DentalFlow/actions/runs/48644314634) and [disposable Supabase integration](https://github.com/piuushhh-07/DentalFlow/actions/runs/48644313876) passed on master after PR #457. Production backup freshness, an isolated restore from a production backup, and recovery of private Storage object bytes remain unverified.
