@@ -194,6 +194,14 @@ For a read-only checksum classification, run `node scripts/migration-readiness.m
 
 The checker does not connect to a database, access credentials, or apply migrations. A nonzero exit indicates pending migrations, incomplete or duplicate records, unexpected active migration names, missing or mismatched SHA-256 checksums, or invalid input. An applied successor after a missing predecessor is explicitly blocked and listed in `appliedAfterGap`; a clean pending batch must be a contiguous suffix of the sorted migration inventory. Review any gap rather than replaying migrations blindly. Checksums compare the exact committed SQL bytes in the local checkout to completed ledger records; use a trusted checkout with original line endings. A current ledger does not verify actual schema contents, the target project's identity, backup readiness, or authorization to deploy. Record the source environment and capture time independently. Keep the exported ledger private; do not commit it.
 
+### Compare the deployed schema with the migration replay
+
+1. Record the project, time, PostgreSQL major version and verified migration boundary. Stop on a gap, unfinished migration or unexpected name. Keep checksum discrepancies visible even when definitions match.
+2. Use the successful **Synthetic database restore** workflow for the reviewed commit. Its `Schema reference` lines come from isolated PostgreSQL 17 databases at migration 53 and at the end of the current migration set. Only compare a matching boundary.
+3. Run the single read-only [catalogue query](../scripts/migration-catalogue.sql) on the reviewed target with PostgreSQL 17 and the public schema visible. It returns only category names, counts and SHA-256 digests. Compare all seven counts and full digests with that reference. Investigate missing categories and differences before any rollout. SQL rendering can vary with the server version and search path.
+4. Run the separate [API privilege query](../scripts/migration-api-grants.sql). Each of the three roles must see three billing tables in the inventory. After migration 55, require zero billing and zero other application tables with privileges for every role. Stop on a missing result or any remaining privilege. Do not exercise those privileges on hosted data.
+5. Record the workflow link, matching categories and unresolved differences. The catalogue query covers public application tables and RLS flags, columns, enums, constraints, indexes, policies and user triggers. Separately check the Prisma ledger, function bodies, private Storage policies and effective user access. A match supplies no migration or recovery approval.
+
 ## 8. Incident execution guardrails
 
 - Declare the incident and assign one incident lead.

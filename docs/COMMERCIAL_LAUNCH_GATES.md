@@ -1,7 +1,7 @@
 # DentalFlow commercial launch gates
 
-Evidence reviewed through 13 December 2026, including the hosted staging
-checks at master `a32447b`.
+Evidence reviewed through 14 December 2026 IST. The hosted billing walkthrough
+uses the earlier reviewed staging build at `a32447b`.
 
 **Decision: NO-GO for paid-clinic onboarding.** Green repository CI does not
 establish hosted billing, recovery, migration or incident-response readiness.
@@ -65,12 +65,16 @@ criteria in [issue #387](https://github.com/piuushhh-07/DentalFlow/issues/387).
 | Staging                 |        70 |       0 |          0 |
 | Production              |        53 |      17 |          0 |
 
-On 13 December 2026, a fresh read-only ledger check at master `f81960d`
-confirmed that production has the first 53 of 70 migration names and staging
-has all 70, with no unfinished, duplicate completed or unexpected active
-completed entries in either environment. The 17 pending production names
-form a contiguous suffix. This name/status check does not refresh checksum
-verification or prove schema equivalence.
+On 14 December 2026 IST, the completed, active migration names matched the first 53 repository migrations in production and all 70 in staging. Production has a contiguous pending batch. Neither project had unfinished active entries.
+
+**Schema comparison.** Read-only PostgreSQL 17 metadata matched all seven counts and SHA-256 digests from the [isolated migration replay](https://github.com/piuushhh-07/DentalFlow/actions/runs/49165794069) at the respective boundaries. The comparison excludes the Prisma ledger, grants, function bodies and private Storage.
+
+| Public application schema | Tables with RLS | Columns | Enums | Constraints | Indexes | Policies | User triggers |
+| ------------------------- | --------------: | ------: | ----: | ----------: | ------: | -------: | ------------: |
+| Production at 53          |           68/68 |     857 |    53 |         337 |     404 |        3 |            12 |
+| Staging at 70             |           76/76 |     909 |    58 |         361 |     444 |        3 |            14 |
+
+**Billing privileges remain a launch blocker.** The separate [catalogue privilege check](../scripts/migration-api-grants.sql) found effective table privileges for all three API roles on each of the three production billing tables and zero other application tables. Staging returned zero for both groups. No privileged operation or customer record was tested. These grants alone do not establish access to any row. After an approved rollout that includes migration 55, [repeat both checks](./DISASTER_RECOVERY_RUNBOOK.md#compare-the-deployed-schema-with-the-migration-replay) and require zero remaining application table privileges for each API role.
 
 The pending batch includes foreign-key indexes, billing grant revocation,
 payout idempotency, private insurance Storage policies, checkout tracking,

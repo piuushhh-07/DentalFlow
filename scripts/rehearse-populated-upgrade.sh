@@ -18,6 +18,41 @@ synthetic_ledger() {
   psql_in "$1" -Atc 'SELECT migration_name, checksum FROM _prisma_migrations ORDER BY migration_name'
 }
 
+catalogue_reference() {
+  local database=$1 boundary=$2 report changed row query=scripts/migration-catalogue.sql
+  report=$(psql_in "$database" -At < "$query") || return 1
+  if [[ $(cut -d'|' -f1 <<< "$report" | paste -sd, -) != columns,constraints,enums,indexes,policies,tables,triggers ]] ||
+     grep -qvE '^[a-z]+\|[1-9][0-9]*\|[a-f0-9]{64}$' <<< "$report"; then
+    echo 'Incomplete public schema reference.' >&2
+    return 1
+  fi
+
+  # In this isolated database only, prove that equal object counts can hide
+  # a different definition and that a rollback restores the original report.
+  changed=$({
+    echo 'BEGIN;'
+    echo "ALTER TABLE public.clinics ALTER COLUMN name SET DEFAULT 'synthetic drift';"
+    cat "$query"
+    echo 'ROLLBACK;'
+  } | psql_in "$database" -At) || return 1
+  [[ $(cut -d'|' -f1,2 <<< "$changed") == "$(cut -d'|' -f1,2 <<< "$report")" ]] || return 1
+  [[ $(grep '^columns|' <<< "$changed") != "$(grep '^columns|' <<< "$report")" ]] || return 1
+  [[ $(psql_in "$database" -At < "$query") == "$report" ]] || return 1
+  while IFS= read -r row; do
+    printf 'Schema reference %d|%s\n' "$boundary" "$row"
+  done <<< "$report"
+}
+
+verify_api_grants() {
+  local actual expected
+  actual=$(psql_in "$1" -At < scripts/migration-api-grants.sql) || return 1
+  expected=$(printf '%s|3|%d|0\n' anon "$2" authenticated "$2" service_role "$2")
+  [[ "$actual" == "$expected" ]] || {
+    echo 'Unexpected public application table privileges.' >&2
+    return 1
+  }
+}
+
 upgrade_catalog() {
   # PostgreSQL 17 may move a varchar[] -> text[] cast onto the individual
   # literals during pg_restore. Normalize only these CHECK expressions.
@@ -69,13 +104,6 @@ BEGIN
   THEN RAISE EXCEPTION 'Private Storage policy migration incomplete';
   END IF;
 
-  IF EXISTS (
-    SELECT FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS roles(role_name)
-    CROSS JOIN (VALUES ('billing_plan_versions'), ('clinic_subscriptions'), ('billing_payments')) AS tables(tbl)
-    WHERE has_table_privilege(role_name, tbl, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
-  ) THEN RAISE EXCEPTION 'Legacy Data API access survived upgrade';
-  END IF;
-
   BEGIN
     UPDATE clinic_subscriptions SET "trialStartedAt" = NULL WHERE status = 'TRIALING';
     RAISE EXCEPTION 'Invalid legacy trial accepted';
@@ -85,6 +113,7 @@ BEGIN
   END;
 END $$;
 SQL
+  verify_api_grants "$database" 0
   expect_permission_denied "$database" 'SET ROLE authenticated; SELECT id FROM billing_payments;'
 }
 
@@ -130,11 +159,13 @@ FROM clinic_subscriptions WHERE status = 'CANCELLED';
 -- Deliberately seed the grants that migration 55 must remove.
 GRANT ALL ON billing_plan_versions, clinic_subscriptions, billing_payments TO anon, authenticated, service_role;
 SQL
+  verify_api_grants legacy_clinic 3
   rows=$(legacy_rows legacy_clinic)
   [[ $(wc -l <<< "$rows") -eq 12 ]] && ! grep -q '^$' <<< "$rows" || return 1
   original=$(upgrade_catalog legacy_clinic)
   before_ledger=$(synthetic_ledger legacy_clinic)
   [[ $(wc -l <<< "$before_ledger") -eq $baseline ]]
+  catalogue_reference legacy_clinic "$baseline"
   docker exec "$container" pg_dump -U postgres -Fc -f /tmp/before-upgrade.dump legacy_clinic
 
   start=$(now_ms)
@@ -148,6 +179,7 @@ SQL
   elapsed=$(( $(now_ms) - start ))
   printf 'Populated migration rehearsal: %d to %d, preserved both clinic histories and verified access controls in %d ms.\n' \
     "$baseline" "${#files[@]}" "$elapsed"
+  catalogue_reference legacy_clinic "${#files[@]}"
 
   # Restore into a different empty database, never in place. The baseline has
   # legacy grants and must stay isolated. Verify a clean forward replay as well.

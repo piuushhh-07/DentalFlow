@@ -6,6 +6,8 @@ on:
     paths:
       - "scripts/rehearse-database-restore.sh"
       - "scripts/rehearse-populated-upgrade.sh"
+      - "scripts/migration-catalogue.sql"
+      - "scripts/migration-api-grants.sql"
       - "scripts/recovery-set.mjs"
       - "scripts/recovery-set.test.mjs"
       - "prisma/migrations/**"
@@ -17,6 +19,8 @@ on:
     paths:
       - "scripts/rehearse-database-restore.sh"
       - "scripts/rehearse-populated-upgrade.sh"
+      - "scripts/migration-catalogue.sql"
+      - "scripts/migration-api-grants.sql"
       - "scripts/recovery-set.mjs"
       - "scripts/recovery-set.test.mjs"
       - "prisma/migrations/**"
