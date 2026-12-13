@@ -18,6 +18,31 @@ synthetic_ledger() {
   psql_in "$1" -Atc 'SELECT migration_name, checksum FROM _prisma_migrations ORDER BY migration_name'
 }
 
+catalogue_reference() {
+  local database=$1 boundary=$2 report changed row query=scripts/migration-catalogue.sql
+  report=$(psql_in "$database" -At < "$query") || return 1
+  if [[ $(cut -d'|' -f1 <<< "$report" | paste -sd, -) != columns,constraints,enums,indexes,policies,tables,triggers ]] ||
+     grep -qvE '^[a-z]+\|[1-9][0-9]*\|[a-f0-9]{64}$' <<< "$report"; then
+    echo 'Incomplete public schema reference.' >&2
+    return 1
+  fi
+
+  # In this isolated database only, prove that equal object counts can hide
+  # a different definition and that a rollback restores the original report.
+  changed=$({
+    echo 'BEGIN;'
+    echo "ALTER TABLE public.clinics ALTER COLUMN name SET DEFAULT 'synthetic drift';"
+    cat "$query"
+    echo 'ROLLBACK;'
+  } | psql_in "$database" -At) || return 1
+  [[ $(cut -d'|' -f1,2 <<< "$changed") == "$(cut -d'|' -f1,2 <<< "$report")" ]] || return 1
+  [[ $(grep '^columns|' <<< "$changed") != "$(grep '^columns|' <<< "$report")" ]] || return 1
+  [[ $(psql_in "$database" -At < "$query") == "$report" ]] || return 1
+  while IFS= read -r row; do
+    printf 'Schema reference %d|%s\n' "$boundary" "$row"
+  done <<< "$report"
+}
+
 upgrade_catalog() {
   # PostgreSQL 17 may move a varchar[] -> text[] cast onto the individual
   # literals during pg_restore. Normalize only these CHECK expressions.
@@ -135,6 +160,7 @@ SQL
   original=$(upgrade_catalog legacy_clinic)
   before_ledger=$(synthetic_ledger legacy_clinic)
   [[ $(wc -l <<< "$before_ledger") -eq $baseline ]]
+  catalogue_reference legacy_clinic "$baseline"
   docker exec "$container" pg_dump -U postgres -Fc -f /tmp/before-upgrade.dump legacy_clinic
 
   start=$(now_ms)
@@ -148,6 +174,7 @@ SQL
   elapsed=$(( $(now_ms) - start ))
   printf 'Populated migration rehearsal: %d to %d, preserved both clinic histories and verified access controls in %d ms.\n' \
     "$baseline" "${#files[@]}" "$elapsed"
+  catalogue_reference legacy_clinic "${#files[@]}"
 
   # Restore into a different empty database, never in place. The baseline has
   # legacy grants and must stay isolated. Verify a clean forward replay as well.
