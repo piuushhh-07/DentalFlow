@@ -75,6 +75,22 @@ Razorpay documents a three-day test card validity window for subsequent debits. 
 
 To collect first-charge and renewal evidence, use a separate fresh synthetic owner and explicitly approve retention with `APPROVE_STAGING_RETAIN_MANDATE=true`. After the scheduled provider charge, run `node --import tsx scripts/staging-autopay-charge-evidence.ts` with the same staging database, CA and Razorpay Test Mode credentials, `BILLING_TEST_OWNER_ID`, and `BILLING_TEST_CHARGE_PHASE=first`. Run again with `BILLING_TEST_CHARGE_PHASE=renewal` after a subsequent scheduled charge. The verifier correlates captured provider payments, processed webhooks and persisted billing periods without changing the schedule.
 
+For reproducible evidence without a local runner, use the manually dispatched
+[Guarded Staging AutoPay Charge Evidence workflow](../.github/workflows/staging-autopay-charge-evidence.yml)
+on reviewed master. Configure a dedicated GitHub environment named
+`billing-staging-evidence`, restricted to master, with an authorized reviewer
+and the staging-only secrets `STAGING_DATABASE_URL`, `SUPABASE_CA_CERT`,
+`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `BILLING_TEST_OWNER_ID`.
+Enter secrets directly in GitHub, not in chat or workflow inputs. Select
+`confirm_staging_read_only=yes` and `phase=first` or `phase=renewal`
+after the corresponding scheduled charge. The workflow validates the isolated
+target and synthetic owner through the existing verifier, makes only provider
+GET requests and database reads, and reports a count without identifiers.
+A successful run is evidence for that synthetic mandate and phase only.
+It cannot create a mandate, accelerate a charge, or substitute for the actual
+authorization and cancellation walkthrough. Record the run link in the launch
+gate. Never populate this environment with live credentials.
+
 Use a fresh synthetic owner for each run. Preserve the clinic for inspection and check for a pending or active Test Mode mandate if a run stops after checkout. Cancel any mandate that is no longer needed. Keep credentials and checkout links out of logs.
 
 ### Expired Test Mode reservation recovery
