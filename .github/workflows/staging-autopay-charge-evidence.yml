@@ -1,0 +1,81 @@
+name: Guarded Staging AutoPay Charge Evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_staging_read_only:
+        description: "Confirm read-only evidence for an approved synthetic Test Mode mandate"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+      phase:
+        description: "Scheduled charge evidence to verify"
+        required: true
+        type: choice
+        options:
+          - first
+          - renewal
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dentalflow-staging-autopay-charge-evidence
+  cancel-in-progress: false
+
+jobs:
+  evidence:
+    if: ${{ github.ref == 'refs/heads/master' && inputs.confirm_staging_read_only == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: billing-staging-evidence
+    steps:
+      - name: Check out reviewed master
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify scheduled Test Mode charge evidence
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          SUPABASE_CA_CERT: ${{ secrets.SUPABASE_CA_CERT }}
+          RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+          RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+          BILLING_TEST_OWNER_ID: ${{ secrets.BILLING_TEST_OWNER_ID }}
+          BILLING_TEST_CHARGE_PHASE: ${{ inputs.phase }}
+        run: |
+          node --input-type=module <<'NODE'
+          for (const name of [
+            "STAGING_DATABASE_URL",
+            "SUPABASE_CA_CERT",
+            "RAZORPAY_KEY_ID",
+            "RAZORPAY_KEY_SECRET",
+            "BILLING_TEST_OWNER_ID",
+          ]) {
+            if (!process.env[name]?.trim()) {
+              throw new Error("Missing required evidence environment secret: " + name);
+            }
+          }
+          if (!/^rzp_test_/.test(process.env.RAZORPAY_KEY_ID)) {
+            throw new Error("Only Test Mode is allowed.");
+          }
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(process.env.BILLING_TEST_OWNER_ID)) {
+            throw new Error("Synthetic owner ID must be a UUID.");
+          }
+          if (!["first", "renewal"].includes(process.env.BILLING_TEST_CHARGE_PHASE)) {
+            throw new Error("Invalid evidence phase.");
+          }
+          console.log("Evidence configuration present. Verifier will independently check the isolated staging target.");
+          NODE
+          node --import tsx scripts/staging-autopay-charge-evidence.ts
