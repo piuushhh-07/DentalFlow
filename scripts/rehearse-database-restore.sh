@@ -1,22 +1,49 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# All database commands run over a Unix socket inside this new container.
-# No host ports, credentials, bind mounts or existing databases are used.
-container=$(docker run --detach --network none --env POSTGRES_PASSWORD=synthetic postgres:17)
-trap 'docker rm -f "$container" >/dev/null' EXIT
-for attempt in {1..60}; do
-  # The entrypoint uses a temporary socket server before starting the final server.
-  if docker exec "$container" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
-  sleep 1
-done
-docker exec "$container" pg_isready -h 127.0.0.1 -U postgres >/dev/null
-docker exec "$container" createdb -U postgres source_clinic
-docker exec "$container" createdb -U postgres restored_clinic
-docker exec "$container" createdb -U postgres conflicting_clinic
+# Only synthetic fixtures, no host ports, network access or shared volumes.
+# A private, short-lived runner file is the only archive that survives source loss.
+umask 077
+archive=$(mktemp)
+container=
+cleanup() {
+  rm -f -- "$archive"
+  if [[ -n "$container" ]]; then docker rm -fv "$container" >/dev/null; fi
+}
+trap cleanup EXIT
+
+now_ms() {
+  node -p 'Date.now()'
+}
+
+start_cluster() {
+  container=$(docker run --detach --network none --env POSTGRES_PASSWORD=synthetic "$1")
+  for attempt in {1..60}; do
+    # Wait for the final TCP server, not the entrypoint's temporary socket.
+    if docker exec "$container" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then return 0; fi
+    sleep 1
+  done
+  echo 'Disposable PostgreSQL cluster did not start.' >&2
+  return 1
+}
+
 psql_in() {
   docker exec -i "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$1" "${@:2}"
 }
+
+# Database archives do not carry cluster roles. Provision the known synthetic
+# identities separately and restore their permissions from the archive.
+bootstrap_roles() {
+  psql_in postgres <<'SQL'
+CREATE ROLE rehearsal_api NOLOGIN;
+CREATE ROLE rehearsal_ungranted NOLOGIN;
+SQL
+}
+
+start_cluster postgres:17
+image=$(docker inspect --format '{{.Image}}' "$container")
+docker exec "$container" createdb -U postgres source_clinic
+bootstrap_roles
 
 ./node_modules/.bin/prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script | psql_in source_clinic
 psql_in source_clinic <<'SQL'
@@ -61,8 +88,6 @@ SELECT gen_random_uuid(), p."clinicId", p.id, i.id, 'SYNTHETIC-' || p.id::text,
 FROM patients p JOIN insurance_providers i ON i."clinicId" = p."clinicId";
 -- Synthetic roles and policy: test whether the archive preserves access controls,
 -- not whether the hosted Supabase policies are configured correctly.
-CREATE ROLE rehearsal_api NOLOGIN;
-CREATE ROLE rehearsal_ungranted NOLOGIN;
 ALTER TABLE patients ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON patients TO rehearsal_api;
 CREATE POLICY rehearsal_clinic_read ON patients FOR SELECT TO rehearsal_api
@@ -74,10 +99,11 @@ snapshot() {
   psql_in "$1" -Atc '
     SELECT jsonb_build_array(to_jsonb(c), to_jsonb(p), to_jsonb(m), to_jsonb(t),
                              to_jsonb(a), to_jsonb(tp), to_jsonb(s), to_jsonb(v),
-                             to_jsonb(b), to_jsonb(i), to_jsonb(ip))::text
+                             to_jsonb(b), to_jsonb(i), to_jsonb(ip), to_jsonb(u))::text
     FROM clinics c
     JOIN patients p ON p."clinicId" = c.id
     JOIN clinic_memberships m ON m."clinicId" = c.id
+    JOIN user_profiles u ON u.id = m."userId"
     JOIN billing_trial_claims t ON t."clinicId" = c.id AND t."ownerId" = m."userId"
     JOIN appointments a ON a."clinicId" = c.id AND a."patientId" = p.id
     JOIN treatment_plans tp ON tp."clinicId" = c.id AND tp."patientId" = p.id
@@ -187,10 +213,11 @@ SELECT concat_ws(',', (SELECT count(*) FROM clinics),
   (SELECT count(*) FROM billing_trial_claims), (SELECT count(*) FROM appointments),
   (SELECT count(*) FROM treatment_plans), (SELECT count(*) FROM clinic_subscriptions),
   (SELECT count(*) FROM billing_plan_versions), (SELECT count(*) FROM billing_payments),
-  (SELECT count(*) FROM insurance_providers), (SELECT count(*) FROM insurance_policies));
+  (SELECT count(*) FROM insurance_providers), (SELECT count(*) FROM insurance_policies),
+  (SELECT count(*) FROM user_profiles));
 SQL
 )
-  [[ "$counts" == "2,2,2,2,2,2,2,1,2,2,2" ]]
+  [[ "$counts" == "2,2,2,2,2,2,2,1,2,2,2,2" ]]
 }
 
 check_role_access source_clinic
@@ -202,12 +229,74 @@ grep -q '^\["column",' <<< "$expected_catalog"
 grep -q '^\["enum",' <<< "$expected_catalog"
 grep -q '^\["constraint",' <<< "$expected_catalog"
 grep -q '^\["index",' <<< "$expected_catalog"
-dump_start=$SECONDS
+dump_start=$(now_ms)
 docker exec "$container" pg_dump -U postgres -Fc -f /tmp/synthetic-clinics.dump source_clinic
-printf 'Synthetic archive created in %ss; bytes=%s\n' "$((SECONDS - dump_start))" "$(docker exec "$container" stat -c %s /tmp/synthetic-clinics.dump)"
-archive_checksum=$(docker exec "$container" sha256sum /tmp/synthetic-clinics.dump)
+checksum=$(docker exec "$container" sha256sum /tmp/synthetic-clinics.dump)
+docker exec "$container" cat /tmp/synthetic-clinics.dump > "$archive"
+[[ -s "$archive" ]]
+dump_end=$(now_ms)
+printf 'Synthetic archive created in %d ms, bytes=%s\n' "$((dump_end - dump_start))" "$(wc -c < "$archive")"
+
+# Prove the boundary: one known committed change happens after the snapshot.
+# It must be present on the source and absent after restoring the earlier data.
+psql_in source_clinic <<'SQL'
+UPDATE clinics SET name = 'Synthetic post-backup write'
+WHERE id = '10000000-0000-4000-8000-000000000001';
+SQL
+[[ "$(psql_in source_clinic -Atc "SELECT count(*) FROM clinics WHERE name = 'Synthetic post-backup write'")" == 1 ]]
+
+loss_time=$(now_ms)
+source_id=$container
+docker rm -fv "$source_id" >/dev/null
+container=
+echo 'Synthetic source cluster and anonymous volumes removed before recovery.'
+start_cluster "$image"
+[[ "$container" != "$source_id" ]]
+bootstrap_roles
+docker exec "$container" createdb -U postgres restored_clinic
+
+# The SHA-256 came from the original server. Check the actual bytes on the
+# new server before invoking pg_restore, including a damaged-copy control.
+copy_archive() {
+  docker exec -i "$container" sh -c 'umask 077; cat > /tmp/synthetic-clinics.dump' < "$archive"
+}
+archive_matches() {
+  local actual_checksum
+  actual_checksum=$(docker exec "$container" sha256sum /tmp/synthetic-clinics.dump) || return 2
+  [[ "$actual_checksum" == "$checksum" ]]
+}
+copy_archive
+archive_matches
+docker exec "$container" sh -c 'printf X >> /tmp/synthetic-clinics.dump'
+if archive_matches; then
+  echo 'Damaged archive unexpectedly accepted.' >&2
+  exit 1
+else
+  [[ $? == 1 ]] || exit 1
+fi
+echo 'Verified checksum rejection of a damaged archive before restore.'
+copy_archive
+archive_matches
 docker exec "$container" pg_restore --list /tmp/synthetic-clinics.dump >/dev/null
-[[ "$(docker exec "$container" sha256sum /tmp/synthetic-clinics.dump)" == "$archive_checksum" ]]
+restore_start=$(now_ms)
+docker exec "$container" pg_restore -U postgres --exit-on-error --single-transaction -d restored_clinic /tmp/synthetic-clinics.dump
+check_role_access restored_clinic
+check_fixture_counts restored_clinic
+actual=$(snapshot restored_clinic)
+[[ "$actual" == "$expected" ]]
+actual_catalog=$(catalog_snapshot restored_clinic)
+if [[ "$actual_catalog" != "$expected_catalog" ]]; then
+  echo 'Restored columns, enums, constraints, indexes or access controls differ from the source.' >&2
+  exit 1
+fi
+[[ "$(psql_in restored_clinic -Atc "SELECT count(*) FROM clinics WHERE name = 'Synthetic post-backup write'")" == 0 ]]
+verified=$(now_ms)
+(( dump_start <= dump_end && dump_end <= loss_time && loss_time <= restore_start && restore_start <= verified ))
+printf 'Recovered both synthetic clinics on a fresh cluster. Restore and validation: %d ms. Source loss through validation: %d ms.\n' \
+  "$((verified - restore_start))" "$((verified - loss_time))"
+printf 'Synthetic recovery point: one post-backup write excluded. Dump start to simulated loss: %d ms.\n' "$((loss_time - dump_start))"
+
+docker exec "$container" createdb -U postgres conflicting_clinic
 # Negative control: a conflicting table forces restore to fail. A single
 # transaction must roll back every archive change and preserve existing data.
 psql_in conflicting_clinic <<'SQL'
@@ -226,15 +315,3 @@ fi
 [[ "$(catalog_snapshot conflicting_clinic)" == "$conflict_catalog" ]]
 [[ "$(psql_in conflicting_clinic -Atc 'SELECT sentinel FROM public.user_profiles')" == "synthetic restore conflict" ]]
 echo 'Verified atomic rollback of a conflicting synthetic archive restore.'
-start=$SECONDS
-docker exec "$container" pg_restore -U postgres --exit-on-error --single-transaction -d restored_clinic /tmp/synthetic-clinics.dump
-check_role_access restored_clinic
-check_fixture_counts restored_clinic
-actual=$(snapshot restored_clinic)
-[[ "$actual" == "$expected" ]]
-actual_catalog=$(catalog_snapshot restored_clinic)
-if [[ "$actual_catalog" != "$expected_catalog" ]]; then
-  echo 'Restored columns, enums, constraints, indexes or access controls differ from the source.' >&2
-  exit 1
-fi
-echo "Recovered both synthetic clinics, clinical, billing and insurance rows, columns, enums, constraints, indexes and access controls in $((SECONDS - start))s."

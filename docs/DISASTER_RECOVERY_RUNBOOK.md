@@ -1,12 +1,13 @@
 # DentalFlow Production Backup, Restore, and Disaster Recovery Runbook
 
-**Status:** Prepared; operational verification and restore drill still required.  
+**Production recovery remains unverified.** The disposable drill below exercises synthetic data only.
+
 **Scope:** Supabase Postgres, private Storage objects, DentalFlow application recovery, and incident coordination.  
 **Safety rule:** Never test a restore against production or staging. Never copy production patient data into an unapproved environment.
 
 ## 1. Current verified environment inventory
 
-The connected Supabase project inventory was checked on 2026-12-03:
+The connected Supabase project inventory was checked on 13 December 2026.
 
 | Environment      | Project ref            | Region         | Reported status |
 | ---------------- | ---------------------- | -------------- | --------------- |
@@ -14,17 +15,13 @@ The connected Supabase project inventory was checked on 2026-12-03:
 | Staging          | `zlloccntplmjtmqpntiy` | ap-northeast-2 | ACTIVE_HEALTHY  |
 | Integration test | `pblfnciayttdfpzkjutj` | ap-northeast-1 | INACTIVE        |
 
-A healthy project status does **not** establish backup coverage, PITR retention, or restoreability. The connected Supabase project tools do not expose the account's backup configuration or perform a point-in-time restore. Those facts must be captured from the Supabase Dashboard by an authorized project owner.
+### Backup and Storage coverage on 13 December 2026
 
-### 2026-12-03 read-only plan and provider-documentation check
+The production organization reports the Free plan. The December dashboard review of [scheduled backups](https://supabase.com/dashboard/project/paelfcdieccydwvtcyeq/database/backups/scheduled) showed no included project backups and no active point-in-time recovery (PITR). There is no verified timestamp, retention period or restore test for an independent off-site export. **Keep paid onboarding and production migrations blocked.**
 
-- The connected Supabase organization **Airnoxae Technologies** reports plan **Free**. The production project remains `ACTIVE_HEALTHY` in `ap-south-1` on PostgreSQL 17.12.0.000. Project health is not backup evidence.
-- Supabase's current [Database Backups documentation](https://supabase.com/docs/guides/platform/backups) says automatic daily backups are provided on Pro, Team, and Enterprise projects; Free projects are advised to create regular off-site exports using `supabase db dump`. Therefore, do not assume managed daily backups are available to this Free organization.
-- The same documentation says database backups **do not include Storage API object bytes**. They preserve Storage metadata only; deleted object bytes are not restored by restoring an older database backup. Private Storage therefore needs a separate, tested object-recovery path.
-- Supabase documents PITR as a paid add-on for Pro, Team, and Enterprise, with a minimum Small compute add-on. No PITR enablement, retention window, backup listing, or off-site export was verified by this read-only check.
-- No plan upgrade, PITR add-on, export, restore, project activation, or Storage change was performed. Do not incur costs or change provider configuration without explicit owner approval.
+At 10:14 IST on 13 December, aggregate read-only checks showed one private insurance bucket and zero public buckets in each of production and staging. Each Storage catalogue contained zero object records. No object names, contents or patient records were read. Empty buckets cannot demonstrate object recovery.
 
-**Evidence boundary:** organization plan and provider documentation are verified; the existence, freshness, completeness, and recoverability of any actual production backup/export remain **UNVERIFIED** until dashboard/export evidence is attached.
+[Supabase backup documentation](https://supabase.com/docs/guides/platform/backups) recommends regular off-site exports on Free. Pro provides seven days of daily database backups. PITR is a separate paid option. Database backups cover Storage metadata only. A separate backup must preserve the file bytes, their paths and a checksum manifest. Do not upgrade a plan, export production data, activate the inactive project or change backup settings as part of a rehearsal.
 
 ### No-cost local rehearsal while hosted capacity is unavailable
 
@@ -47,27 +44,31 @@ Do not point these commands at a hosted database. In particular, `db:migrate:dep
 
 ### Synthetic archive restore
 
-Run `bash scripts/rehearse-database-restore.sh` from the repository root after installing the locked dependencies. The script starts PostgreSQL 17 inside a temporary Docker container with external networking disabled. It creates two synthetic clinics from the application schema, writes a custom-format archive, restores into an empty database, and compares complete linked synthetic clinic, patient, membership, trial claim, appointment, treatment plan, subscription, billing plan, payment, insurance provider and policy rows against the source. Exact per-table fixture counts are checked before and after restoration to catch missing or additional rows. Provider references are local synthetic strings; no Razorpay calls are made. It also compares public-schema column definitions, enum ordering, constraints, indexes, validation flags, table security flags, grants, and policy definitions. Before and after restoration, a synthetic read-only role must see exactly its assigned clinic and have only SELECT table privileges; an ungranted role must have none. Delete, update, and ungranted read attempts must fail with PostgreSQL insufficient-privilege SQLSTATE 42501, not merely any SQL error. The archive is checked for a readable manifest and stable SHA-256 digest before restoration. The rehearsal fails if the column, enum, constraint, or index inventory is empty, the restored catalog differs, or the synthetic access check fails. The GitHub Actions **Synthetic database restore** workflow runs this check when the drill, Prisma schema, or dependency lockfile changes and supports manual runs. The synthetic roles are created within the isolated PostgreSQL instance and shared by its two databases; this does not verify restoration of cluster-wide roles or hosted identity configuration.
+Run `bash scripts/rehearse-database-restore.sh` from the repository root with Docker, Node.js and the locked dependencies installed. The [Synthetic database restore workflow](../.github/workflows/synthetic-database-restore.yml) also runs the script on changes to the drill, schema or dependency lockfile. No hosted credentials are needed.
 
-The archive rehearsal also records dump duration and archive size. A separate disposable database contains a deliberately conflicting table with a synthetic sentinel row. The restore must fail for that specific conflict, roll back all archive changes, and preserve the original catalog and sentinel before proceeding to the successful restore in the empty target. This negative control verifies atomic failure handling, not production recovery.
+1. Build two synthetic clinics from the current Prisma schema in a network-isolated PostgreSQL 17 container. Record exact counts and linked rows for clinics, user profiles, memberships, patients, appointments, treatment plans, trial claims, subscriptions, plan versions, payments, insurance providers and policies.
+2. Compute an archive digest on the source. Copy the custom-format archive to a private temporary file on the runner. Commit one identifiable synthetic write after the dump, then remove the source container and its anonymous volumes.
+3. Start an independent server from the same image without shared volumes or network access. Recreate only the two synthetic non-login roles. The database archive must supply the grants and policies. Reject a deliberately damaged copy by checksum before restoring the verified copy.
+4. Restore in one transaction. Require exact data and catalogue matches, including constraints, indexes, enum order, security flags and policies. The post-backup change must be absent. The read-only role must see just its clinic and hold SELECT alone. Unauthorized reads and writes must fail with SQLSTATE 42501.
+5. In a separate database, force a table conflict. The failed transaction must leave its original catalogue and sentinel row intact. The script removes the temporary archive and disposable container on exit.
 
-This measures recovery of a small PostgreSQL dataset. Hosted migrations, Supabase Auth, private object bytes, production retention and recovery time at production volume require separate drills.
+Record archive size, dump time, restore and validation time, and elapsed time from simulated source loss through validation. The last measurement includes target startup and the checksum test. The dump-start-to-loss interval bounds the simulated snapshot age. Exactly one deliberately later write is excluded. These measurements cannot establish hosted recovery targets. Test managed backup retention, actual migration history, Supabase Auth, application availability and separate Storage recovery independently.
 
 ## 2. Record the recovery objectives before the drill
 
 Complete this table with the business owner and technical recovery owner. Do not publish unapproved targets as commitments.
 
-| Item                                               | Required recorded value                                     |
-| -------------------------------------------------- | ----------------------------------------------------------- |
-| Database RPO (maximum acceptable data loss)        | **TBD — owner approval required**                           |
-| Database RTO (maximum acceptable restoration time) | **TBD — owner approval required**                           |
-| Storage-object RPO / RTO                           | **TBD — verify separately**                                 |
-| Backup retention requirement                       | **TBD — confirm clinic/legal requirements and plan limits** |
-| Technical recovery owner                           | **TBD — name and contact**                                  |
-| Business decision / escalation owner               | **TBD — name and contact**                                  |
-| Incident communication channel                     | **TBD**                                                     |
-| Last verified backup timestamp                     | **TBD — attach dashboard evidence**                         |
-| PITR enabled and earliest/latest recoverable time  | **TBD — attach dashboard evidence**                         |
+| Item                                               | Required recorded value                                      |
+| -------------------------------------------------- | ------------------------------------------------------------ |
+| Database RPO (maximum acceptable data loss)        | **TBD — owner approval required**                            |
+| Database RTO (maximum acceptable restoration time) | **TBD — owner approval required**                            |
+| Storage-object RPO / RTO                           | **TBD — verify separately**                                  |
+| Backup retention requirement                       | **TBD — confirm clinic/legal requirements and plan limits**  |
+| Technical recovery owner                           | **TBD — name and contact**                                   |
+| Business decision / escalation owner               | **TBD — name and contact**                                   |
+| Incident communication channel                     | **TBD**                                                      |
+| Last verified backup timestamp                     | **Unverified**. No dated off-site export has been evidenced. |
+| PITR enabled and earliest/latest recoverable time  | **Inactive**. No managed PITR window was evidenced.          |
 
 Proposed paid-launch targets are a one-hour maximum data-loss window, service restoration within eight hours, and 30 days of recoverable history. Evaluate database and private-document backups separately against those targets. Supabase Pro’s seven daily database backups alone do not cover the proposed window or retention. Agree on ownership, cost and backup design and verify a timed restore before publishing a customer commitment.
 
@@ -104,11 +105,11 @@ The guarded disposable Supabase integration suite rehearses recovery of a synthe
 
 If there is no supported object recovery path, record that as an explicit launch blocker and choose an approved backup mechanism.
 
-## 5. Isolated restore drill — prerequisites
+## 5. Hosted restore drill prerequisites
 
 Do not start until all prerequisites are met:
 
-- A separate disposable Supabase project has been created and explicitly approved for the drill.
+- The recovery owner has approved an isolated, disposable target that supports the chosen backup format. Use a separate project when required by the provider. An offline archive rehearsal can use a fresh local server.
 - Its project ref is recorded and independently checked against both production and staging refs.
 - The project is in an appropriate region and plan for the restore mechanism.
 - Cost, retention, access, and deletion/cleanup owner are approved.
@@ -177,8 +178,10 @@ The checker does not connect to a database, access credentials, or apply migrati
 
 ## 9. Evidence log
 
-| Drill / verification date | Source backup / recovery point | Target project ref | Restore duration | Observed data-loss window | Storage result | Outcome     | Evidence |
-| ------------------------- | ------------------------------ | ------------------ | ---------------- | ------------------------- | -------------- | ----------- | -------- |
-| Not run                   | —                              | —                  | —                | —                         | Not verified   | **PENDING** | —        |
+| Drill / verification date | Source backup / recovery point          | Target project ref       | Restore duration                         | Observed data-loss window | Storage result      | Outcome                                        | Evidence                                                                              |
+| ------------------------- | --------------------------------------- | ------------------------ | ---------------------------------------- | ------------------------- | ------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 13 Dec 2026               | Synthetic PostgreSQL archive at PR #487 | Disposable runner        | Previous script reported 0 whole seconds | Unmeasured                | Outside this drill  | Passed same-server archive and conflict checks | [Run 49016032527](https://github.com/piuushhh-07/DentalFlow/actions/runs/49016032527) |
+| 13 Dec 2026               | Free plan and Storage inventory         | Read-only check          | No restore                               | Unknown                   | Zero object records | **Blocked**                                    | See section 1                                                                         |
+| Pending                   | Approved hosted backup and object copy  | Isolated target required | Unknown                                  | Unknown                   | Unverified          | **Pending**                                    | Attach private evidence reference                                                     |
 
-**Current conclusion:** This runbook makes the recovery procedure actionable, but DentalFlow disaster recovery remains **UNVERIFIED** until the Supabase Dashboard configuration is evidenced and an approved isolated restore drill passes.
+**Launch decision** remains blocked until the recovery owner can identify an independent backup and object copy, prove recovery on an approved target and compare measured results against approved objectives.
