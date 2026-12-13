@@ -9,7 +9,11 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const historicalChecksums = new Map([
   [
     "20261118170000_patient_lead_conversion",
-    "1c9295d0573b734e13f94ac1e1861652847f109bd25e4fed20dca78e66caab5c",
+    // Only the LF and CRLF encodings of migration.sql at 68cc3e9.
+    new Set([
+      "4ccad17e598d5c3475168207b0326002aed87ac1500e8bc46e2f9a96a13b69ca",
+      "1c9295d0573b734e13f94ac1e1861652847f109bd25e4fed20dca78e66caab5c",
+    ]),
   ],
 ]);
 
@@ -41,7 +45,7 @@ export function classifyMigrationChecksums(expectedSql, rows) {
       result.exact += 1;
     } else if (entry.alternatives.has(row.checksum)) {
       result.lineEndingOnly.push(row.migration_name);
-    } else if (historicalChecksums.get(row.migration_name) === row.checksum) {
+    } else if (historicalChecksums.get(row.migration_name)?.has(row.checksum)) {
       result.knownHistorical.push(row.migration_name);
     } else {
       result.unexplained.push(row.migration_name);

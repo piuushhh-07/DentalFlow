@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import {
   assessMigrationLedger,
@@ -109,6 +110,54 @@ test("diagnostics distinguish exact, line endings, reviewed history and unknown 
   );
   assert.equal(strict.status, "blocked");
   assert.equal(strict.checksumMismatches, 3);
+});
+
+test("both line endings of the reviewed 68cc3e9 SQL are historical and still block deployment", () => {
+  const name = "20261118170000_patient_lead_conversion";
+  const reviewed = `ALTER TYPE "PatientLeadStatus" ADD VALUE 'CONVERTED';`;
+  const current = readFileSync(
+    new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url),
+  );
+  const source = new Map([[name, current]]);
+  const expected = new Map([
+    [name, createHash("sha256").update(current).digest("hex")],
+  ]);
+  for (const ending of ["\n", "\r\n"]) {
+    const checksum = createHash("sha256")
+      .update(reviewed + ending)
+      .digest("hex");
+    const ledger = [row(name, { checksum })];
+    assert.deepEqual(classifyMigrationChecksums(source, ledger), {
+      exact: 0,
+      lineEndingOnly: [],
+      knownHistorical: [name],
+      unexplained: [],
+    });
+    const report = assessMigrationLedger(expected, ledger);
+    assert.equal(report.checksumMismatches, 1);
+    assert.equal(report.status, "blocked");
+  }
+});
+
+test("missing, misplaced and altered checksums are never reviewed history", () => {
+  const name = "20261118170000_patient_lead_conversion";
+  const sql = Buffer.from("SELECT 1;\n");
+  const source = new Map([
+    [name, sql],
+    ["misplaced", sql],
+    ["missing", sql],
+  ]);
+  const ledger = [
+    row("missing", { checksum: undefined }),
+    row("misplaced", {
+      checksum:
+        "4ccad17e598d5c3475168207b0326002aed87ac1500e8bc46e2f9a96a13b69ca",
+    }),
+    row(name, { checksum: "b".repeat(64) }),
+  ];
+  const result = classifyMigrationChecksums(source, ledger);
+  assert.deepEqual(result.knownHistorical, []);
+  assert.deepEqual(result.unexplained, [name, "misplaced", "missing"]);
 });
 
 test("blocks an applied migration after an unapplied predecessor", () => {
