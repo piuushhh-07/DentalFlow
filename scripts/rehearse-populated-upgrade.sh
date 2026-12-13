@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# Sourced only by rehearse-database-restore.sh. All commands execute in its
+# network-isolated PostgreSQL container. Never accept a connection string.
+apply_sql_files() {
+  local database=$1 file name checksum
+  shift
+  for file in "$@"; do
+    name=${file%/*}
+    name=${name##*/}
+    [[ "$name" =~ ^[0-9]{14}_[a-zA-Z0-9_]+$ ]] || return 1
+    checksum=$(sha256sum "$file") || return 1
+    cat -- "$file" || return 1
+    printf "\nINSERT INTO _prisma_migrations VALUES ('%s', '%s');\n" "$name" "${checksum%% *}"
+  done | psql_in "$database"
+}
+
+synthetic_ledger() {
+  psql_in "$1" -Atc 'SELECT migration_name, checksum FROM _prisma_migrations ORDER BY migration_name'
+}
+
+upgrade_catalog() {
+  # PostgreSQL 17 may move a varchar[] -> text[] cast onto the individual
+  # literals during pg_restore. Normalize only these CHECK expressions.
+  # Keep every value, its order, and all surrounding predicates.
+  catalog_snapshot "$1" | sed -E -f /dev/fd/3 3<<'SED'
+/^\["constraint", .*"c", "CHECK / {
+  s/ANY \(\(ARRAY\[('[A-Z_]+'::character varying(, '[A-Z_]+'::character varying)*)\]\)::text\[\]\)/ANY (ARRAY[\1])/g
+  s/\(('[A-Z_]+'::character varying)\)::text\b/\1/g
+}
+SED
+}
+
+legacy_rows() {
+  # Compare every column of every fixture row, including foreign keys.
+  # The only newly added field on these rows must be NULL (checked separately).
+  psql_in "$1" -At <<'SQL'
+SELECT jsonb_agg(c ORDER BY id) FROM clinics c;
+SELECT jsonb_agg(u ORDER BY id) FROM user_profiles u;
+SELECT jsonb_agg(m ORDER BY id) FROM clinic_memberships m;
+SELECT jsonb_agg(p ORDER BY id) FROM patients p;
+SELECT jsonb_agg(a ORDER BY id) FROM appointments a;
+SELECT jsonb_agg(t ORDER BY id) FROM treatment_plans t;
+SELECT jsonb_agg(v ORDER BY id) FROM billing_plan_versions v;
+SELECT jsonb_agg(to_jsonb(s) - 'providerCheckoutAttemptedAt' ORDER BY id) FROM clinic_subscriptions s;
+SELECT jsonb_agg(b ORDER BY id) FROM billing_payments b;
+SELECT jsonb_agg(i ORDER BY id) FROM insurance_providers i;
+SELECT jsonb_agg(p ORDER BY id) FROM insurance_policies p;
+SELECT jsonb_agg(b ORDER BY id) FROM storage.buckets b;
+SQL
+}
+
+check_upgrade() {
+  local database=$1
+  psql_in "$database" <<'SQL'
+DO $$
+DECLARE failed_constraint text;
+BEGIN
+  IF (SELECT count(*) FROM clinic_subscriptions) <> 3
+    OR EXISTS (SELECT FROM clinic_subscriptions WHERE "providerCheckoutAttemptedAt" IS NOT NULL)
+    OR EXISTS (SELECT FROM billing_trial_claims)
+    OR EXISTS (SELECT FROM platform_operator_grants)
+  THEN RAISE EXCEPTION 'Upgrade changed subscription count or fabricated checkout, consent or operator access';
+  END IF;
+
+  IF to_regprocedure('public.can_access_insurance_storage_object(text,text)') IS NOT NULL
+    OR to_regprocedure('private.can_access_insurance_storage_object(text,text)') IS NULL
+    OR (SELECT count(*) FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects'
+          AND coalesce(qual, with_check) LIKE '%private.can_access_insurance_storage_object%') <> 3
+  THEN RAISE EXCEPTION 'Private Storage policy migration incomplete';
+  END IF;
+
+  IF EXISTS (
+    SELECT FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS roles(role_name)
+    CROSS JOIN (VALUES ('billing_plan_versions'), ('clinic_subscriptions'), ('billing_payments')) AS tables(tbl)
+    WHERE has_table_privilege(role_name, tbl, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+  ) THEN RAISE EXCEPTION 'Legacy Data API access survived upgrade';
+  END IF;
+
+  BEGIN
+    UPDATE clinic_subscriptions SET "trialStartedAt" = NULL WHERE status = 'TRIALING';
+    RAISE EXCEPTION 'Invalid legacy trial accepted';
+  EXCEPTION WHEN check_violation THEN
+    GET STACKED DIAGNOSTICS failed_constraint = CONSTRAINT_NAME;
+    IF failed_constraint IS DISTINCT FROM 'clinic_subscriptions_trial_dates_check' THEN RAISE; END IF;
+  END;
+END $$;
+SQL
+  expect_permission_denied "$database" 'SET ROLE authenticated; SELECT id FROM billing_payments;'
+}
+
+rehearse_populated_upgrade() {
+  local LC_ALL=C
+  local files=(prisma/migrations/*/migration.sql)
+  local baseline=53 original rows upgraded start elapsed fallback_start before_ledger after_ledger
+  # Fail if the reviewed boundary moves. Include future migrations in the upgrade.
+  [[ ${#files[@]} -ge 70 &&
+     ${files[baseline-1]} == prisma/migrations/20261121150000_revoke_remaining_clinic_api_grants/migration.sql &&
+     ${files[baseline]} == prisma/migrations/20261125100000_index_uncovered_foreign_keys/migration.sql ]] || {
+    echo 'Review the historical migration boundary before rehearsing the upgrade.' >&2
+    return 1
+  }
+
+  docker exec "$container" createdb -U postgres legacy_clinic
+  # Minimal SQL dependencies only. The separate disposable Supabase suite
+  # exercises actual authentication and private object access.
+  psql_in legacy_clinic <<'SQL'
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN;
+-- A historical migration enables RLS on this SQL-only ledger fixture.
+CREATE TABLE public._prisma_migrations (migration_name text PRIMARY KEY, checksum text NOT NULL);
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS 'SELECT NULL::uuid';
+CREATE SCHEMA storage;
+CREATE TABLE storage.buckets (id text PRIMARY KEY, name text, public boolean,
+                              file_size_limit bigint, allowed_mime_types text[]);
+CREATE TABLE storage.objects (bucket_id text, name text);
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+SQL
+  apply_sql_files legacy_clinic "${files[@]:0:baseline}"
+  seed_clinics legacy_clinic
+  psql_in legacy_clinic <<'SQL'
+-- Model a legacy card-free trial, together with the two paid clinics.
+UPDATE clinic_subscriptions SET status = 'CANCELLED', "cancelledAt" = now()
+WHERE "clinicId" = '10000000-0000-4000-8000-000000000002';
+INSERT INTO clinic_subscriptions (id, "clinicId", "planVersionId", status,
+                                  "trialStartedAt", "trialEndsAt", "updatedAt")
+SELECT gen_random_uuid(), "clinicId", "planVersionId", 'TRIALING', now(), now() + interval '7 days', now()
+FROM clinic_subscriptions WHERE status = 'CANCELLED';
+-- Deliberately seed the grants that migration 55 must remove.
+GRANT ALL ON billing_plan_versions, clinic_subscriptions, billing_payments TO anon, authenticated, service_role;
+SQL
+  rows=$(legacy_rows legacy_clinic)
+  [[ $(wc -l <<< "$rows") -eq 12 ]] && ! grep -q '^$' <<< "$rows" || return 1
+  original=$(upgrade_catalog legacy_clinic)
+  before_ledger=$(synthetic_ledger legacy_clinic)
+  [[ $(wc -l <<< "$before_ledger") -eq $baseline ]]
+  docker exec "$container" pg_dump -U postgres -Fc -f /tmp/before-upgrade.dump legacy_clinic
+
+  start=$(now_ms)
+  apply_sql_files legacy_clinic "${files[@]:baseline}"
+  check_upgrade legacy_clinic
+  [[ "$(legacy_rows legacy_clinic)" == "$rows" ]]
+  upgraded=$(upgrade_catalog legacy_clinic)
+  after_ledger=$(synthetic_ledger legacy_clinic)
+  [[ $(wc -l <<< "$after_ledger") -eq ${#files[@]} ]]
+  [[ "$original" != "$upgraded" ]]
+  elapsed=$(( $(now_ms) - start ))
+  printf 'Populated migration rehearsal: %d to %d, preserved both clinic histories and verified access controls in %d ms.\n' \
+    "$baseline" "${#files[@]}" "$elapsed"
+
+  # Restore into a different empty database, never in place. The baseline has
+  # legacy grants and must stay isolated. Verify a clean forward replay as well.
+  fallback_start=$(now_ms)
+  docker exec "$container" createdb -U postgres fallback_clinic
+  docker exec "$container" pg_restore -U postgres --exit-on-error --single-transaction \
+    -d fallback_clinic /tmp/before-upgrade.dump
+  [[ "$(legacy_rows fallback_clinic)" == "$rows" ]]
+  [[ "$(synthetic_ledger fallback_clinic)" == "$before_ledger" ]]
+  [[ "$(upgrade_catalog fallback_clinic)" == "$original" ]]
+  printf 'Pre-upgrade fallback: restored and verified original rows and public catalogue in %d ms.\n' \
+    "$(( $(now_ms) - fallback_start ))"
+  apply_sql_files fallback_clinic "${files[@]:baseline}"
+  check_upgrade fallback_clinic
+  [[ "$(legacy_rows fallback_clinic)" == "$rows" ]]
+  [[ "$(synthetic_ledger fallback_clinic)" == "$after_ledger" ]]
+  [[ "$(upgrade_catalog fallback_clinic)" == "$upgraded" ]]
+  echo 'Verified forward replay from the pre-upgrade archive.'
+}
