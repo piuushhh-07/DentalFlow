@@ -6,6 +6,8 @@ on:
     paths:
       - "scripts/rehearse-database-restore.sh"
       - "scripts/rehearse-populated-upgrade.sh"
+      - "scripts/recovery-set.mjs"
+      - "scripts/recovery-set.test.mjs"
       - "prisma/migrations/**"
       - "prisma/schema.prisma"
       - "package-lock.json"
@@ -15,6 +17,8 @@ on:
     paths:
       - "scripts/rehearse-database-restore.sh"
       - "scripts/rehearse-populated-upgrade.sh"
+      - "scripts/recovery-set.mjs"
+      - "scripts/recovery-set.test.mjs"
       - "prisma/migrations/**"
       - "prisma/schema.prisma"
       - "package-lock.json"
@@ -35,4 +39,5 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: node --test scripts/recovery-set.test.mjs
       - run: bash scripts/rehearse-database-restore.sh

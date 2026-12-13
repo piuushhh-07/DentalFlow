@@ -44,15 +44,32 @@ Do not point these commands at a hosted database. In particular, `db:migrate:dep
 
 ### Synthetic archive restore
 
-Run `bash scripts/rehearse-database-restore.sh` from the repository root with Docker, Node.js, GNU sed, sha256sum and the locked dependencies installed. The [Synthetic database restore workflow](../.github/workflows/synthetic-database-restore.yml) also runs the script on changes to the drill, migrations, schema or dependency lockfile. No hosted credentials are needed.
+Run `bash scripts/rehearse-database-restore.sh` from the repository root with Docker, Node.js, GNU sed, tar, GnuPG, sha256sum and the locked dependencies installed. The [Synthetic database restore workflow](../.github/workflows/synthetic-database-restore.yml) also runs the script on changes to the drill, migrations, schema or dependency lockfile. No hosted credentials are needed.
 
-1. Build two synthetic clinics from the current Prisma schema in a network-isolated PostgreSQL 17 container. Record exact counts and linked rows for clinics, user profiles, memberships, patients, appointments, treatment plans, trial claims, subscriptions, plan versions, payments, insurance providers and policies.
-2. Compute an archive digest on the source. Copy the custom-format archive to a private temporary file on the runner. Commit one identifiable synthetic write after the dump, then remove the source container and its anonymous volumes.
-3. Start an independent server from the same image without shared volumes or network access. Recreate only the two synthetic non-login roles. The database archive must supply the grants and policies. Reject a deliberately damaged copy by checksum before restoring the verified copy.
-4. Restore in one transaction. Require exact data and catalogue matches, including constraints, indexes, enum order, security flags and policies. The post-backup change must be absent. The read-only role must see just its clinic and hold SELECT alone. Unauthorized reads and writes must fail with SQLSTATE 42501.
+1. Build two synthetic clinics from the current Prisma schema in a network-isolated PostgreSQL 17 container. Record exact counts and linked rows for clinics, user profiles, memberships, patients, appointments, treatment plans, trial claims, subscriptions, plan versions, payments, insurance providers, policies, claims and documents.
+2. Compute an archive digest on the source. Pair the custom-format archive with two synthetic file copies using the check below. Encrypt the set with a one-use drill key and remove the plaintext working directory. Commit one identifiable synthetic write after the dump, then remove the source container and its anonymous volumes.
+3. Reject a truncated encrypted copy. Check the encrypted archive against the original digest, decrypt it into a fresh directory and start an independent server from the same image without shared volumes or network access. Recreate only the two synthetic non-login roles. The database archive must supply the grants and policies. Reject a deliberately damaged copy by checksum before restoring the verified copy.
+4. Restore in one transaction. Recompute the recovery digest from the archive, restored document references and recovered files. Require exact data and catalogue matches, including constraints, indexes, enum order, security flags and policies. The post-backup change must be absent. The read-only role must see just its clinic and hold SELECT alone. Unauthorized reads and writes must fail with SQLSTATE 42501.
 5. In a separate database, force a table conflict. The failed transaction must leave its original catalogue and sentinel row intact. The script removes the temporary archive and disposable container on exit.
 
 Record archive size, dump time, restore and validation time, and elapsed time from simulated source loss through validation. The last measurement includes target startup and the checksum test. The dump-start-to-loss interval bounds the simulated snapshot age. Exactly one deliberately later write is excluded. These measurements cannot establish hosted recovery targets. Test managed backup retention, actual migration history, Supabase Auth, application availability and separate Storage recovery independently.
+
+### Verify the database and document copies together
+
+The [offline checker](../scripts/recovery-set.mjs) reads a PostgreSQL custom archive named `database.dump` and a directory named `dentalflow-insurance-private` containing the linked files in their original paths. Use a private, read-only working copy outside the repository. The checker has no database client, provider credentials or upload step.
+
+On an approved isolated source with writes stopped for the export, supply one JSON array per line from the same snapshot as the dump. The rehearsal uses this query with unaligned, tuples-only output.
+
+```sql
+SELECT json_build_array("clinicId", "claimId", id, "storagePath")
+FROM insurance_documents WHERE "storagePath" IS NOT NULL;
+```
+
+1. Run `node scripts/recovery-set.mjs record "$source_directory" < "$source_references"`. Protect the resulting SHA-256 digest separately from the archive. Only a trusted original digest can detect substitution. Never log or commit the input rows.
+2. After recovery into an isolated destination, repeat the query on the restored database. Supply the original dump and independently recovered files. Run `node scripts/recovery-set.mjs verify "$restored_directory" "$trusted_digest" < "$restored_references"`. A successful result includes only the linked document count.
+3. Stop on any mismatch. Account for missing or unexpected objects privately, including pending cleanup entries. An empty set cannot establish document recovery. Never delete files or rewrite the trusted digest to clear a failure.
+
+The drill uses synthetic files on local disk and a temporary GnuPG key in the runner workspace. Its key is discarded on exit. No backup is retained. The check establishes consistency of the supplied copies. Source authenticity, key custody, remote retention and hosted Storage permissions still require separate evidence. No production export or transfer is authorized here.
 
 ### Populated upgrade and fallback
 
