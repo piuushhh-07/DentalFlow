@@ -85,15 +85,15 @@ The [13 December PostgreSQL drill](https://github.com/piuushhh-07/DentalFlow/act
 
 The [recovery inventory](./DISASTER_RECOVERY_RUNBOOK.md) confirms Free-tier production and a private insurance bucket with no object records. There is no verified independent production export, retained file copy or timed hosted recovery. Production recovery objectives remain unproven.
 
-Owner decisions: approved recovery owner, RPO, RTO, retention, operating
-budget and isolated restore target. Verify actual backup configuration,
-freshness and separate Storage recovery before opening the migration gate.
+On 13 December 2026, Piyush Kolte approved the [recovery targets](./DISASTER_RECOVERY_RUNBOOK.md#2-approved-recovery-objectives-and-ownership) and became the initial recovery and escalation owner. The maximum data loss is one hour, the maximum outage is eight hours and both data sources require 30 days of recoverable history. The [populated upgrade drill](https://github.com/piuushhh-07/DentalFlow/actions/runs/49070209894) preserved both synthetic clinic histories through migrations 54–70, restored the migration 53 archive to an empty database and successfully reapplied the pending SQL.
+
+The off-site destination, isolated hosted target and any spending remain unapproved. Verify actual backup freshness, separate Storage recovery and measured service restoration before opening the migration gate.
 See [recovery issue #324](https://github.com/piuushhh-07/DentalFlow/issues/324)
 and [Storage migration issue #329](https://github.com/piuushhh-07/DentalFlow/issues/329).
 
 ## P0 — Monitoring and incident response
 
-Both public production health endpoints returned HTTP 200 on 12 December. The repository includes a health monitor and a synthetic alert-drill workflow. Alert receipt and on-call ownership remain
+On 13 December the [liveness](https://dental-flow-brown.vercel.app/api/health/live) and [database readiness](https://dental-flow-brown.vercel.app/api/health) checks both reported `ok` at the PR #499 deployment. The repository includes a health monitor and a synthetic alert-drill workflow. Alert receipt and on-call ownership remain
 unverified. Review [issue #326](https://github.com/piuushhh-07/DentalFlow/issues/326)
 and the production monitoring runbook. Obtain owner approval of the
 responder and alert route, record a synthetic alert acknowledgement,
@@ -137,7 +137,7 @@ provider plan requirements and any owner-approved change. The hosted [staging E2
 1. Obtain a current, reviewed staging deployment and independently confirm its Supabase target and Test Mode payment credentials.
 2. Run the guarded staging Playwright workflow against the dedicated synthetic clinic. Record passed, failed and skipped tests separately. The ordinary CI routing smoke is not a substitute for browser workflow testing.
 3. Complete the mandate-first billing walkthrough, including cancellation before the first fee. Separately verify a scheduled first charge and renewal with their processed webhooks, and record termination evidence.
-4. Confirm recovery objectives, budget, backup freshness, private object recovery and approved restore evidence. Verify the production migration ledger and schema before obtaining explicit migration approval.
+4. Confirm the recovery budget and isolated target. Verify backup freshness, private object recovery and measured results against the approved objectives. Verify the production migration ledger and schema before obtaining explicit migration approval.
 5. Confirm alert receipt, responder coverage, incident rehearsal and private Storage checks.
 6. After approved production changes, verify deployment revision, health and the agreed acceptance evidence. The accountable owner records an explicit GO decision only after all mandatory gates are evidenced.
 

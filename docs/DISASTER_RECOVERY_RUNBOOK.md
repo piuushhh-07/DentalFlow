@@ -40,7 +40,7 @@ Run only from a clean checkout on a developer workstation with Docker available 
 
 Do not point these commands at a hosted database. In particular, `db:migrate:deploy` is a schema-changing operation: the local-only URL must be checked before execution. Do not invent or use production-derived fixtures; use only repository-owned synthetic fixtures.
 
-**Interim result:** a successful local rehearsal is evidence of migration reproducibility and application test coverage only. The P0 recovery gate remains open until an authorized owner supplies dated evidence of an actual off-site database export/backup, Storage object recovery is separately demonstrated, recovery objectives/owners are approved, and an isolated hosted restore drill passes. The local rehearsal must never be reported as a completed disaster-recovery restore.
+**Interim result:** a successful local rehearsal is evidence of migration reproducibility and application test coverage only. The P0 recovery gate remains open until an authorized owner supplies dated evidence of an actual off-site database export/backup, Storage object recovery is separately demonstrated, and an isolated hosted restore drill meets the approved objectives. The local rehearsal must never be reported as a completed disaster-recovery restore.
 
 ### Synthetic archive restore
 
@@ -62,23 +62,25 @@ The drill compares clinical, financial and insurance rows, verifies billing gran
 
 The fallback contains the old permissions. Keep it isolated. Never route traffic to it. This SQL rehearsal uses minimal Auth, Storage and migration ledger fixtures. It cannot reproduce hosted migration history, production lock duration, application availability or Supabase service behavior. Validate these independently before any production deployment.
 
-## 2. Record the recovery objectives before the drill
+## 2. Approved recovery objectives and ownership
 
-Complete this table with the business owner and technical recovery owner. Do not publish unapproved targets as commitments.
+On 13 December 2026, Piyush Kolte (`@piuushhh-07`) approved these internal targets and took responsibility for initial technical recovery and business escalation. **Hosted recovery remains unverified.** This decision grants no permission to spend, transfer production data, change hosted settings or perform a cutover.
 
-| Item                                               | Required recorded value                                      |
-| -------------------------------------------------- | ------------------------------------------------------------ |
-| Database RPO (maximum acceptable data loss)        | **TBD — owner approval required**                            |
-| Database RTO (maximum acceptable restoration time) | **TBD — owner approval required**                            |
-| Storage-object RPO / RTO                           | **TBD — verify separately**                                  |
-| Backup retention requirement                       | **TBD — confirm clinic/legal requirements and plan limits**  |
-| Technical recovery owner                           | **TBD — name and contact**                                   |
-| Business decision / escalation owner               | **TBD — name and contact**                                   |
-| Incident communication channel                     | **TBD**                                                      |
-| Last verified backup timestamp                     | **Unverified**. No dated off-site export has been evidenced. |
-| PITR enabled and earliest/latest recoverable time  | **Inactive**. No managed PITR window was evidenced.          |
+| Objective                    | Approved target                                        | Hosted evidence                   |
+| ---------------------------- | ------------------------------------------------------ | --------------------------------- |
+| Maximum data loss (RPO)      | 1 hour for the database and private files              | No verified common recovery point |
+| Maximum service outage (RTO) | 8 hours through validation of the restored application | No timed hosted drill             |
+| Backup retention             | 30 days of recoverable history for both data sources   | Retained copies unverified        |
 
-Proposed paid-launch targets are a one-hour maximum data-loss window, service restoration within eight hours, and 30 days of recoverable history. Evaluate database and private-document backups separately against those targets. Supabase Pro’s seven daily database backups alone do not cover the proposed window or retention. Agree on ownership, cost and backup design and verify a timed restore before publishing a customer commitment.
+During a recovery incident, escalate any missing backup, failed access check or likely target miss to Piyush Kolte. Record the decision and impact privately. A contact channel, alternate responder, off-site destination, isolated target and any costs still require approval. Keep personal contact details and sensitive evidence outside this repository.
+
+### Measure the targets during the drill
+
+1. Record the simulated loss time and the most recent proven restore point for each source in UTC. Verify the database references and recovered file checksums agree at the chosen point. Subtract that common point from the loss time. A gap over 60 minutes, an inconsistent pair or an unknown timestamp fails the check.
+2. Start the outage clock at the simulated service interruption. Include provisioning, restore, reconciliation, sign-in, clinic access, tenant denials and authorized file retrieval. Stop when the last required check passes. Record any failure and flag elapsed time over eight hours.
+3. Verify both backup histories span the prior 30 days. Record the oldest and newest usable points, gaps and proof that retained copies can be read. Keep the backup window separate from the clinic record retention policy.
+
+A daily database backup alone cannot meet the one-hour target. Treat each missing measurement as unverified and keep paid onboarding blocked.
 
 ## 3. Verify database backup and PITR configuration
 
@@ -139,7 +141,7 @@ The existing integration-test project was reported INACTIVE during the 2026-12-0
 6. Verify RLS is enabled on exposed clinic-data tables and test representative owner/staff access boundaries.
 7. Verify Storage buckets, object metadata, object bytes, and access policies independently using synthetic files.
 8. Configure the app against the isolated target only and run a minimal smoke test: sign-in, clinic selection, patient list, appointment list, and authorized document access.
-9. Record any data-loss window relative to the chosen recovery point and total elapsed restore time.
+9. Compare the common recovery point, elapsed outage and retained history with section 2. Record the measured values and any gaps.
 10. Clean up the disposable target only after evidence is retained and the recovery owner approves cleanup.
 
 ## 7. Pass/fail criteria
@@ -188,11 +190,14 @@ The checker does not connect to a database, access credentials, or apply migrati
 
 ## 9. Evidence log
 
-| Drill / verification date | Source backup / recovery point          | Target project ref                | Restore duration                                                       | Observed data-loss window                                          | Storage result      | Outcome                                              | Evidence                                                                              |
-| ------------------------- | --------------------------------------- | --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| 13 Dec 2026               | Synthetic PostgreSQL archive at PR #497 | Fresh server after source removal | 1,285 ms restore and validation, 3,473 ms including server replacement | 527 ms from dump start to simulated loss, one later write excluded | Separate test       | Passed corruption, permissions and rollback controls | [Run 49068607160](https://github.com/piuushhh-07/DentalFlow/actions/runs/49068607160) |
-| 13 Dec 2026               | Synthetic PostgreSQL archive at PR #487 | Disposable runner                 | Previous script reported 0 whole seconds                               | Unmeasured                                                         | Outside this drill  | Passed same-server archive and conflict checks       | [Run 49016032527](https://github.com/piuushhh-07/DentalFlow/actions/runs/49016032527) |
-| 13 Dec 2026               | Free plan and Storage inventory         | Read-only check                   | No restore                                                             | Unknown                                                            | Zero object records | **Blocked**                                          | See section 1                                                                         |
-| Pending                   | Approved hosted backup and object copy  | Isolated target required          | Unknown                                                                | Unknown                                                            | Unverified          | **Pending**                                          | Attach private evidence reference                                                     |
+| Drill / verification date | Source backup / recovery point          | Target project ref                | Restore duration                                                       | Observed data-loss window                                          | Storage result        | Outcome                                                         | Evidence                                                                              |
+| ------------------------- | --------------------------------------- | --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 13 Dec 2026               | Synthetic PostgreSQL archive at PR #499 | Fresh server after source removal | 3,442 ms including server replacement                                  | 513 ms from dump start to simulated loss, one later write excluded | Separate test         | Passed integrity and access checks                              | [Run 49070209894](https://github.com/piuushhh-07/DentalFlow/actions/runs/49070209894) |
+| 13 Dec 2026               | Synthetic migration 53 archive          | Empty fallback database           | 630 ms for upgrade and checks, 881 ms for fallback and checks          | No outage simulated                                                | SQL fixtures only     | Preserved both clinic histories through migration 70 and replay | [Run 49070209894](https://github.com/piuushhh-07/DentalFlow/actions/runs/49070209894) |
+| 13 Dec 2026               | Encrypted synthetic PDF at PR #498      | Disposable local Supabase         | 105 ms including access checks                                         | No outage simulated                                                | Exact bytes recovered | Passed owner access and unauthorized access denials             | [Run 49069280520](https://github.com/piuushhh-07/DentalFlow/actions/runs/49069280520) |
+| 13 Dec 2026               | Synthetic PostgreSQL archive at PR #497 | Fresh server after source removal | 1,285 ms restore and validation, 3,473 ms including server replacement | 527 ms from dump start to simulated loss, one later write excluded | Separate test         | Passed corruption, permissions and rollback controls            | [Run 49068607160](https://github.com/piuushhh-07/DentalFlow/actions/runs/49068607160) |
+| 13 Dec 2026               | Synthetic PostgreSQL archive at PR #487 | Disposable runner                 | Previous script reported 0 whole seconds                               | Unmeasured                                                         | Outside this drill    | Passed same-server archive and conflict checks                  | [Run 49016032527](https://github.com/piuushhh-07/DentalFlow/actions/runs/49016032527) |
+| 13 Dec 2026               | Free plan and Storage inventory         | Read-only check                   | No restore                                                             | Unknown                                                            | Zero object records   | **Blocked**                                                     | See section 1                                                                         |
+| Pending                   | Approved hosted backup and object copy  | Isolated target required          | Unknown                                                                | Unknown                                                            | Unverified            | **Pending**                                                     | Attach private evidence reference                                                     |
 
 **Launch decision** remains blocked until the recovery owner can identify an independent backup and object copy, prove recovery on an approved target and compare measured results against approved objectives.
