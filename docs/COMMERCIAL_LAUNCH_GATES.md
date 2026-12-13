@@ -81,7 +81,9 @@ deployment. No production migration was run.
 
 All completed production migration names appear in staging. The production batch includes the private insurance Storage authorization helper and the AutoPay, platform operator, support, and notification migrations. Of the 70 staging entries, 41 match the current Git files byte for byte and 28 match after accounting for LF and CRLF. Of the 53 production entries, two match byte for byte and 50 match after accounting for line endings. The remaining entry in both databases, `20261118170000_patient_lead_conversion`, matches historical revision `68cc3e9`. Both catalogs contain the `PatientLeadStatus.CONVERTED` enum value. Record this baseline alongside schema and runtime checks before a separately approved migration. [Migration issue #329](https://github.com/piuushhh-07/DentalFlow/issues/329)
 
-The [synthetic archive restore](https://github.com/piuushhh-07/DentalFlow/actions/runs/48644314634) and [disposable Supabase integration](https://github.com/piuushhh-07/DentalFlow/actions/runs/48644313876) passed on master after PR #457. Production backup freshness, an isolated restore from a production backup, and recovery of private Storage object bytes remain unverified.
+The [13 December PostgreSQL drill](https://github.com/piuushhh-07/DentalFlow/actions/runs/49068607160) recovered both synthetic clinics on a fresh server after removing the original one. Source removal through verification took 3.473 seconds for a 367,056-byte archive. The drill excluded exactly one later write and rejected a damaged archive. The [disposable integration run](https://github.com/piuushhh-07/DentalFlow/actions/runs/49022422899) also passed at PR #494.
+
+The [recovery inventory](./DISASTER_RECOVERY_RUNBOOK.md) confirms Free-tier production and a private insurance bucket with no object records. There is no verified independent production export, retained file copy or timed hosted recovery. Production recovery objectives remain unproven.
 
 Owner decisions: approved recovery owner, RPO, RTO, retention, operating
 budget and isolated restore target. Verify actual backup configuration,
