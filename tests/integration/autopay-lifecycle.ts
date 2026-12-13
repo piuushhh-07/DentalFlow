@@ -15,11 +15,13 @@ import {
   TRIAL_AUTHORIZATION_WINDOW,
   TRIAL_DURATION,
 } from "@/features/billing/lib/trial-window";
+import { signedWebhookFixture } from "./signed-webhook";
 
 const syntheticId = (prefix: string) =>
   prefix + randomUUID().replaceAll("-", "");
 
 export async function exerciseAutoPayLifecycle(context: TestContext) {
+  const receiver = signedWebhookFixture(context);
   for (const plan of DENTALFLOW_COMMERCIAL_PLANS) {
     await context.test(plan.code, async (t) => {
       // Historical synthetic timestamps avoid any real wait or provider calls.
@@ -107,7 +109,7 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
                 payments: { where: { status: "SUCCEEDED" } },
               },
             });
-          const send = async (
+          const buildEvent = (
             event: string,
             status: string,
             at: Date,
@@ -116,7 +118,7 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
             periodStart = at,
           ) => {
             eventIds.push(eventId);
-            return processRazorpayWebhook(
+            return [
               eventId,
               JSON.stringify({
                 entity: "event",
@@ -150,17 +152,32 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
                     : {}),
                 },
               }),
+            ] as const;
+          };
+          const send = (...args: Parameters<typeof buildEvent>) =>
+            receiver.deliver(...buildEvent(...args));
+          const assertTamperRejected = async (
+            event: ReturnType<typeof buildEvent>,
+            at: Date,
+          ) => {
+            const before = await read();
+            assert.equal(canUsePaidEntitlements(before, at), false);
+            await receiver.rejectTampered(...event);
+            assert.deepEqual(await read(), before);
+            assert.equal(
+              await prisma.billingPayment.count({
+                where: { subscriptionId: subscription.id },
+              }),
+              0,
             );
           };
-          assert.equal(
-            canUsePaidEntitlements(await read(), attemptedAt),
-            false,
-          );
-          await send(
+          const authorization = buildEvent(
             "subscription.authenticated",
             "authenticated",
             attemptedAt,
           );
+          await assertTamperRejected(authorization, attemptedAt);
+          await receiver.deliver(...authorization);
           const trial = await read();
           assert.equal(trial.status, "TRIALING");
           assert.equal(+trial.trialStartedAt!, +attemptedAt);
@@ -186,42 +203,52 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
               id: syntheticId("pay_"),
               amount: plan.amountMinor,
             };
+            // Retain precise processor errors for business rule rejections.
             await assert.rejects(
-              send("subscription.charged", "active", beforeCharge, payment),
+              processRazorpayWebhook(
+                ...buildEvent(
+                  "subscription.charged",
+                  "active",
+                  beforeCharge,
+                  payment,
+                ),
+              ),
               /does not match the scheduled billing period/,
             );
             await assert.rejects(
-              send("subscription.charged", "active", endsAt, {
-                ...payment,
-                amount: plan.amountMinor - 1,
-              }),
+              processRazorpayWebhook(
+                ...buildEvent("subscription.charged", "active", endsAt, {
+                  ...payment,
+                  amount: plan.amountMinor - 1,
+                }),
+              ),
               /amount or currency does not match/,
             );
             assert.equal((await read()).payments.length, 0);
             const eventId = syntheticId("evt_");
-            assert.equal(
-              await send(
+            const charge = buildEvent(
+              "subscription.charged",
+              "active",
+              endsAt,
+              payment,
+              eventId,
+            );
+            await assertTamperRejected(charge, endsAt);
+            await receiver.deliver(...charge);
+            await receiver.rejectConflict(
+              ...buildEvent(
                 "subscription.charged",
                 "active",
                 endsAt,
-                payment,
+                { ...payment, id: syntheticId("pay_") },
                 eventId,
               ),
-              "processed",
             );
-            assert.equal(
-              await send(
-                "subscription.charged",
-                "active",
-                endsAt,
-                payment,
-                eventId,
-              ),
-              "duplicate",
-            );
+            await receiver.deliver(...charge, "duplicate");
             const active = await read();
             assert.equal(active.status, "ACTIVE");
             assert.equal(active.payments.length, 1);
+            assert.equal(active.payments[0].providerPaymentId, payment.id);
             assert.equal(active.payments[0].amountMinor, plan.amountMinor);
             assert.equal(canUsePaidEntitlements(active, endsAt), true);
             const renewalAt = nextPeriod(endsAt);
