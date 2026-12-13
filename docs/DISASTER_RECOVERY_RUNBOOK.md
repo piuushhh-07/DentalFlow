@@ -44,7 +44,7 @@ Do not point these commands at a hosted database. In particular, `db:migrate:dep
 
 ### Synthetic archive restore
 
-Run `bash scripts/rehearse-database-restore.sh` from the repository root with Docker, Node.js and the locked dependencies installed. The [Synthetic database restore workflow](../.github/workflows/synthetic-database-restore.yml) also runs the script on changes to the drill, schema or dependency lockfile. No hosted credentials are needed.
+Run `bash scripts/rehearse-database-restore.sh` from the repository root with Docker, Node.js, GNU sed, sha256sum and the locked dependencies installed. The [Synthetic database restore workflow](../.github/workflows/synthetic-database-restore.yml) also runs the script on changes to the drill, migrations, schema or dependency lockfile. No hosted credentials are needed.
 
 1. Build two synthetic clinics from the current Prisma schema in a network-isolated PostgreSQL 17 container. Record exact counts and linked rows for clinics, user profiles, memberships, patients, appointments, treatment plans, trial claims, subscriptions, plan versions, payments, insurance providers and policies.
 2. Compute an archive digest on the source. Copy the custom-format archive to a private temporary file on the runner. Commit one identifiable synthetic write after the dump, then remove the source container and its anonymous volumes.
@@ -53,6 +53,14 @@ Run `bash scripts/rehearse-database-restore.sh` from the repository root with Do
 5. In a separate database, force a table conflict. The failed transaction must leave its original catalogue and sentinel row intact. The script removes the temporary archive and disposable container on exit.
 
 Record archive size, dump time, restore and validation time, and elapsed time from simulated source loss through validation. The last measurement includes target startup and the checksum test. The dump-start-to-loss interval bounds the simulated snapshot age. Exactly one deliberately later write is excluded. These measurements cannot establish hosted recovery targets. Test managed backup retention, actual migration history, Supabase Auth, application availability and separate Storage recovery independently.
+
+### Populated upgrade and fallback
+
+The same command also runs a [migration rehearsal](../scripts/rehearse-populated-upgrade.sh) on separate databases inside the isolated server. It rebuilds the first 53 committed migrations through `20261121150000_revoke_remaining_clinic_api_grants`, the production ledger boundary observed on 13 December. It creates two synthetic clinic histories with paid subscriptions, a legacy card-free trial and deliberately broad billing grants. It takes a pre-upgrade archive before applying the remaining SQL in order.
+
+The drill compares clinical, financial and insurance rows, verifies billing grant removal, checks the private Storage policy references and rejects an invalid trial. It times recovery of the earlier archive into a separate empty database. It compares the original data, public catalogue and synthetic checksum ledger, then repeats the upgrade and compares both outcomes. PostgreSQL may print equivalent casts on individual text literals after restore. The catalogue comparison accounts for that change while retaining the literal values and order.
+
+The fallback contains the old permissions. Keep it isolated. Never route traffic to it. This SQL rehearsal uses minimal Auth, Storage and migration ledger fixtures. It cannot reproduce hosted migration history, production lock duration, application availability or Supabase service behavior. Validate these independently before any production deployment.
 
 ## 2. Record the recovery objectives before the drill
 

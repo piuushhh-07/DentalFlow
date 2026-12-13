@@ -46,7 +46,8 @@ docker exec "$container" createdb -U postgres source_clinic
 bootstrap_roles
 
 ./node_modules/.bin/prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script | psql_in source_clinic
-psql_in source_clinic <<'SQL'
+seed_clinics() {
+  psql_in "$1" <<'SQL'
 BEGIN;
 INSERT INTO clinics (id, name, "publicBookingSlug", "updatedAt")
 VALUES ('10000000-0000-4000-8000-000000000001', 'Rehearsal A', 'rehearsal-a', now()),
@@ -57,8 +58,7 @@ SELECT gen_random_uuid(), c.id, u.id, 'OWNER', now()
 FROM (SELECT id, row_number() OVER (ORDER BY id) AS n FROM clinics) c
 JOIN (SELECT id, row_number() OVER (ORDER BY id) AS n FROM user_profiles) u USING (n);
 INSERT INTO patients (id, "clinicId", "fullName", "phoneNumber", "normalizedPhone", "updatedAt")
-SELECT gen_random_uuid(), id, name || ' synthetic patient', '9990000000', '9990000000', now() FROM clinics;
-INSERT INTO billing_trial_claims ("ownerId", "clinicId") SELECT "userId", "clinicId" FROM clinic_memberships;
+SELECT gen_random_uuid(), id, name || ' synthetic patient', '0000000000', '+910000000000', now() FROM clinics;
 -- Representative synthetic clinical, commercial and insurance records for both tenants.
 INSERT INTO appointments (id, "clinicId", "patientId", "scheduledAt", "durationMinutes",
                           "dentistName", "chairLabel", type, "updatedAt")
@@ -86,6 +86,14 @@ INSERT INTO insurance_policies (id, "clinicId", "patientId", "providerId",
 SELECT gen_random_uuid(), p."clinicId", p.id, i.id, 'SYNTHETIC-' || p.id::text,
        current_date, current_date + 365, 10000.25, now()
 FROM patients p JOIN insurance_providers i ON i."clinicId" = p."clinicId";
+COMMIT;
+SQL
+}
+
+seed_clinics source_clinic
+psql_in source_clinic <<'SQL'
+BEGIN;
+INSERT INTO billing_trial_claims ("ownerId", "clinicId") SELECT "userId", "clinicId" FROM clinic_memberships;
 -- Synthetic roles and policy: test whether the archive preserves access controls,
 -- not whether the hosted Supabase policies are configured correctly.
 ALTER TABLE patients ENABLE ROW LEVEL SECURITY;
@@ -155,7 +163,8 @@ WHERE ns.nspname = 'public'
 ORDER BY tbl.relname, idx.relname;
 
 SELECT jsonb_build_array('table-security', tbl.relname, tbl.relrowsecurity,
-                         tbl.relforcerowsecurity, tbl.relacl)::text
+                         tbl.relforcerowsecurity,
+                         ARRAY(SELECT unnest(coalesce(tbl.relacl, acldefault('r', tbl.relowner)))::text ORDER BY 1))::text
 FROM pg_class tbl
 JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
 WHERE ns.nspname = 'public' AND tbl.relkind IN ('r', 'p')
@@ -315,3 +324,7 @@ fi
 [[ "$(catalog_snapshot conflicting_clinic)" == "$conflict_catalog" ]]
 [[ "$(psql_in conflicting_clinic -Atc 'SELECT sentinel FROM public.user_profiles')" == "synthetic restore conflict" ]]
 echo 'Verified atomic rollback of a conflicting synthetic archive restore.'
+
+# Reuse the isolated server and fixture set for a populated SQL upgrade and fallback.
+source scripts/rehearse-populated-upgrade.sh
+rehearse_populated_upgrade
