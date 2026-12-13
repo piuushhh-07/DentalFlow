@@ -43,6 +43,16 @@ catalogue_reference() {
   done <<< "$report"
 }
 
+verify_api_grants() {
+  local actual expected
+  actual=$(psql_in "$1" -At < scripts/migration-api-grants.sql) || return 1
+  expected=$(printf '%s|3|%d|0\n' anon "$2" authenticated "$2" service_role "$2")
+  [[ "$actual" == "$expected" ]] || {
+    echo 'Unexpected public application table privileges.' >&2
+    return 1
+  }
+}
+
 upgrade_catalog() {
   # PostgreSQL 17 may move a varchar[] -> text[] cast onto the individual
   # literals during pg_restore. Normalize only these CHECK expressions.
@@ -94,13 +104,6 @@ BEGIN
   THEN RAISE EXCEPTION 'Private Storage policy migration incomplete';
   END IF;
 
-  IF EXISTS (
-    SELECT FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS roles(role_name)
-    CROSS JOIN (VALUES ('billing_plan_versions'), ('clinic_subscriptions'), ('billing_payments')) AS tables(tbl)
-    WHERE has_table_privilege(role_name, tbl, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
-  ) THEN RAISE EXCEPTION 'Legacy Data API access survived upgrade';
-  END IF;
-
   BEGIN
     UPDATE clinic_subscriptions SET "trialStartedAt" = NULL WHERE status = 'TRIALING';
     RAISE EXCEPTION 'Invalid legacy trial accepted';
@@ -110,6 +113,7 @@ BEGIN
   END;
 END $$;
 SQL
+  verify_api_grants "$database" 0
   expect_permission_denied "$database" 'SET ROLE authenticated; SELECT id FROM billing_payments;'
 }
 
@@ -155,6 +159,7 @@ FROM clinic_subscriptions WHERE status = 'CANCELLED';
 -- Deliberately seed the grants that migration 55 must remove.
 GRANT ALL ON billing_plan_versions, clinic_subscriptions, billing_payments TO anon, authenticated, service_role;
 SQL
+  verify_api_grants legacy_clinic 3
   rows=$(legacy_rows legacy_clinic)
   [[ $(wc -l <<< "$rows") -eq 12 ]] && ! grep -q '^$' <<< "$rows" || return 1
   original=$(upgrade_catalog legacy_clinic)
