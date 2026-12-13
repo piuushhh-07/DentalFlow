@@ -2,15 +2,19 @@
 set -euo pipefail
 
 # Only synthetic fixtures, no host ports, network access or shared volumes.
-# A private, short-lived runner file is the only archive that survives source loss.
+# Only the encrypted set, an independent digest and a disposable drill key survive source loss.
 umask 077
-archive=$(mktemp)
+workspace=$(mktemp -d)
+bundle="$workspace/files"
+archive="$bundle/database.dump"
+bucket=dentalflow-insurance-private
 container=
 cleanup() {
-  rm -f -- "$archive"
+  rm -rf -- "$workspace"
   if [[ -n "$container" ]]; then docker rm -fv "$container" >/dev/null; fi
 }
 trap cleanup EXIT
+mkdir "$bundle" "$workspace/gnupg"
 
 now_ms() {
   node -p 'Date.now()'
@@ -94,6 +98,17 @@ seed_clinics source_clinic
 psql_in source_clinic <<'SQL'
 BEGIN;
 INSERT INTO billing_trial_claims ("ownerId", "clinicId") SELECT "userId", "clinicId" FROM clinic_memberships;
+INSERT INTO insurance_claims (id, "clinicId", "patientId", "policyId", type, "treatmentDetails",
+                              "treatmentDate", "estimatedCost", "amountClaimed", "updatedAt")
+SELECT gen_random_uuid(), "clinicId", "patientId", id, 'REIMBURSEMENT', 'Synthetic visit',
+       current_date, 1250.50, 1000, now() FROM insurance_policies;
+WITH documents AS (
+  SELECT gen_random_uuid() AS id, "clinicId", id AS "claimId" FROM insurance_claims
+)
+INSERT INTO insurance_documents (id, "clinicId", "claimId", type, name, status, "storagePath", "receivedAt", "updatedAt")
+SELECT id, "clinicId", "claimId", 'POLICY_COPY', 'Synthetic document', 'RECEIVED',
+       concat_ws('/', "clinicId", "claimId", id, gen_random_uuid()::text || '.pdf'), now(), now()
+FROM documents;
 -- Synthetic roles and policy: test whether the archive preserves access controls,
 -- not whether the hosted Supabase policies are configured correctly.
 ALTER TABLE patients ENABLE ROW LEVEL SECURITY;
@@ -107,7 +122,8 @@ snapshot() {
   psql_in "$1" -Atc '
     SELECT jsonb_build_array(to_jsonb(c), to_jsonb(p), to_jsonb(m), to_jsonb(t),
                              to_jsonb(a), to_jsonb(tp), to_jsonb(s), to_jsonb(v),
-                             to_jsonb(b), to_jsonb(i), to_jsonb(ip), to_jsonb(u))::text
+                             to_jsonb(b), to_jsonb(i), to_jsonb(ip), to_jsonb(u),
+                             to_jsonb(ic), to_jsonb(doc))::text
     FROM clinics c
     JOIN patients p ON p."clinicId" = c.id
     JOIN clinic_memberships m ON m."clinicId" = c.id
@@ -120,6 +136,8 @@ snapshot() {
     JOIN billing_payments b ON b."clinicId" = c.id AND b."subscriptionId" = s.id
     JOIN insurance_policies ip ON ip."clinicId" = c.id AND ip."patientId" = p.id
     JOIN insurance_providers i ON i."clinicId" = c.id AND i.id = ip."providerId"
+    JOIN insurance_claims ic ON ic."clinicId" = c.id AND ic."policyId" = ip.id AND ic."patientId" = p.id
+    JOIN insurance_documents doc ON doc."clinicId" = c.id AND doc."claimId" = ic.id
     ORDER BY c.id'
 }
 catalog_snapshot() {
@@ -223,10 +241,37 @@ SELECT concat_ws(',', (SELECT count(*) FROM clinics),
   (SELECT count(*) FROM treatment_plans), (SELECT count(*) FROM clinic_subscriptions),
   (SELECT count(*) FROM billing_plan_versions), (SELECT count(*) FROM billing_payments),
   (SELECT count(*) FROM insurance_providers), (SELECT count(*) FROM insurance_policies),
-  (SELECT count(*) FROM user_profiles));
+  (SELECT count(*) FROM user_profiles), (SELECT count(*) FROM insurance_claims),
+  (SELECT count(*) FROM insurance_documents WHERE "storagePath" IS NOT NULL));
 SQL
 )
-  [[ "$counts" == "2,2,2,2,2,2,2,1,2,2,2,2" ]]
+  [[ "$counts" == "2,2,2,2,2,2,2,1,2,2,2,2,2,2" ]]
+}
+
+document_references() {
+  psql_in "$1" -At <<'SQL'
+SELECT json_build_array("clinicId", "claimId", id, "storagePath")
+FROM insurance_documents WHERE "storagePath" IS NOT NULL;
+SQL
+}
+
+# Local files model the separate object bytes. The Supabase integration job
+# exercises the actual Storage API and its membership policies independently.
+make_synthetic_documents() {
+  local path
+  psql_in source_clinic -Atc 'SELECT "storagePath" FROM insurance_documents' |
+    while IFS= read -r path; do
+      [[ $path =~ ^([0-9a-f-]{36}/){3}[0-9a-f-]{36}\.pdf$ ]] || return 1
+      mkdir -p "$bundle/$bucket/${path%/*}"
+      printf '%%PDF-1.4\n%% synthetic %s\n%%%%EOF\n' "${path%%/*}" > "$bundle/$bucket/$path"
+    done
+}
+
+drill_gpg() {
+  # Explicit S2K cost keeps this disposable key independent of a user's agent.
+  gpg --no-options --homedir "$workspace/gnupg" --batch --quiet --no-symkey-cache \
+    --no-autostart --s2k-count 65011712 \
+    --pinentry-mode loopback --passphrase-fd 3 "$@" 3< "$workspace/drill.key"
 }
 
 check_role_access source_clinic
@@ -246,6 +291,16 @@ docker exec "$container" cat /tmp/synthetic-clinics.dump > "$archive"
 dump_end=$(now_ms)
 printf 'Synthetic archive created in %d ms, bytes=%s\n' "$((dump_end - dump_start))" "$(wc -c < "$archive")"
 
+# Record the source digest while the disposable fixtures are quiescent.
+make_synthetic_documents
+receipt=$(document_references source_clinic | node scripts/recovery-set.mjs record "$bundle")
+[[ "$receipt" =~ ^[a-f0-9]{64}$ ]]
+node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))' > "$workspace/drill.key"
+tar -C "$bundle" -cf - database.dump "$bucket" |
+  drill_gpg --symmetric --cipher-algo AES256 --output "$workspace/archive.gpg"
+encrypted_checksum=$(sha256sum "$workspace/archive.gpg")
+rm -rf -- "$bundle"
+
 # Prove the boundary: one known committed change happens after the snapshot.
 # It must be present on the source and absent after restoring the earlier data.
 psql_in source_clinic <<'SQL'
@@ -259,6 +314,19 @@ source_id=$container
 docker rm -fv "$source_id" >/dev/null
 container=
 echo 'Synthetic source cluster and anonymous volumes removed before recovery.'
+# Never extract the partial output of a failed decryption.
+head -c 40 "$workspace/archive.gpg" > "$workspace/truncated.gpg"
+if drill_gpg --output "$workspace/rejected.tar" --decrypt "$workspace/truncated.gpg" 2>/dev/null; then
+  echo 'Truncated encrypted archive unexpectedly decrypted.' >&2
+  exit 1
+fi
+echo 'Truncated encrypted archive rejected.'
+# Decrypt only our own verified archive before extracting into a new directory.
+[[ $(sha256sum "$workspace/archive.gpg") == "$encrypted_checksum" ]]
+drill_gpg --output "$workspace/verified.tar" --decrypt "$workspace/archive.gpg"
+mkdir "$bundle"
+tar -C "$bundle" --no-same-owner --no-same-permissions -xf "$workspace/verified.tar"
+rm -f "$workspace/verified.tar" "$workspace/drill.key"
 start_cluster "$image"
 [[ "$container" != "$source_id" ]]
 bootstrap_roles
@@ -291,6 +359,7 @@ restore_start=$(now_ms)
 docker exec "$container" pg_restore -U postgres --exit-on-error --single-transaction -d restored_clinic /tmp/synthetic-clinics.dump
 check_role_access restored_clinic
 check_fixture_counts restored_clinic
+document_references restored_clinic | node scripts/recovery-set.mjs verify "$bundle" "$receipt"
 actual=$(snapshot restored_clinic)
 [[ "$actual" == "$expected" ]]
 actual_catalog=$(catalog_snapshot restored_clinic)
