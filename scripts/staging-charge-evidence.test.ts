@@ -50,8 +50,8 @@ test("only an immediate, matching, unpaid trial cancellation counts", () => {
   }
 });
 
-test("a captured charge must match the subscription, receipt, amount and currency", () => {
-  const subscription = { id: "sub_fixture" };
+test("a captured charge must match the subscription, plan, receipt, amount and currency", () => {
+  const subscription = { id: "sub_fixture", planId: "plan_fixture" };
   const payment = {
     id: "pay_fixture",
     status: "captured",
@@ -64,12 +64,15 @@ test("a captured charge must match the subscription, receipt, amount and currenc
     currency: payment.currency,
   };
   const matches = (payload: unknown) =>
-    matchesCapturedCharge(payload, subscription.id, receipt);
+    matchesCapturedCharge(payload, subscription, receipt);
   assert.ok(matches({ subscription, payment }));
   for (const payload of [
     null,
     { subscription },
-    { subscription: { id: "sub_other" }, payment },
+    { subscription: { ...subscription, id: "sub_other" }, payment },
+    { subscription: { id: subscription.id }, payment },
+    { subscription: { ...subscription, planId: null }, payment },
+    { subscription: { ...subscription, planId: "plan_other" }, payment },
     ...[
       { id: "pay_other" },
       { status: "authorized" },

@@ -69,12 +69,13 @@ async function main() {
     assert.equal(+subscription.trialEndsAt, consent.firstChargeAt);
     assert.ok(+subscription.trialStartedAt <= consent.checkoutExpiresAt);
     const providerId = subscription.providerSubscriptionId;
-    assert.ok(providerId);
+    const planId = subscription.planVersion.providerPlanId;
+    assert.ok(providerId && planId);
     const remote = await provider(
       "subscriptions/" + encodeURIComponent(providerId),
     );
     assert.equal(remote.id, providerId);
-    assert.equal(remote.plan_id, subscription.planVersion.providerPlanId);
+    assert.equal(remote.plan_id, planId);
     assert.equal(remote.notes.local_subscription_id, subscription.id);
     assert.equal(remote.start_at * 1000, consent.firstChargeAt);
     assert.equal(remote.paid_count, subscription.payments.length);
@@ -105,6 +106,7 @@ async function main() {
       const events = await db.billingWebhookEvent.findMany({
         where: {
           status: "PROCESSED",
+          processedAt: { not: null },
           eventType: "subscription.charged",
           AND: [
             { payload: { path: ["subscription", "id"], equals: providerId } },
@@ -119,7 +121,11 @@ async function main() {
         orderBy: { eventCreatedAt: "asc" },
       });
       const event = events.find((entry) =>
-        matchesCapturedCharge(entry.payload, providerId, payment),
+        matchesCapturedCharge(
+          entry.payload,
+          { id: providerId, planId },
+          payment,
+        ),
       );
       assert.ok(event, "Missing matching processed charge webhook");
       assert.ok(+event.eventCreatedAt >= consent.firstChargeAt);

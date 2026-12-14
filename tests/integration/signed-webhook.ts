@@ -77,5 +77,19 @@ export function signedWebhookFixture(context: TestContext) {
         error: "Invalid webhook event.",
       });
     },
+    async expectProcessingFailure(id: string, body: string) {
+      const response = await post(id, body);
+      assert.equal(response.status, 500);
+      assert.deepEqual(await response.json(), {
+        error: "Webhook event processing failed.",
+      });
+      assert.deepEqual(
+        await prisma.billingWebhookEvent.findUniqueOrThrow({
+          where: { providerEventId: id },
+          select: { status: true, processedAt: true, attemptCount: true },
+        }),
+        { status: "FAILED", processedAt: null, attemptCount: 1 },
+      );
+    },
   };
 }
