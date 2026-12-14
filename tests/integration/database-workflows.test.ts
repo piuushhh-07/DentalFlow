@@ -2399,6 +2399,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
               new Date(trialStartedAt.getTime() + offsetMs),
               payment,
               clinicBId,
+              billingPlan.providerPlanId ?? undefined,
             ),
           );
           return result;
@@ -2486,6 +2487,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             new Date(trialStartedAt.getTime() + 600 + index),
             invalidCase.payment,
             clinicBId,
+            billingPlan.providerPlanId ?? undefined,
           );
           webhookEventIds.push(invalidEventId);
           await assert.rejects(
@@ -2567,6 +2569,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           new Date(trialStartedAt.getTime() + 1_000),
           { id: firstPayment, status: "captured" },
           clinicBId,
+          billingPlan.providerPlanId ?? undefined,
         );
         webhookEventIds.push(chargeEventId);
         assert.equal(
@@ -2785,6 +2788,21 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         assert.equal(afterRenewalCharge.planVersionId, nextPlan.id);
         assert.equal(afterRenewalCharge.pendingPlanVersionId, null);
         assert.equal(afterRenewalCharge.pendingPlanChangeAt, null);
+
+        // A new event ID can replay a capture from the previous plan.
+        // Keep its original receipt and leave the new plan untouched.
+        const replayId = `evt_${randomUUID().replaceAll("-", "")}`;
+        webhookEventIds.push(replayId);
+        assert.equal(
+          await processRazorpayWebhook(replayId, chargeBody),
+          "processed",
+        );
+        assert.deepEqual(
+          await freshReader.clinicSubscription.findUniqueOrThrow({
+            where: { id: subscriptionA.id },
+          }),
+          afterRenewalCharge,
+        );
 
         const cancellationTime = new Date(+renewalTime + 1_000);
         const cancellationOffset = +cancellationTime - +trialStartedAt;

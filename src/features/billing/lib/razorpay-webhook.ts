@@ -352,7 +352,11 @@ async function persistPayment(
   subscription: {
     id: string;
     clinicId: string;
-    planVersion: { amountMinor: number; currency: string };
+    planVersion: {
+      providerPlanId: string | null;
+      amountMinor: number;
+      currency: string;
+    };
   },
 ): Promise<boolean> {
   const payment = event.payment;
@@ -406,6 +410,18 @@ async function persistPayment(
     // A captured payment is final. Replays must not change subscription state
     // or be checked against a later plan's price.
     if (existing.status === BillingPaymentStatus.SUCCEEDED) return true;
+  }
+
+  // Only a new capture (including recovery of a failed payment) can extend
+  // access. Its price alone cannot identify the plan in effect for this period.
+  if (
+    paymentStatus === BillingPaymentStatus.SUCCEEDED &&
+    (!subscription.planVersion.providerPlanId ||
+      event.subscription?.planId !== subscription.planVersion.providerPlanId)
+  ) {
+    throw new InvalidRazorpayPaymentError(
+      "The captured payment does not match the effective subscription plan.",
+    );
   }
 
   if (

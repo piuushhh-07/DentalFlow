@@ -116,6 +116,7 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
             payment?: { id: string; amount: number },
             eventId = syntheticId("evt_"),
             periodStart = at,
+            eventPlan: string | null = providerPlanId,
           ) => {
             eventIds.push(eventId);
             return [
@@ -128,7 +129,7 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
                   subscription: {
                     entity: {
                       id: providerId,
-                      plan_id: providerPlanId,
+                      plan_id: eventPlan ?? undefined,
                       status,
                       current_start: +periodStart / 1000,
                       current_end: +nextPeriod(periodStart) / 1000,
@@ -312,6 +313,31 @@ export async function exerciseAutoPayLifecycle(context: TestContext) {
             assert.equal(failedReceipt.status, "FAILED");
             assert.equal(failedReceipt.subscriptionId, subscription.id);
             const recoveredAt = new Date(+renewalAt + 2000);
+            // Same amount and currency, valid signature, wrong or absent
+            // plan. Neither a new receipt nor a failed one can unlock access.
+            const beforeRecovery = await read();
+            for (const eventPlan of [syntheticId("plan_"), null]) {
+              for (const id of [syntheticId("pay_"), failedPayment.id]) {
+                await receiver.expectProcessingFailure(
+                  ...buildEvent(
+                    "subscription.charged",
+                    "active",
+                    recoveredAt,
+                    { id, amount: plan.amountMinor },
+                    syntheticId("evt_"),
+                    renewalAt,
+                    eventPlan,
+                  ),
+                );
+                assert.deepEqual(await read(), beforeRecovery);
+                assert.deepEqual(
+                  await prisma.billingPayment.findUnique({
+                    where: { providerPaymentId: id },
+                  }),
+                  id === failedPayment.id ? failedReceipt : null,
+                );
+              }
+            }
             await send(
               "subscription.charged",
               "active",
