@@ -82,7 +82,15 @@ test("diagnostics distinguish exact, line endings, reviewed history and unknown 
   const source = new Map([
     ["exact", sql],
     ["line_endings", sql],
-    [historical, sql],
+    [
+      historical,
+      readFileSync(
+        new URL(
+          `../prisma/migrations/${historical}/migration.sql`,
+          import.meta.url,
+        ),
+      ),
+    ],
     ["unknown", sql],
   ]);
   const ledger = [
@@ -114,7 +122,15 @@ test("diagnostics distinguish exact, line endings, reviewed history and unknown 
 
 test("both line endings of the reviewed 68cc3e9 SQL are historical and still block deployment", () => {
   const name = "20261118170000_patient_lead_conversion";
-  const reviewed = `ALTER TYPE "PatientLeadStatus" ADD VALUE 'CONVERTED';`;
+  const fixture = readFileSync(
+    new URL(`./fixtures/${name}/migration.sql`, import.meta.url),
+    "utf8",
+  );
+  assert.equal(
+    fixture,
+    `ALTER TYPE "PatientLeadStatus" ADD VALUE 'CONVERTED';\n`,
+  );
+  const reviewed = fixture.slice(0, -1);
   const current = readFileSync(
     new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url),
   );
@@ -136,6 +152,53 @@ test("both line endings of the reviewed 68cc3e9 SQL are historical and still blo
     const report = assessMigrationLedger(expected, ledger);
     assert.equal(report.checksumMismatches, 1);
     assert.equal(report.status, "blocked");
+  }
+});
+
+test("the historical match is specific to the reviewed replacement SQL", () => {
+  const name = "20261118170000_patient_lead_conversion";
+  const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  const previous = readFileSync(
+    new URL(`./fixtures/${name}/migration.sql`, import.meta.url),
+  );
+  const current = readFileSync(
+    new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url),
+    "utf8",
+  );
+  const ledger = [row(name, { checksum: hash(previous) })];
+  const describe = (sql) =>
+    classifyMigrationChecksums(new Map([[name, Buffer.from(sql)]]), ledger);
+  assert.deepEqual(describe(current.replaceAll("\n", "\r\n")).knownHistorical, [
+    name,
+  ]);
+  for (const sql of [
+    "SELECT 1;\n",
+    current + "SELECT 2;\n",
+    current.trimEnd(),
+    current.replace("CONVERTED", "CHANGED"),
+  ]) {
+    assert.deepEqual(describe(sql).unexplained, [name]);
+  }
+});
+
+test("mixed endings and corrupted bytes cannot pass as line ending changes", () => {
+  const cases = [
+    [Buffer.from("SELECT 1;\nSELECT 2;\r\n"), "SELECT 1;\nSELECT 2;\n"],
+    [Buffer.from([0xff, 0x0a]), "\ufffd\r\n"],
+    [Buffer.from("SELECT 1;\r\r\n"), "SELECT 1;\r\n"],
+  ];
+  for (const [bytes, other] of cases) {
+    const ledger = [
+      row("sql", {
+        checksum: createHash("sha256").update(other).digest("hex"),
+      }),
+    ];
+    const result = classifyMigrationChecksums(
+      new Map([["sql", bytes]]),
+      ledger,
+    );
+    assert.deepEqual(result.unexplained, ["sql"]);
+    assert.deepEqual(result.lineEndingOnly, []);
   }
 });
 
