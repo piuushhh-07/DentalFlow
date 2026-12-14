@@ -23,6 +23,13 @@ explicit consent. Only Starter monthly went through provider checkout.
 | Cancellation | DentalFlow confirmed immediate cancellation at 12:03:38 on 14 December. The provider page no longer accepted payment. The clinic and claim remained, the dashboard redirected to billing, and no second trial was offered.                         |
 | Persistence  | The [read-only recheck](../scripts/staging-cancellation-evidence.sql) matched the terms and pre-fee cancellation, with zero subscription payments and zero stored cancellation events at 12:12 IST. No processed authorization event was observed. |
 
+The [staging receiver's CDN request logs](https://vercel.com/piuushhh-07s-projects/dentalflow-staging-webhook/logs)
+showed repeated HTTP 400 responses. At 12:03:40 IST the firewall allowed a
+POST with user agent `Razorpay-Webhook/v1` to the webhook function, which
+returned HTTP 400. This was separate from the earlier unsigned probe. The
+logs at revision `74024f31` did not identify the rejection reason. Neither
+the user agent nor the timestamp proves authenticity or event type.
+
 **Partial pass.** Signed cancellation delivery is still open. Review the
 Test Mode delivery result for this attempt and [recheck the same trial](./E2E_STAGING_RUNBOOK.md#recheck-a-cancelled-trial).
 Do not start another checkout to diagnose delivery. First charge and renewal

@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - "staging-webhook/**"
+      - "next.config.mjs"
+      - "tsconfig.json"
       - "src/features/billing/lib/**"
       - "src/app/api/webhooks/razorpay/**"
       - ".github/workflows/staging-webhook-receiver.yml"
@@ -10,6 +12,8 @@ on:
     branches: [master]
     paths:
       - "staging-webhook/**"
+      - "next.config.mjs"
+      - "tsconfig.json"
       - "src/features/billing/lib/**"
       - "src/app/api/webhooks/razorpay/**"
       - ".github/workflows/staging-webhook-receiver.yml"
@@ -45,3 +49,27 @@ jobs:
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$url/api/webhooks/razorpay")" = 405
           test "$(curl -sS -o "$RUNNER_TEMP/invalid.json" -w '%{http_code}' -d '{}' "$url/api/webhooks/razorpay")" = 400
           node -e 'require("node:assert/strict").equal(require(process.argv[1]).error,"Invalid webhook signature.")' "$RUNNER_TEMP/invalid.json"
+
+          # A valid signature loads the bundled Prisma client. An incomplete
+          # event must then fail validation before any database access.
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { createHmac } from "node:crypto";
+          const body = JSON.stringify({
+            event: "subscription.cancelled", created_at: 1700000000, payload: {},
+          });
+          const response = await fetch("http://127.0.0.1:3198/api/webhooks/razorpay", {
+            method: "POST",
+            redirect: "error",
+            headers: {
+              "content-type": "application/json",
+              "x-razorpay-event-id": "evt_invalid_fixture",
+              "x-razorpay-signature": createHmac("sha256", process.env.RAZORPAY_WEBHOOK_SECRET)
+                .update(body).digest("hex"),
+            },
+            body,
+          });
+          assert.equal(response.status, 400);
+          assert.deepEqual(await response.json(), { error: "Invalid webhook event." });
+          JS
+          grep -Fq '[staging-webhook] event_rejected' "$RUNNER_TEMP/receiver.log"

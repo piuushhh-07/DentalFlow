@@ -101,6 +101,18 @@ The runner checks immediate provider cancellation, zero payments, the original t
 2. Require `terms_match`, `cancelled_before_fee` and zero `payment_rows`. A positive `processed_in_window` requires a processed cancellation for the same provider subscription and plan, created during the trial before the scheduled fee. This database check cannot prove remote status or dashboard behavior on its own.
 3. If `received` is zero, inspect Razorpay **Test Mode** delivery history at the cancellation time. Check the event selection, endpoint and HTTP result. Zero stored rows cannot distinguish missing delivery from rejection before persistence. If a row exists but none qualifies, review processing status and event matching. Record only the outcome and timestamps. Preserve the claim, avoid another checkout and keep credentials, identifiers and payloads private.
 
+For HTTP 400, compare **CDN Requests** with **Runtime Logs** in the [dedicated staging receiver](https://vercel.com/piuushhh-07s-projects/dentalflow-staging-webhook/logs). Confirm the deployed revision contains the diagnostics. Filter runtime logs for `[staging-webhook]`. Requests with neither a signature nor an event ID, including the unsigned preflight, produce no diagnostic.
+
+| Reason                                     | Check                                                                                                                                                                               |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `signature_missing`                        | An event ID header arrived without a signature. Check the delivery headers at the source.                                                                                           |
+| `signature_rejected`                       | Verification failed. Have the owner check the Test Mode endpoint's signing secret and raw request integrity privately. Never substitute the API key secret or disable verification. |
+| `event_id_rejected` or `encoding_rejected` | Signature verification passed. Check the event ID header or UTF-8 encoding respectively.                                                                                            |
+| `event_rejected`                           | Check the signed event format and possible event ID conflicts.                                                                                                                      |
+| `other_rejection`                          | Review the deployed handler's error contract. Keep the delivery unresolved.                                                                                                         |
+
+These labels identify the rejection stage only. Require a matching processed event for acceptance.
+
 ### Expired Test Mode reservation recovery
 
 On the protected staging Billing page, the owner may explicitly refresh an expired provider-linked reservation. The server verifies the exact provider and clinic/plan references, terminal expired or cancelled status, zero paid cycles, and unchanged local checkout with no payment records. Only the local terminal status and obsolete checkout URL may change. Trial claims remain intact; this is not a fresh trial, cancellation request, signed webhook or proof of payment. No production use is allowed. A mismatch or unavailable provider lookup must leave the reservation pending for support review.
