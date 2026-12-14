@@ -74,12 +74,24 @@ export async function runProductionHealthChecks({
       ) {
         throw new Error(`${check.path} (unverified cache freshness).`);
       }
-      const body = await response.json().catch(() => null);
-
+      // Neither an accepted/partial response nor a text fallback establishes
+      // health. Reject it before reading an unexpected or stalled body.
+      const mediaType = response.headers
+        .get("content-type")
+        ?.split(";", 1)[0]
+        .trim()
+        .toLowerCase();
+      const validResponse =
+        response.ok &&
+        response.status === 200 &&
+        mediaType === "application/json";
+      const body = validResponse
+        ? await response.json().catch(() => null)
+        : null;
       if (controller.signal.aborted) {
         throw new Error(`${check.path} (timeout).`);
       }
-      if (!response.ok || !check.expected(body)) {
+      if (!check.expected(body)) {
         throw new Error(
           `${check.path} failed its health contract (HTTP ${response.status}).`,
         );

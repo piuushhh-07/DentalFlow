@@ -11,7 +11,7 @@ function response(status, body, headers = { "cache-control": "no-store" }) {
   return {
     ok: status >= 200 && status < 300,
     status,
-    headers: new Headers(headers),
+    headers: new Headers({ "content-type": "application/json", ...headers }),
     async json() {
       return body;
     },
@@ -73,6 +73,49 @@ test("checks readiness even when liveness fails and reports both failures", asyn
     /\/api\/health\/live failed its health contract \(HTTP 503\)\.; \/api\/health failed its health contract \(HTTP 503\)/,
   );
   assert.equal(calls, 2);
+});
+
+test("rejects partial successes and non-JSON responses without reading or logging their bodies", async () => {
+  for (const [status, type] of [
+    [202, "application/json"],
+    [206, "application/json"],
+    [200, null],
+    [200, "text/plain; private=synthetic"],
+    [200, "application/jsonp"],
+  ]) {
+    const logs = [];
+    let reads = 0;
+    await assert.rejects(
+      runProductionHealthChecks({
+        baseUrl: "https://dentalflow.example",
+        fetchImpl: async (url) => {
+          if (url.pathname === "/api/health/live") {
+            return response(
+              200,
+              { status: "ok" },
+              {
+                "cache-control": "no-store",
+                "content-type": "Application/JSON; charset=utf-8",
+              },
+            );
+          }
+          const result = response(status, {});
+          if (type === null) result.headers.delete("content-type");
+          else result.headers.set("content-type", type);
+          result.json = async () => {
+            reads++;
+            return { status: "ok", checks: { database: "ok" } };
+          };
+          return result;
+        },
+        log: (message) => logs.push(message),
+      }),
+      { message: `/api/health failed its health contract (HTTP ${status}).` },
+    );
+    assert.equal(reads, 0);
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], /^PASS \/api\/health\/live /);
+  }
 });
 
 test("rejects malformed or incomplete readiness responses", async () => {
@@ -182,7 +225,10 @@ test("bounds the entire response including a stalled JSON body", async () => {
       fetchImpl: async () => ({
         ok: true,
         status: 200,
-        headers: new Headers({ "cache-control": "no-store" }),
+        headers: new Headers({
+          "cache-control": "no-store",
+          "content-type": "application/json",
+        }),
         json: () => new Promise(() => {}),
       }),
       log: (message) => logs.push(message),

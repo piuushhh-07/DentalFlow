@@ -1,8 +1,11 @@
 # DentalFlow Production Monitoring and Incident Response Runbook
 
-**Status:** Initial no-cost readiness audit completed; alert delivery and incident rehearsal remain unverified.  
-**Tracking:** GitHub issue #326.  
-**Evidence date:** 2026-12-03.  
+**Status:** GitHub and email delivery acknowledged for one manual drill. Scheduled failure routing and incident rehearsal remain open.
+
+**Tracking:** GitHub issue #326.
+
+**Baseline:** 2026-12-03. **Last drill:** 2026-12-14.
+
 **Safety:** This document contains operational metadata only. Never place patient data, access tokens, webhook bodies, or secrets in monitoring events.
 
 ## 1. Production deployment and monitoring baseline
@@ -44,9 +47,9 @@ When readiness returns HTTP 503, look for `[database-readiness]` in the deployme
 
 Do not add secrets, project references, connection details, patient identifiers, or raw provider payloads to either response. Liveness is intentionally public and returns no internal diagnostics.
 
-A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, is included as a no-cost synthetic monitor. It is merged to the default branch and is configured to check the public liveness and PostgreSQL readiness contracts every 15 minutes; it can also be started manually. Repository run history now proves manual, scheduled, and post-merge executions. The latest checked scheduled and post-merge runs both returned HTTP 200 for liveness and readiness. A failed check produces a failed GitHub Actions run. Each scheduled execution checks both endpoints independently within the existing per-probe deadline, even if the first fails. Successful probes retain their timing evidence; failed probes are summarized together using endpoint names and safe status labels. Any failure still fails the workflow. This distinguishes partial readiness degradation from a failure of both probes without sending diagnostic payloads. Both health endpoints must return a no-store Cache-Control directive for successful probes. The monitor requests no-cache/no-store and rejects a success with a missing no-store directive or a nonzero or invalid Age header. This checks the advertised freshness contract; it cannot establish that every intermediary honors HTTP caching rules. This is not equivalent to a verified paging system: email/push delivery depends on repository notification settings and has not been tested. The workflow does not send patient data or secrets.
+A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, is included as a no-cost synthetic monitor. It is merged to the default branch and is configured to check the public liveness and PostgreSQL readiness contracts every 15 minutes; it can also be started manually. Repository run history now proves manual, scheduled, and post-merge executions. The latest checked scheduled and post-merge runs both returned HTTP 200 for liveness and readiness. A failed check produces a failed GitHub Actions run. Each scheduled execution checks both endpoints independently within the existing per-probe deadline, even if the first fails. Successful probes retain their timing evidence; failed probes are summarized together using endpoint names and safe status labels. Any failure still fails the workflow. This distinguishes partial readiness degradation from a failure of both probes without sending diagnostic payloads. Both health endpoints must return a no-store Cache-Control directive for successful probes. The monitor requests no-cache/no-store and rejects a success with a missing no-store directive or a nonzero or invalid Age header. This checks the advertised freshness contract; it cannot establish that every intermediary honors HTTP caching rules. Both endpoints must return HTTP 200 and an application/json media type. A manual workflow failure reached the nominated responder through GitHub and email on 14 December. A scheduled run can have a different notification recipient. The workflow does not send patient data or secrets.
 
-### Latest repository verification — 2026-12-03
+### Initial repository verification — 2026-12-03
 
 - PR #333 is merged at `ae642961d4849d769b204a0328cacf599a5b45e0`. At that revision the readiness endpoint bounded PostgreSQL acquisition (1 second), transaction execution (4 seconds), and the public response (5 seconds).
 - PR validation run [47067377509](https://github.com/piuushhh-07/DentalFlow/actions/runs/47067377509) completed successfully, including unit tests, typecheck, lint, Prisma validation, formatting, and build.
@@ -99,7 +102,7 @@ Use the following as starting thresholds for an approved monitoring provider. Tu
 
 Alert only on aggregated, low-cardinality signals. Never include email addresses, patient or clinic IDs, document paths, authorization headers, payment identifiers, request bodies, or full exception payloads in notification text.
 
-**Provider and routing status:** No monitoring provider, paid add-on, alert destination, or responder address was configured or changed during this audit. The intended responder and backup responder are TBD. Synthetic alert receipt is therefore NOT VERIFIED.
+**Provider and routing status:** No monitoring provider, paid add-on, alert destination, or responder address was configured or changed during this audit. The owner acted as first responder for the manual drill below. Standing coverage, backup routing and escalation hours remain open.
 
 ### Guarded synthetic notification drill
 
@@ -111,7 +114,18 @@ The separate `.github/workflows/production-alert-drill.yml` workflow is manual-o
 4. Record the run URL, dispatch time, receipt time, acknowledgement time, and responder role. Do not record private contact information or credentials.
 5. If no notification arrives, record delivery as unverified and correct routing before repeating the drill.
 
-This drill has not been dispatched. A failed synthetic job alone does not prove notification delivery or third-party monitoring coverage.
+### Verified drill on 14 December 2026
+
+The owner approved one manual test as first responder. [Drill #1](https://github.com/piuushhh-07/DentalFlow/actions/runs/49261624351) ran on master at `82c91a5`. All times below are UTC.
+
+| Time                     | Evidence                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
+| 10:07:55                 | Manual dispatch submitted once. The expected failure occurred at the step `Emit synthetic failure`. |
+| 10:08:24                 | The receiving email server recorded delivery to the inbox. The message linked to this exact run.    |
+| 10:08:28                 | The GitHub notification for the same run appeared in the repository's CI activity inbox.            |
+| 10:11 (minute precision) | The owner acknowledged both alerts in the launch conversation.                                      |
+
+No production requests or configuration changes were part of this drill. Separate read-only checks at 10:10 UTC returned fresh HTTP 200 JSON for both public probes, including database readiness. The exercise covers the manual actor's existing notification route only. Confirm the scheduled monitor's recipient, backup coverage, support hours and escalation procedure separately.
 
 ## 5. Incident severity and response
 
@@ -192,11 +206,11 @@ This is a **paper exercise only**. It must use a synthetic scenario, fabricated 
 ## 7. Outstanding owner actions
 
 - Select a monitoring provider that fits the approved budget; confirm what the current Vercel plan actually includes.
-- Name the primary and backup responders and provide an approved alert destination.
-- Configure production-only alert routing and demonstrate receipt of a synthetic alert.
+- Confirm permanent on-call assignments, backup responders and destinations.
+- Verify routing for the scheduled production monitor and dependency alerts. Keep the manual drill separate from scheduled delivery evidence.
 - Add dependency-specific checks only where the provider endpoint and safe timeout behavior are documented.
 - Establish support intake, response hours, and clinic escalation contacts.
 - Run and record the tabletop rollback/forward-fix rehearsal with explicitly approved participants and environment.
 - Revisit the recent sign-in profile persistence `P2002` runtime-error cluster and record whether it is resolved on the current deployment.
 
-**Conclusion:** Repository tests and this runbook improve readiness documentation, but production monitoring, alert routing, responder ownership, staffed support intake, synthetic alert delivery, and rollback rehearsal remain **UNVERIFIED**. Do not close issue #326 based on documentation or endpoint checks alone.
+**Conclusion:** The manual GitHub failure and email delivery were acknowledged. Keep [issue #326](https://github.com/piuushhh-07/DentalFlow/issues/326) open for scheduled alert routing, dependency signals, responder coverage, support intake and incident rehearsal.
