@@ -1,74 +1,80 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dashboardSetupAction, setupWizard } from "./setup-wizard";
+import { setupWizard } from "./setup-wizard";
 
 const empty = {
-  dentists: 0,
-  chairs: 0,
-  patients: 0,
-  appointments: 0,
+  hasDentist: false,
+  hasChair: false,
+  hasPatient: false,
+  hasAppointment: false,
   staff: 0,
 };
+const ready = { ...empty, hasDentist: true, hasChair: true };
 
-test("setup starts at the first incomplete required step", () => {
-  assert.equal(setupWizard(empty).current.id, "resources");
-  const resources = { ...empty, dentists: 1, chairs: 1 };
-  assert.equal(setupWizard(resources).current.id, "patient");
-  assert.equal(
-    setupWizard({ ...resources, patients: 1 }).current.id,
-    "appointment",
+test("a new clinic starts with two resource requirements", () => {
+  const result = setupWizard(empty);
+  assert.equal(result.completed, 0);
+  assert.equal(result.total, 2);
+  assert.equal(result.current.id, "resources");
+  assert.equal(result.recommendation?.id, "resources");
+  assert.equal(result.nextAction, "Set up a dentist");
+});
+
+test("progress resumes at the missing resource in either order", () => {
+  const dentist = setupWizard({ ...empty, hasDentist: true });
+  assert.equal(dentist.completed, 1);
+  assert.equal(dentist.nextAction, "Set up a treatment chair");
+  const chair = setupWizard({ ...empty, hasChair: true });
+  assert.equal(chair.completed, 1);
+  assert.equal(chair.nextAction, "Set up a dentist");
+});
+
+test("a clinic can finish with no patients, appointments or staff", () => {
+  const result = setupWizard(ready);
+  assert.equal(result.completed, result.total);
+  assert.equal(result.nextAction, null);
+  assert.equal(result.current.id, "resources");
+  assert.deepEqual(
+    result.steps.filter((step) => !step.optional).map((step) => step.id),
+    ["resources"],
+  );
+  assert.deepEqual(
+    result.steps.filter((step) => !step.done).map((step) => step.id),
+    ["patient", "appointment", "team"],
   );
 });
 
-test("both resources are required and staff setup is optional", () => {
-  assert.equal(setupWizard({ ...empty, dentists: 1 }).completed, 0);
-  const complete = {
-    ...empty,
-    dentists: 1,
-    chairs: 1,
-    patients: 1,
-    appointments: 1,
-  };
-  const result = setupWizard(complete);
-  assert.equal(result.completed, result.total);
-  assert.equal(result.current.id, "team");
-  assert.equal(result.current.done, false);
+test("optional suggestions follow real activity without reopening completion", () => {
+  for (const [hasPatient, hasAppointment, staff, expected] of [
+    [false, false, 0, "patient"],
+    [true, false, 0, "appointment"],
+    [true, true, 0, "team"],
+    [true, true, 1, null],
+  ] as const) {
+    const result = setupWizard({ ...ready, hasPatient, hasAppointment, staff });
+    assert.equal(result.recommendation?.id ?? null, expected);
+    assert.equal(result.completed, 2);
+    assert.equal(result.nextAction, null);
+  }
 });
 
-test("explicit valid steps are selectable and unknown steps fall back", () => {
-  assert.equal(setupWizard(empty, "team").current.id, "team");
-  assert.equal(setupWizard(empty, "unknown").current.id, "resources");
+test("optional steps can be visited in any order and unknown links reopen resources", () => {
+  for (const id of ["patient", "appointment", "team"]) {
+    const state = setupWizard(empty, id);
+    assert.equal(state.current.id, id);
+    assert.equal(state.completed, 0);
+    assert.equal(state.recommendation?.id, "resources");
+  }
+  assert.equal(setupWizard(ready, "unknown").current.id, "resources");
 });
 
-test("resume recommends incomplete essentials independently of the open step", () => {
-  const state = setupWizard({ ...empty, staff: 2 }, "team");
-  assert.equal(state.current.id, "team");
-  assert.equal(state.nextRequired?.id, "resources");
-  assert.equal(state.completed, 0);
-  const finished = setupWizard({
-    ...empty,
-    dentists: 1,
-    chairs: 1,
-    patients: 1,
-    appointments: 1,
-  });
-  assert.equal(finished.nextRequired, null);
-});
-
-test("removing an active resource reopens the corresponding requirement", () => {
-  const counts = { ...empty, dentists: 1, patients: 1, appointments: 1 };
-  const state = setupWizard(counts);
-  assert.equal(state.completed, 2);
-  assert.equal(state.nextRequired?.id, "resources");
-  assert.equal(state.total, 3);
-});
-
-test("dashboard recommends real setup tasks and retires the welcome panel", () => {
-  assert.equal(dashboardSetupAction(empty)?.step, "resources");
-  const resources = { ...empty, dentists: 1, chairs: 1 };
-  assert.equal(dashboardSetupAction(resources)?.step, "patient");
-  const patient = { ...resources, patients: 1 };
-  assert.equal(dashboardSetupAction(patient)?.step, "appointment");
-  assert.equal(dashboardSetupAction({ ...patient, appointments: 1 }), null);
+test("an inactive dentist or chair reopens setup despite clinic activity", () => {
+  const busy = { ...ready, hasPatient: true, hasAppointment: true, staff: 3 };
+  for (const key of ["hasDentist", "hasChair"]) {
+    const state = setupWizard({ ...busy, [key]: false }, "team");
+    assert.equal(state.completed, 1);
+    assert.equal(state.recommendation?.id, "resources");
+    assert.ok(state.nextAction);
+  }
 });

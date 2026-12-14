@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chromium, expect, type Browser } from "@playwright/test";
+import { chromium, expect, type Browser, type Page } from "@playwright/test";
 import { expectClinicDenial } from "../e2e/expect-clinic-denial";
 import { createPrismaClient } from "../../src/lib/db/prisma-client";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "../../src/features/billing/lib/billing-commercial-plans";
@@ -62,6 +62,82 @@ async function signIn(browser: Browser, role: "OWNER" | "STAFF") {
   return page;
 }
 
+async function completeResourceSetup(owner: Page, home: string) {
+  const checklist = owner.getByRole("region", { name: "Your clinic setup" });
+  const progress = owner.getByRole("progressbar", {
+    name: "Clinic setup essentials",
+  });
+  await owner.goto(home);
+  await expect(
+    owner.getByRole("heading", { name: "Welcome, Synthetic local onboarding" }),
+  ).toBeVisible();
+  await expect(progress).toHaveAttribute("value", "0");
+  await expect(progress).toHaveAttribute("max", "2");
+  await checklist.getByRole("link", { name: "Continue guided setup" }).click();
+  await expect(owner).toHaveURL(home + "/setup");
+  await owner
+    .getByLabel("Dentist name", { exact: true })
+    .fill("Synthetic Dentist");
+  await owner.getByRole("button", { name: "Add dentist", exact: true }).click();
+  await expect(progress).toHaveAttribute("value", "1", { timeout: 15_000 });
+  await owner
+    .getByRole("link", { name: "Continue later", exact: true })
+    .click();
+  await expect(owner).toHaveURL(home);
+  await owner.setViewportSize({ width: 375, height: 812 });
+  await owner.reload();
+  await expect(progress).toHaveAttribute("value", "1");
+  await owner
+    .getByRole("link", { name: "Set up a treatment chair", exact: true })
+    .click();
+  await owner
+    .getByLabel("Chair label", { exact: true })
+    .fill("Synthetic Chair");
+  await owner.getByRole("button", { name: "Add chair", exact: true }).click();
+  await expect(progress).toHaveAttribute("value", "2", { timeout: 15_000 });
+  await expect(
+    owner.getByText("Clinic setup complete!", { exact: true }),
+  ).toBeVisible();
+  await owner
+    .getByRole("link", { name: "Open dashboard", exact: true })
+    .click();
+  await expect(owner).toHaveURL(home);
+  await expect(
+    checklist.getByText("Clinic setup complete!", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    owner.getByRole("heading", { name: /Welcome, Synthetic/ }),
+  ).toHaveCount(0);
+  await expect(
+    checklist.getByRole("link", { name: "Manage team" }),
+  ).toHaveAttribute("href", new URL(home).pathname + "/settings/team");
+  await expect(
+    checklist.getByRole("link", { name: "Set up booking" }),
+  ).toHaveAttribute(
+    "href",
+    new URL(home).pathname + "/appointments#online-booking",
+  );
+  await checklist
+    .getByRole("link", { name: /First patient.*Optional/i })
+    .click();
+  for (const [step, action] of [
+    ["patient", "Add a patient"],
+    ["appointment", "Open calendar"],
+    ["team", "Manage staff access"],
+  ]) {
+    await expect(owner).toHaveURL(home + "/setup?step=" + step);
+    await expect(progress).toHaveAttribute("value", "2");
+    await expect(
+      owner.getByRole("link", { name: action, exact: true }),
+    ).toBeVisible();
+    if (step !== "team")
+      await owner.getByRole("link", { name: "Skip for now" }).click();
+  }
+  await owner.setViewportSize({ width: 1280, height: 800 });
+  await owner.goto(home + "/setup");
+  await expect(progress).toHaveAttribute("value", "2");
+}
+
 const database = localTarget();
 if (!process.argv.includes("--check-target")) {
   test(
@@ -119,7 +195,12 @@ if (!process.argv.includes("--check-target")) {
           );
         }
       }
-      for (const path of [app + "/onboarding", home, home + "/patients"]) {
+      for (const path of [
+        app + "/onboarding",
+        home,
+        home + "/patients",
+        home + "/setup",
+      ]) {
         await owner.goto(path);
         await expect(owner).toHaveURL(billing);
       }
@@ -198,12 +279,53 @@ if (!process.argv.includes("--check-target")) {
       });
       await expectClinicDenial(staff, billing);
       await expectClinicDenial(staff, home);
+      await expectClinicDenial(staff, home + "/setup");
       await staff.goto(app + "/onboarding");
       await expect(staff).toHaveURL(app + "/onboarding");
       await owner.reload();
       await expect(
         owner.getByRole("heading", { name: ownerHeading }),
       ).toBeVisible();
+
+      // This isolated entitlement fixture is not provider or payment evidence.
+      const plan = await db.billingPlanVersion.findFirstOrThrow({
+        where: { code: "PROFESSIONAL_MONTHLY", version: 10000 },
+      });
+      const subscription = await db.clinicSubscription.create({
+        data: {
+          clinicId,
+          planVersionId: plan.id,
+          status: "ACTIVE",
+          currentPeriodStart: new Date(),
+          currentPeriodEnd: new Date(Date.now() + 86_400_000),
+        },
+      });
+      await completeResourceSetup(owner, home);
+      assert.equal(await db.patient.count({ where: { clinicId } }), 0);
+      assert.equal(await db.appointment.count({ where: { clinicId } }), 0);
+      await expectClinicDenial(staff, home + "/setup");
+
+      const starter = await db.billingPlanVersion.findFirstOrThrow({
+        where: { code: "STARTER_MONTHLY", version: 10000 },
+      });
+      await db.clinicSubscription.update({
+        where: { id: subscription.id },
+        data: { planVersionId: starter.id },
+      });
+      await owner.goto(home);
+      const checklist = owner.getByRole("region", {
+        name: "Your clinic setup",
+      });
+      await expect(checklist).toBeVisible();
+      await expect(
+        checklist.getByRole("link", { name: "Set up booking" }),
+      ).toHaveCount(0);
+      await db.clinicSubscription.update({
+        where: { id: subscription.id },
+        data: { status: "CANCELLED", cancelledAt: new Date() },
+      });
+      await owner.goto(home + "/setup");
+      await expect(owner).toHaveURL(billing);
     },
   );
 }
