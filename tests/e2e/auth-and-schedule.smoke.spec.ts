@@ -1,3 +1,4 @@
+import { expectClinicDenial } from "./expect-clinic-denial";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./protected-staging-fixture";
@@ -137,8 +138,7 @@ test("staff can use clinic operations but not owner administration", async ({
     ),
   ).toBe(false);
   for (const path of ["billing/history", "billing/notifications"]) {
-    const denied = await page.goto(`${clinicPath}/${path}`);
-    expect(denied?.status()).toBe(404);
+    await expectClinicDenial(page, `${clinicPath}/${path}`);
   }
 
   await page.goto(`${clinicPath}/setup`);

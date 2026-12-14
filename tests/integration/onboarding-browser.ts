@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect, type Browser } from "@playwright/test";
+import { expectClinicDenial } from "../e2e/expect-clinic-denial";
 import { createPrismaClient } from "../../src/lib/db/prisma-client";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "../../src/features/billing/lib/billing-commercial-plans";
 import { registerSyntheticClinic } from "../../scripts/staging-billing-onboarding";
@@ -107,14 +108,12 @@ if (!process.argv.includes("--check-target")) {
         for (const plan of DENTALFLOW_COMMERCIAL_PLANS.filter(
           (p) => p.interval === interval,
         )) {
-          const card = owner
-            .locator("article")
-            .filter({
-              has: owner.getByRole("heading", {
-                name: plan.displayName,
-                exact: true,
-              }),
-            });
+          const card = owner.locator("article").filter({
+            has: owner.getByRole("heading", {
+              name: plan.displayName,
+              exact: true,
+            }),
+          });
           await expect(card).toContainText(
             (plan.amountMinor / 100).toLocaleString("en-IN"),
           );
@@ -153,16 +152,7 @@ if (!process.argv.includes("--check-target")) {
       );
 
       const staff = await signIn(browser, "STAFF");
-      const denied = async (url: string) => {
-        const response = await staff.request.get(url, { maxRedirects: 0 });
-        try {
-          assert.equal(response.status(), 404);
-          assert.equal((await response.text()).includes(ownerHeading), false);
-        } finally {
-          await response.dispose();
-        }
-      };
-      await denied(billing);
+      await expectClinicDenial(staff, billing);
       const second = await db.userProfile.findUniqueOrThrow({
         where: { normalizedEmail: "browser-staff@example.com" },
       });
@@ -180,13 +170,13 @@ if (!process.argv.includes("--check-target")) {
         staff.getByRole("heading", { name: ownerHeading }),
       ).toHaveCount(0);
       for (const path of ["history", "notifications"])
-        await denied(home + "/billing/" + path);
+        await expectClinicDenial(staff, home + "/billing/" + path);
       await db.clinicMembership.update({
         where: { id: member.id },
         data: { active: false, revokedAt: new Date() },
       });
-      await denied(billing);
-      await denied(home);
+      await expectClinicDenial(staff, billing);
+      await expectClinicDenial(staff, home);
       await staff.goto(app + "/onboarding");
       await expect(staff).toHaveURL(app + "/onboarding");
       await owner.reload();
