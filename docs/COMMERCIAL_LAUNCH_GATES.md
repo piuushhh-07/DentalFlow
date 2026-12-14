@@ -120,11 +120,9 @@ and [Storage migration issue #329](https://github.com/piuushhh-07/DentalFlow/iss
 
 ## P0 — Monitoring and incident response
 
-On 13 December the [liveness](https://dental-flow-brown.vercel.app/api/health/live) and [database readiness](https://dental-flow-brown.vercel.app/api/health) checks both reported `ok` at the PR #499 deployment. The repository includes a health monitor and a synthetic alert-drill workflow. Alert receipt and on-call ownership remain
-unverified. Review [issue #326](https://github.com/piuushhh-07/DentalFlow/issues/326)
-and the production monitoring runbook. Obtain owner approval of the
-responder and alert route, record a synthetic alert acknowledgement,
-and complete an incident/rollback rehearsal.
+On 14 December both [liveness](https://dental-flow-brown.vercel.app/api/health/live) and [database readiness](https://dental-flow-brown.vercel.app/api/health) returned fresh HTTP 200 JSON. The owner acknowledged both GitHub and email delivery of [manual drill #1](https://github.com/piuushhh-07/DentalFlow/actions/runs/49261624351). The [drill record](./PRODUCTION_MONITORING_RUNBOOK.md#verified-drill-on-14-december-2026) covers one intentional failure with no production traffic.
+
+[Issue #326](https://github.com/piuushhh-07/DentalFlow/issues/326) remains open. Confirm scheduled failure routing, dependency alerts, primary and backup coverage, and complete an incident and rollback rehearsal.
 
 ## P1 — Security and final acceptance
 
@@ -165,7 +163,7 @@ provider plan requirements and any owner-approved change. The hosted [staging E2
 2. Run the guarded staging Playwright workflow against the dedicated synthetic clinic. Record passed, failed and skipped tests separately. The ordinary CI routing smoke is not a substitute for browser workflow testing.
 3. Complete the mandate-first billing walkthrough, including cancellation before the first fee. Separately verify a scheduled first charge and renewal with their processed webhooks, and record termination evidence.
 4. Confirm the recovery budget and isolated target. Verify backup freshness, private object recovery and measured results against the approved objectives. Verify the production migration ledger and schema before obtaining explicit migration approval.
-5. Confirm alert receipt, responder coverage, incident rehearsal and private Storage checks.
+5. Verify scheduled alert routing, responder coverage, incident rehearsal and private Storage checks.
 6. After approved production changes, verify deployment revision, health and the agreed acceptance evidence. The accountable owner records an explicit GO decision only after all mandatory gates are evidenced.
 
 No checklist entry or repository merge alone authorizes live payment processing, production migrations, upgrades or patient-data transfers.
