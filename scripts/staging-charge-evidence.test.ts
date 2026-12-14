@@ -3,7 +3,52 @@ import test from "node:test";
 import {
   matchesCapturedCharge,
   verifyChargePeriod,
+  verifyTrialCancellation,
 } from "./staging-charge-evidence";
+
+test("only an immediate, matching, unpaid trial cancellation counts", () => {
+  const trialStartedAt = new Date("2026-12-14T06:30:00Z");
+  const firstChargeAt = Date.parse("2026-12-21T06:40:00Z");
+  const providerId = "sub_fixture";
+  const planId = "plan_fixture";
+  const expected = { providerId, planId, trialStartedAt, firstChargeAt };
+  const local = {
+    status: "CANCELLED",
+    providerSubscriptionId: providerId,
+    cancelAtPeriodEnd: false,
+    cancelledAt: new Date(firstChargeAt - 1),
+  };
+  const remote = {
+    id: providerId,
+    plan_id: planId,
+    status: "cancelled",
+    paid_count: 0,
+  };
+  verifyTrialCancellation(expected, local, remote);
+  for (const change of [
+    { status: "TRIALING" },
+    { providerSubscriptionId: "sub_other" },
+    { cancelAtPeriodEnd: true },
+    { cancelledAt: null },
+    { cancelledAt: new Date(+trialStartedAt - 1) },
+    { cancelledAt: new Date(firstChargeAt) },
+  ]) {
+    assert.throws(() =>
+      verifyTrialCancellation(expected, { ...local, ...change }, remote),
+    );
+  }
+  for (const change of [
+    { id: "sub_other" },
+    { plan_id: "plan_other" },
+    { status: "authenticated" },
+    { paid_count: 1 },
+    { paid_count: undefined },
+  ]) {
+    assert.throws(() =>
+      verifyTrialCancellation(expected, local, { ...remote, ...change }),
+    );
+  }
+});
 
 test("a captured charge must match the subscription, receipt, amount and currency", () => {
   const subscription = { id: "sub_fixture" };

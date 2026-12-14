@@ -18,6 +18,7 @@ import {
   verifyStagingWebhookReceiver,
 } from "./staging-webhook-preflight";
 import { registerSyntheticClinic } from "./staging-billing-onboarding";
+import { verifyTrialCancellation } from "./staging-charge-evidence";
 import { openReviewedStagingLogin } from "../tests/e2e/reviewed-staging-login";
 import {
   verifyProviderCommercialPlan,
@@ -309,18 +310,11 @@ async function main() {
       assert.equal(+trial.trialEndsAt, consent.firstChargeAt);
       assert.equal(trial.providerSubscriptionId, providerId);
       verifyMandate(await provider(providerPath));
-      const countProcessedMandateEvents = (
-        eventType: "subscription.authenticated" | "subscription.cancelled",
-        eventCreatedAt: Date | { gte: Date; lt: Date },
-      ) =>
-        db.billingWebhookEvent.count({
-          where: {
-            status: "PROCESSED",
-            eventType,
-            eventCreatedAt,
-            payload: { path: ["subscription", "id"], equals: providerId },
-          },
-        });
+      const mandateEvent = {
+        status: "PROCESSED" as const,
+        processedAt: { not: null },
+        payload: { path: ["subscription", "id"], equals: providerId },
+      };
       if (trial.lastProviderEventCreatedAt === null) {
         assert.ok(
           lookupStartedAt && +trialStartedAt >= lookupStartedAt,
@@ -333,10 +327,13 @@ async function main() {
         await expect
           .poll(
             () =>
-              countProcessedMandateEvents(
-                "subscription.authenticated",
-                trialStartedAt,
-              ),
+              db.billingWebhookEvent.count({
+                where: {
+                  ...mandateEvent,
+                  eventType: "subscription.authenticated",
+                  eventCreatedAt: trialStartedAt,
+                },
+              }),
             { timeout: 120_000, intervals: [2_000, 5_000] },
           )
           .toBeGreaterThan(0);
@@ -350,7 +347,9 @@ async function main() {
           0,
         );
         const current = await provider(providerPath);
+        assert.equal(current.id, providerId);
         assert.equal(current.paid_count, 0);
+        return current;
       };
       await assertNoSubscriptionPayments();
       await page.goto(home);
@@ -377,24 +376,66 @@ async function main() {
         .click();
       await page.getByRole("button", { name: "Confirm cancellation" }).click();
       await expect.poll(async () => (await read()).status).toBe("CANCELLED");
-      assert.equal((await provider(providerPath)).status, "cancelled");
+      const planId = reservation.planVersion.providerPlanId;
+      assert.ok(planId);
+      const verifyCancellation = async () => {
+        verifyTrialCancellation(
+          {
+            providerId,
+            planId,
+            trialStartedAt,
+            firstChargeAt: consent.firstChargeAt,
+          },
+          await read(),
+          await assertNoSubscriptionPayments(),
+        );
+        assert.deepEqual(
+          await db.billingTrialClaim.findUnique({ where: { ownerId: userId } }),
+          claim,
+        );
+        await page.goto(home);
+        await expect(page).toHaveURL(billingRequired);
+        await expect(card(selected.displayName)).toBeVisible();
+        await expect(
+          page.getByRole("button", { name: "Review 7-day free trial" }),
+        ).toHaveCount(0);
+      };
+      // Check access even if the signed event is delayed or never arrives.
+      markCheckpoint("revoked access and no subscription fee");
+      await verifyCancellation();
+      markCheckpoint("waiting for processed cancellation webhook");
       await expect
         .poll(
           () =>
-            countProcessedMandateEvents("subscription.cancelled", {
-              gte: trialStartedAt,
-              lt: new Date(consent.firstChargeAt),
+            db.billingWebhookEvent.count({
+              where: {
+                ...mandateEvent,
+                eventType: "subscription.cancelled",
+                eventCreatedAt: {
+                  gte: trialStartedAt,
+                  lt: new Date(consent.firstChargeAt),
+                },
+                AND: [
+                  {
+                    payload: {
+                      path: ["subscription", "status"],
+                      equals: "cancelled",
+                    },
+                  },
+                  {
+                    payload: {
+                      path: ["subscription", "planId"],
+                      equals: planId,
+                    },
+                  },
+                ],
+              },
             }),
           { timeout: 120_000, intervals: [2_000, 5_000] },
         )
         .toBeGreaterThan(0);
-      markCheckpoint("processed cancellation and revoked trial access");
-      await assertNoSubscriptionPayments();
-      await page.goto(home);
-      await expect(page).toHaveURL(billingRequired);
-      await expect(
-        page.getByRole("button", { name: "Review 7-day free trial" }),
-      ).toHaveCount(0);
+      markCheckpoint("post-webhook cancellation and access");
+      await verifyCancellation();
       console.log(
         "Passed hosted test-mode plan catalogue, selected mandate, and cancellation. First charge and renewal remain unverified.",
       );
