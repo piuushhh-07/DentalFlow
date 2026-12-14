@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { createHmac, randomBytes } from "node:crypto";
 import test from "node:test";
 
+import { POST } from "../staging-webhook/app/api/webhooks/razorpay/route";
 import { verifyStagingWebhookReceiver } from "./staging-webhook-preflight";
 
 test("preflight sends only an unsigned request to the dedicated receiver", async () => {
@@ -22,6 +24,71 @@ test("preflight sends only an unsigned request to the dedicated receiver", async
     );
   };
   await verifyStagingWebhookReceiver(request);
+});
+
+test("staging rejection labels preserve responses and omit all request data", async (t) => {
+  const original = process.env;
+  const key = randomBytes(32).toString("hex");
+  t.after(() => {
+    process.env = original;
+  });
+  process.env = {
+    ...original,
+    DATABASE_URL:
+      "postgresql://fixture.zlloccntplmjtmqpntiy@invalid-region.pooler.supabase.com:6543/postgres",
+    RAZORPAY_KEY_ID: "rzp_test_fixture",
+    RAZORPAY_WEBHOOK_SECRET: key,
+  };
+  const logs: unknown[][] = [];
+  t.mock.method(console, "warn", (...args: unknown[]) => logs.push(args));
+  const send = (
+    body: string | Uint8Array<ArrayBuffer>,
+    headers: Record<string, string>,
+  ) =>
+    POST(
+      new Request("https://example.invalid/api/webhooks/razorpay", {
+        method: "POST",
+        body,
+        headers,
+      }),
+    );
+  const payload = '{"private":"fixture"}';
+  const event = { "x-razorpay-event-id": "private-event" };
+  const sign = (body: string | Uint8Array) => ({
+    "x-razorpay-signature": createHmac("sha256", key)
+      .update(body)
+      .digest("hex"),
+  });
+  const invalidUtf8 = new Uint8Array([0xff]);
+  const invalid = async (response: Response, error: string) => {
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error });
+  };
+  const badSignature = "Invalid webhook signature.";
+  await invalid(await send("{}", {}), badSignature);
+  assert.deepEqual(logs, []);
+  await invalid(await send(payload, event), badSignature);
+  await invalid(
+    await send(payload + " ", { ...event, ...sign(payload) }),
+    badSignature,
+  );
+  await invalid(
+    await send(payload, sign(payload)),
+    "Invalid webhook event ID.",
+  );
+  await invalid(
+    await send(invalidUtf8, { ...event, ...sign(invalidUtf8) }),
+    "Invalid webhook encoding.",
+  );
+
+  process.env.RAZORPAY_KEY_ID = "rzp_live_fixture";
+  assert.equal((await send(payload, event)).status, 503);
+  assert.deepEqual(logs, [
+    ["[staging-webhook]", "signature_missing"],
+    ["[staging-webhook]", "signature_rejected"],
+    ["[staging-webhook]", "event_id_rejected"],
+    ["[staging-webhook]", "encoding_rejected"],
+  ]);
 });
 
 test("preflight rejects missing configuration, unexpected acceptance and wrong responses", async () => {
