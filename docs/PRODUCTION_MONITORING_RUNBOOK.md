@@ -1,6 +1,6 @@
 # DentalFlow Production Monitoring and Incident Response Runbook
 
-**Status:** GitHub and email delivery acknowledged for one manual drill. Scheduled failure routing and incident rehearsal remain open.
+The owner acknowledged one manual drill in GitHub and email, then led a paper rollback decision. Scheduled monitoring coverage, backup escalation and recovery in an isolated environment remain open.
 
 **Tracking:** GitHub issue #326.
 
@@ -10,10 +10,10 @@
 
 ## 1. Production deployment and monitoring baseline
 
-The Vercel project inventory reported:
+The original 3 December Vercel project inventory reported the following.
 
 - Project: `dental-flow`.
-- Latest production deployment: READY, deployment `dpl_5AunsW9ndTQkz4pHhNdjfqrZ5mzR`.
+- Production deployment at that review: READY, deployment `dpl_5AunsW9ndTQkz4pHhNdjfqrZ5mzR`.
 - Source commit: `6056b3b0de3210e90290921c24f6bd78ab65d0c5`.
 - Custom domain: `dental-flow-brown.vercel.app`.
 - Vercel SSO protection is enabled for deployments other than custom domains; password protection is disabled.
@@ -64,6 +64,14 @@ A GitHub Actions workflow, `.github/workflows/production-health-monitor.yml`, is
 - Scheduled run [47521470260](https://github.com/piuushhh-07/DentalFlow/actions/runs/47521470260) returned HTTP 200 for both health endpoints at 12:47 UTC.
 - Post-merge monitor [47536960213](https://github.com/piuushhh-07/DentalFlow/actions/runs/47536960213) for PR #362 returned HTTP 200 for both endpoints at 15:34 UTC. Master CI [47536960211](https://github.com/piuushhh-07/DentalFlow/actions/runs/47536960211) passed.
 - These successful samples demonstrate execution and point-in-time availability, not uninterrupted availability or verified alert receipt.
+
+### Coverage check on 14 December 2026
+
+At the 15:24 UTC review, the latest visible [scheduled run](https://github.com/piuushhh-07/DentalFlow/actions/runs/49197237858) had returned HTTP 200 for liveness in 2,074 ms and readiness in 2,094 ms at 02:16 UTC. The later [push run](https://github.com/piuushhh-07/DentalFlow/actions/runs/49262828000) passed in 420 ms and 1,642 ms respectively. The [workflow history](https://github.com/piuushhh-07/DentalFlow/actions/workflows/production-health-monitor.yml) showed a gap of over 13 hours since the last visible scheduled check despite the 15-minute schedule. Availability during the gap is unknown.
+
+Triage a missed scheduled check as P2 under the proposed alert policy in section 4. Check Actions run timestamps, event type, cancellations and scheduler availability. Use a separate read-only health sample to assess the application. Verify an independent missed-run signal and escalation path before relying on the schedule. A push, manual run or manual email drill cannot establish cadence.
+
+Both public probes returned fresh HTTP 200 JSON at 15:12 UTC on the [production deployment for PR #510](https://vercel.com/piuushhh-07s-projects/dental-flow/FrUYa7yyT35NQoURHyMuZ4eZ7PjL). At 15:23 UTC the project runtime-error summary for the preceding 24 hours returned no error clusters. A quiet window leaves the earlier sign-in conflict unproven under concurrent load.
 
 ## 3. Dependency inventory and required signals
 
@@ -189,19 +197,21 @@ This is a **paper exercise only**. It must use a synthetic scenario, fabricated 
 5. **Communications:** Participants draft a clinic update with verified scope, workaround, and next-update time. They must remove unverified claims and cross-clinic information.
 6. **Closeout:** Facilitator records decisions, missing evidence, assigned actions, and due dates. Any missing owner or responder is recorded as a gap, not silently assigned.
 
-### Rehearsal record
+### Paper exercise on 14 December 2026
 
-- **Field:** Date and timezone; **Record:** NOT RUN
-- **Field:** Facilitator / participants; **Record:** NOT ASSIGNED
-- **Field:** Environment; **Record:** Paper exercise only; no environment execution evidenced
-- **Field:** Synthetic scenario; **Record:** Two failed liveness checks and a fabricated deployment regression
-- **Field:** Alert receipt / acknowledgement; **Record:** NOT VERIFIED
-- **Field:** Rollback versus forward-fix decision; **Record:** NOT REHEARSED
-- **Field:** Recovery checks and results; **Record:** NOT RUN
-- **Field:** Clinic communication review; **Record:** NOT RUN
-- **Field:** Gaps, owners, due dates; **Record:** NOT RECORDED
+The project owner accepted the incident lead role for this exercise at approximately 10:23 UTC (15:53 IST). The development assistant facilitated it. There was no outage, deployment, database operation or clinic communication. The [manual alert drill](#verified-drill-on-14-december-2026) was a separate exercise.
 
-**Rehearsal result:** NOT RUN. No production traffic was intentionally disrupted and no rollback was initiated during this audit.
+**Scenario.** Two simulated health checks failed and 30% of requests returned errors after a code-only release. Treat this as a possible P1 pending the time window, request volume, route breakdown and dependency checks. No individual clinic impact was established. For this example, call the new build `paper-build-B` and the healthy prior build `paper-build-A`. Both work with the unchanged database.
+
+**Decision.** The owner chose to roll back the code, verify access and billing, then update clinics. Any real traffic change still requires explicit approval. Before proceeding, compare revisions and confirm compatibility with the deployed schema and in-flight jobs. If those assumptions fail, stop the rollback and assess a forward fix with the incident lead.
+
+**Proposed verification.** In an approved isolated environment, require fresh successful liveness and readiness responses, falling error rates, synthetic owner sign-in and tenant-scoped reads of the directory, appointments, payments and claims. Compare the subscription state with the provider and check for duplicates or delayed webhooks without retrying a payment. Stop if any result diverges. No check in this paragraph was executed as part of the paper exercise.
+
+**Draft clinic update for review only**
+
+> We are investigating intermittent errors when opening DentalFlow. If a payment appears pending, please avoid submitting it again while we check its status. We will provide another update within 30 minutes.
+
+**Closeout.** The decision was rehearsed. Before paid onboarding, the owner needs to confirm a backup responder, review the draft and escalation timing, and assign an operator for a timed isolated rollback and recovery check. Those roles and the execution date remain open. This exercise supplies no measured recovery time or evidence of scheduled alert delivery.
 
 ## 7. Outstanding owner actions
 
@@ -210,7 +220,7 @@ This is a **paper exercise only**. It must use a synthetic scenario, fabricated 
 - Verify routing for the scheduled production monitor and dependency alerts. Keep the manual drill separate from scheduled delivery evidence.
 - Add dependency-specific checks only where the provider endpoint and safe timeout behavior are documented.
 - Establish support intake, response hours, and clinic escalation contacts.
-- Run and record the tabletop rollback/forward-fix rehearsal with explicitly approved participants and environment.
-- Revisit the recent sign-in profile persistence `P2002` runtime-error cluster and record whether it is resolved on the current deployment.
+- Verify the missed-run alert independently, review the clinic update and exercise the rollback in an approved isolated environment.
+- Check concurrent synthetic sign-in against the earlier profile persistence `P2002` case.
 
-**Conclusion:** The manual GitHub failure and email delivery were acknowledged. Keep [issue #326](https://github.com/piuushhh-07/DentalFlow/issues/326) open for scheduled alert routing, dependency signals, responder coverage, support intake and incident rehearsal.
+Keep [issue #326](https://github.com/piuushhh-07/DentalFlow/issues/326) open for scheduled coverage, dependency signals, escalation, support intake and recovery verification.
