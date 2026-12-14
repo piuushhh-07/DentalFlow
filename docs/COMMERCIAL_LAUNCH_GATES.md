@@ -6,6 +6,39 @@ uses the earlier reviewed staging build at `a32447b`.
 **Decision: NO-GO for paid-clinic onboarding.** Green repository CI does not
 establish hosted billing, recovery, migration or incident-response readiness.
 
+## Release backlog
+
+This is the working list for [roadmap #387](https://github.com/piuushhh-07/DentalFlow/issues/387) at `6ea10c4`. Each item is open until its acceptance evidence is linked. P0 covers commercial blockers. P1 covers the remaining product scope and growth checks. Work on independent items while external decisions are pending. Keep the application on its existing plans and keep registration closed until explicitly approved.
+
+### P0 · Billing, safety and launch
+
+1. **Signed delivery.** Match a Razorpay Test Mode delivery result to the dedicated staging receiver, a successful signature check, one processed event and the correct subscription. Resolve the HTTP 400s below. Prove retry idempotency and reject unsigned requests.
+2. **AutoPay lifecycle.** Keep a row per plan and interval. Verify consent, eligibility, delayed charge, seven days of access, cancellation and preserved data. With separate permission to retain a test mandate, match first capture and renewal to distinct provider payments, billing history and entitlement dates. Disclose unsupported test paths.
+3. **Plan changes and payment recovery.** Exercise eligible upgrades, scheduled downgrades, payment-method restrictions, period-end cancellation, failed renewal, reminders, grace, expiry and recovery. Reconcile records and downloads against the provider. Require duplicate, stale and cross-clinic requests to leave access and revenue unchanged.
+4. **Recovery.** Approve the off-site destination, isolation and cost before any transfer. Prove encrypted database and private object recovery together from independent copies. Measure data loss ≤1 hour, service restoration ≤8 hours and retained coverage ≥30 days. [Recovery procedure](./DISASTER_RECOVERY_RUNBOOK.md)
+5. **Migrations and private files.** Review both historical ledgers, resolve the strict deployment block through reviewed change control, verify lock and fallback plans and obtain separate approval after recovery. Apply 54–70 in order. Recheck digests, grants, private Storage access and immediate denial for a revoked user. Never patch checksums to pass a check.
+6. **Account and tenant security.** Verify email confirmation, safe redirects, reset, leaked-password protection, rate limits, concurrent sign-in, invitations and revocation. Exercise each module with owner, staff, revoked and foreign sessions, including server-side plan limits and export boundaries. Require a current [dependency audit](./DEPENDENCY_SECURITY_AUDIT.md) and sanitized logs.
+7. **Monitoring and incident response.** Prove scheduled cadence and missed-run detection, primary and backup escalation and dependency signals for Auth, Storage, database pool, billing, email and jobs. Time an isolated rollback, verify access and billing, then review clinic communications. [Current evidence](./PRODUCTION_MONITORING_RUNBOOK.md#coverage-check-on-14-december-2026)
+8. **Platform access.** The existing [operator controls](./PLATFORM_ADMIN_ACCESS.md) enforce grants, MFA and audit checks. Complete dedicated sign-in, enrollment, challenge and recovery. Prove least privilege, immediate revocation and denial on audit failure. A clinic role alone must never confer operator access.
+9. **Owner onboarding.** Verify registration through explicit authorization, a personalized welcome and resumable dentist and chair setup. Allow dashboard access without creating patients or appointments. Test optional first visit, staff and public booking steps, later resumption and revoked access on desktop and mobile.
+10. **Publication and infrastructure.** Obtain [policy review](./LEGAL_PUBLICATION.md) for privacy, terms, refunds, cancellation, retention, export and tax treatment. Verify domain, branded mail, contact routes, production billing safeguards and a costed Vercel and Supabase upgrade and rollback plan. Obtain approval before changing any hosted setting.
+11. **Final acceptance.** Run the [hosted sequence](#final-acceptance-sequence) on one reviewed release with no skipped mandatory cases. Attach current CI, deployment, monitoring, recovery and hosted evidence. Require explicit owner decisions for live payments and real clinic onboarding.
+
+### P1 · Remaining product and capacity checks
+
+12. **Operator workspace.** Extend the clinic directory and existing support queue with advanced filters, controlled suspension and reactivation, billing reconciliation and audited ticket replies. Require scoped reasons, confirmation, least privilege and verified outcomes without patient access, impersonation or entitlement overrides.
+13. **Business reporting.** Reconcile receipts, recurring revenue, ARR, churn, trial conversion and onboarding steps against known cohorts and provider totals. Preserve estimates as estimates. Verify permission-scoped, audited exports without clinical fields.
+14. **Commercial controls.** Test versioned plan changes, promotions and coupon eligibility, platform announcements and feature flags with safe defaults, expiry, tenant scope, audit and rollback. Preserve existing prices and accepted mandates.
+15. **Guidance and help.** Verify saved progress, next steps, restartable tutorials, contextual help, completion feedback, isolated demo data, searchable guides, FAQs, release notes and support conversations. Verify welcome and billing delivery, notification preferences and failure handling with approved test recipients only. [Email delivery](./BILLING_EMAIL_DELIVERY.md)
+16. **Workspace quality.** Audit dashboard, navigation, search, billing, settings and each clinic workflow across mobile, tablet and desktop. Verify loading, empty, error and success states, keyboard focus, accessible forms and tables, and contrast in supported themes.
+17. **Capacity.** Profile isolated synthetic workloads at 10, 100, 1,000 and 10,000 clinics in stages. At each step record concurrency, tenant isolation, p95 latency, errors, pool waits, query plans, costs and stop thresholds before scaling up. Tune indexes, pagination and caching only against measured bottlenecks.
+
+### Evidence at the reviewed revision
+
+- **Repository and disposable tests.** [Master CI for #510](https://github.com/piuushhh-07/DentalFlow/actions/runs/49318448999) passed 540 unit, 17 routing, three billing browser and seven public-site checks. [Disposable integration](https://github.com/piuushhh-07/DentalFlow/actions/runs/49318448990) passed 49 integration tests and one browser journey with no skips. It covered sign-in, one clinic, six displayed prices, unpaid access, staff denial on subscription records and immediate revocation in the same session.
+- **Production observation.** [Vercel](https://vercel.com/piuushhh-07s-projects/dental-flow/FrUYa7yyT35NQoURHyMuZ4eZ7PjL) was Ready at the reviewed revision. At 20:42 IST both health checks passed. Public pricing showed three plans, registration was closed, and the terms, privacy and refund pages still showed review status.
+- **Capacity snapshot.** At 20:39 IST the read-only database sample showed 5 of 60 client connections in production and 7 of 60 in staging, one active on each, no lock waits and no invalid indexes. Of statement groups with at least 20 calls, 2 of 82 in production and 3 of 231 in staging averaged at least 100 ms. These aggregates include multiple roles. They establish neither pool headroom under load nor a supported clinic count.
+
 ## P0 — Hosted billing
 
 ### Starter monthly · 14 December 2026 · Razorpay Test Mode
@@ -29,6 +62,19 @@ POST with user agent `Razorpay-Webhook/v1` to the webhook function, which
 returned HTTP 400. This was separate from the earlier unsigned probe. The
 logs at revision `74024f31` did not identify the rejection reason. Neither
 the user agent nor the timestamp proves authenticity or event type.
+
+Two later allowed requests on the earlier receiver returned HTTP 400 at 14:53 and 14:54 IST. The [receiver with rejection diagnostics](https://vercel.com/piuushhh-07s-projects/dentalflow-staging-webhook/FjUae2s9BWtW8gpDJSy2RjGLfGQT) was Ready at `339cc52` from 15:13 IST. No signed retry was confirmed on that build. Log retention limits the observation window. At 20:53 IST the staging recheck still showed a matching cancellation before the first fee, no payment rows for the trial and no events in the webhook table.
+
+The protected [Test Mode catalogue check](https://dental-flow-1l5evo9mi-piuushhh-07s-projects.vercel.app/staging/billing-walkthrough?verify=plans) verified all six mappings at 20:38 IST. The following table separates provider terms from actual transaction evidence as of that review.
+
+| Plan         | Interval | Verified price | Authorization and trial | Cancellation                       | First fee and renewal |
+| ------------ | -------- | -------------: | ----------------------- | ---------------------------------- | --------------------- |
+| Starter      | Monthly  |           ₹499 | Verified by lookup      | Confirmed before fee, webhook open | Separate test needed  |
+| Starter      | Yearly   |         ₹4,999 | Open                    | Open                               | Open                  |
+| Professional | Monthly  |           ₹999 | Open                    | Open                               | Open                  |
+| Professional | Yearly   |         ₹9,999 | Open                    | Open                               | Open                  |
+| Clinic Plus  | Monthly  |         ₹1,499 | Open                    | Open                               | Open                  |
+| Clinic Plus  | Yearly   |        ₹14,999 | Open                    | Open                               | Open                  |
 
 **Partial pass.** Signed cancellation delivery is still open. Review the
 Test Mode delivery result for this attempt and [recheck the same trial](./E2E_STAGING_RUNBOOK.md#recheck-a-cancelled-trial).
@@ -108,6 +154,8 @@ deployment. No production migration was run.
 
 All completed production migration names appear in staging. The production batch includes the private insurance Storage authorization helper and the AutoPay, platform operator, support, and notification migrations. Of the 70 staging entries, 41 match the current Git files byte for byte and 28 match after accounting for LF and CRLF. Of the 53 production entries, two match byte for byte and 50 match after accounting for line endings. The 14 December read-only checksum review matched the remaining entry, `20261118170000_patient_lead_conversion`, to historical revision `68cc3e9` with LF on staging and CRLF on production. The [diagnostic](./DISASTER_RECOVERY_RUNBOOK.md#read-only-migration-ledger-comparison) verified the reviewed replacement too. There were zero unexplained changes, sequence gaps, unfinished entries or duplicate completions. The strict checker returns `blocked` for both ledgers. No checksum or migration was rewritten. Both catalogs contain the `PatientLeadStatus.CONVERTED` enum value. Record this baseline alongside schema and runtime checks before a separately approved migration. [Migration issue #329](https://github.com/piuushhh-07/DentalFlow/issues/329)
 
+The [14 December isolated replay for #509](https://github.com/piuushhh-07/DentalFlow/actions/runs/49264089490) compared both reviewed versions of migration 46. All seven schema digests matched at 53 and 70. The populated upgrade preserved both synthetic clinics, restored the earlier archive to an empty database and reapplied the pending batch. [Master CI](https://github.com/piuushhh-07/DentalFlow/actions/runs/49264089571) passed. Neither hosted ledger changed.
+
 The [13 December PostgreSQL drill](https://github.com/piuushhh-07/DentalFlow/actions/runs/49068607160) recovered both synthetic clinics on a fresh server after removing the original one. Source removal through verification took 3.473 seconds for a 367,056-byte archive. The drill excluded exactly one later write and rejected a damaged archive. The [PR #498 disposable integration run](https://github.com/piuushhh-07/DentalFlow/actions/runs/49069280520) passed all 48 tests with zero skipped. Recovery of the encrypted synthetic PDF and verification of access took 105 ms in local Supabase. Both measurements describe disposable test fixtures.
 
 The [recovery inventory](./DISASTER_RECOVERY_RUNBOOK.md) confirms Free-tier production and a private insurance bucket with no object records. There is no verified independent production export, retained file copy or timed hosted recovery. Production recovery objectives remain unproven.
@@ -122,7 +170,7 @@ and [Storage migration issue #329](https://github.com/piuushhh-07/DentalFlow/iss
 
 On 14 December both [liveness](https://dental-flow-brown.vercel.app/api/health/live) and [database readiness](https://dental-flow-brown.vercel.app/api/health) returned fresh HTTP 200 JSON. The owner acknowledged both GitHub and email delivery of [manual drill #1](https://github.com/piuushhh-07/DentalFlow/actions/runs/49261624351). The [drill record](./PRODUCTION_MONITORING_RUNBOOK.md#verified-drill-on-14-december-2026) covers one intentional failure with no production traffic.
 
-[Issue #326](https://github.com/piuushhh-07/DentalFlow/issues/326) remains open. Confirm scheduled failure routing, dependency alerts, primary and backup coverage, and complete an incident and rollback rehearsal.
+The owner led a [paper rollback decision](./PRODUCTION_MONITORING_RUNBOOK.md#paper-exercise-on-14-december-2026). [Issue #326](https://github.com/piuushhh-07/DentalFlow/issues/326) remains open. Investigate the gap of over 13 hours in visible scheduled checks, verify escalation and dependency alerts, assign backup coverage and exercise recovery in isolation.
 
 ## P1 — Security and final acceptance
 
