@@ -169,8 +169,29 @@ if (!process.argv.includes("--check-target")) {
       await expect(
         staff.getByRole("heading", { name: ownerHeading }),
       ).toHaveCount(0);
-      for (const path of ["history", "notifications"])
-        await expectClinicDenial(staff, home + "/billing/" + path);
+      for (const [path, title] of [
+        ["history", "Subscription payment history"],
+        ["notifications", "Billing notifications"],
+      ]) {
+        const url = home + "/billing/" + path;
+        await owner.goto(url);
+        await expect(
+          owner.getByRole("heading", { name: title, exact: true }),
+        ).toBeVisible();
+        await expectClinicDenial(staff, url);
+      }
+      await owner.goto(billing);
+      // Unlike a streamed page, a denied download must have an HTTP 404.
+      const download = await staff.request.get(
+        home + "/billing/history/10000000-0000-4000-8000-000000000001/record",
+        { maxRedirects: 0 },
+      );
+      try {
+        assert.equal(download.status(), 404);
+        assert.equal(download.headers()["content-disposition"], undefined);
+      } finally {
+        await download.dispose();
+      }
       await db.clinicMembership.update({
         where: { id: member.id },
         data: { active: false, revokedAt: new Date() },

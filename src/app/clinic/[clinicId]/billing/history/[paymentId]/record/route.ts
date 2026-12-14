@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
-import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
+import {
+  ClinicAccessDeniedError,
+  ClinicRoleDeniedError,
+} from "@/features/auth/lib/authorization";
 import { requireClinicRole } from "@/features/auth/lib/server-auth";
 import { getSubscriptionPaymentRecord } from "@/features/billing/lib/subscription-payment-repository";
 import { subscriptionPaymentPdf } from "@/features/billing/lib/subscription-payment-pdf";
@@ -22,7 +25,11 @@ export async function GET(
       allowUnpaid: true,
     });
   } catch (error) {
-    if (error instanceof ClinicAccessDeniedError) notFound();
+    if (
+      error instanceof ClinicAccessDeniedError ||
+      error instanceof ClinicRoleDeniedError
+    )
+      notFound();
     throw error;
   }
   const payment = await getSubscriptionPaymentRecord(
