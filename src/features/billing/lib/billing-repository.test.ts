@@ -314,6 +314,116 @@ test("the clinic billing portal omits only the unsupported tracking column", asy
   assert.ok(queried);
 });
 
+test("a plan change reserves only after a matching, eligible provider lookup", async (context) => {
+  installCheckoutMocks(context);
+  const periodEnd = new Date((Math.floor(Date.now() / 1000) + 86400) * 1000);
+  const current = {
+    id: localSubscriptionId,
+    planVersionId: "old-version",
+    planVersion: { providerPlanId: "plan_old" },
+    providerSubscriptionId: providerSubscription.id,
+    currentPeriodEnd: periodEnd,
+    cancelAtPeriodEnd: false,
+    pendingPlanVersionId: null,
+  };
+  const remote = {
+    id: providerSubscription.id,
+    plan_id: "plan_old",
+    status: "active",
+    current_end: +periodEnd / 1000,
+    payment_method: "card",
+    has_scheduled_changes: false,
+  };
+  Object.defineProperty(prisma.clinicSubscription, "findFirst", {
+    configurable: true,
+    value: async () => current,
+  });
+  const calls: string[] = [];
+  let reserveCount = 1;
+  Object.defineProperty(prisma, "$transaction", {
+    configurable: true,
+    value: async (fn: (tx: unknown) => Promise<void>) =>
+      fn({
+        $queryRaw: async () => [],
+        clinicSubscription: {
+          updateMany: async ({
+            where,
+            data,
+          }: {
+            where: unknown;
+            data: unknown;
+          }) => {
+            calls.push("reserve");
+            assert.deepEqual(where, {
+              id: localSubscriptionId,
+              clinicId,
+              status: "ACTIVE",
+              providerSubscriptionId: remote.id,
+              planVersionId: current.planVersionId,
+              currentPeriodEnd: periodEnd,
+              cancelAtPeriodEnd: false,
+              pendingPlanVersionId: null,
+            });
+            assert.deepEqual(data, {
+              pendingPlanVersionId: planVersionId,
+              pendingPlanChangeAt: periodEnd,
+            });
+            return { count: reserveCount };
+          },
+        },
+      }),
+  });
+  const change = () =>
+    repository.scheduleClinicPlanChange(clinicId, planVersionId);
+  for (const override of [
+    { id: "sub_other" },
+    { plan_id: "plan_different" },
+    { current_end: null },
+    { current_end: remote.current_end + 1 },
+    { status: "cancelled" },
+    { payment_method: "upi" },
+    { has_scheduled_changes: true },
+    { has_scheduled_changes: undefined },
+  ]) {
+    globalThis.fetch = async (_, init) => {
+      assert.equal(init?.method, "GET");
+      return Response.json({ ...remote, ...override });
+    };
+    await assert.rejects(
+      change(),
+      repository.BillingPlanChangeUnavailableError,
+    );
+  }
+  globalThis.fetch = async () => {
+    throw new Error("Lookup timed out");
+  };
+  await assert.rejects(change(), /Lookup timed out/);
+  assert.equal(calls.length, 0);
+
+  globalThis.fetch = async (url, init) => {
+    assert.equal(
+      String(url),
+      "https://api.razorpay.com/v1/subscriptions/" + remote.id,
+    );
+    calls.push(String(init?.method));
+    if (init?.method === "GET") return Response.json(remote);
+    assert.equal(init?.method, "PATCH");
+    assert.deepEqual(JSON.parse(String(init.body)), {
+      plan_id: providerSubscription.plan_id,
+      schedule_change_at: "cycle_end",
+      customer_notify: false,
+    });
+    return Response.json({ ...remote, plan_id: providerSubscription.plan_id });
+  };
+  // A cancellation or renewal can win while the GET is in flight.
+  reserveCount = 0;
+  await assert.rejects(change(), repository.BillingPlanChangeUnavailableError);
+  assert.deepEqual(calls.splice(0), ["GET", "reserve"]);
+  reserveCount = 1;
+  assert.deepEqual(await change(), { effectiveAt: periodEnd });
+  assert.deepEqual(calls, ["GET", "reserve", "PATCH"]);
+});
+
 test("an older schema cannot reserve checkout or schedule a provider change", async (context) => {
   const state = installCheckoutMocks(context, { checkoutTracking: false });
   await assert.rejects(

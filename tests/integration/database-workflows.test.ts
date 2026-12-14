@@ -177,6 +177,9 @@ import { createSupabaseTestClient } from "./test-supabase-client";
 import {
   getClinicBillingPortalData,
   cancelClinicSubscriptionAtPeriodEnd,
+  scheduleClinicPlanChange,
+  BillingPlanChangeAlreadyScheduledError,
+  BillingPlanChangeUnavailableError,
 } from "@/features/billing/lib/billing-repository";
 import { processRazorpayWebhook } from "@/features/billing/lib/razorpay-webhook";
 import { canUsePaidEntitlements } from "@/features/billing/lib/billing-validation";
@@ -2660,17 +2663,82 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           });
         assert.equal(finalizedRecovery.status, "PROCESSED");
 
-        const renewalTime = new Date(
-          Math.floor(trialStartedAt.getTime() / 1000) * 1000 + 5_000,
-        );
-        await prisma.clinicSubscription.update({
-          where: { id: subscriptionA.id },
-          data: {
-            pendingPlanVersionId: nextPlan.id,
-            pendingPlanChangeAt: renewalTime,
-          },
-        });
+        const renewalTime = recoveredState.currentPeriodEnd;
+        assert.ok(renewalTime);
         assert.ok(nextPlan.providerPlanId);
+        await billingTest.test(
+          "ineligible changes stay retryable and concurrent retries issue one PATCH even when the response is lost",
+          async (context) => {
+            const env = process.env;
+            context.after(() => {
+              process.env = env;
+            });
+            process.env = {
+              ...env,
+              RAZORPAY_KEY_ID: "rzp_test_fixture",
+              RAZORPAY_KEY_SECRET: "fixture",
+            };
+            let method = "upi";
+            let patches = 0;
+            context.mock.method(
+              globalThis,
+              "fetch",
+              async (url: string, init: RequestInit) => {
+                assert.equal(
+                  url,
+                  "https://api.razorpay.com/v1/subscriptions/" +
+                    providerSubscriptionA,
+                );
+                if (init.method === "GET")
+                  return Response.json({
+                    id: providerSubscriptionA,
+                    status: "active",
+                    payment_method: method,
+                    plan_id: billingPlan.providerPlanId,
+                    current_end: +renewalTime / 1000,
+                    has_scheduled_changes: false,
+                  });
+                assert.equal(init.method, "PATCH");
+                patches++;
+                throw new Error("Simulated lost provider reply");
+              },
+            );
+            const change = () =>
+              scheduleClinicPlanChange(clinicAId, nextPlan.id);
+            const read = () =>
+              freshReader.clinicSubscription.findUniqueOrThrow({
+                where: { id: subscriptionA.id },
+              });
+            await assert.rejects(change(), BillingPlanChangeUnavailableError);
+            assert.deepEqual(await read(), recoveredState);
+            method = "card";
+            const results = await Promise.allSettled([change(), change()]);
+            assert.ok(
+              results.some(
+                (r) =>
+                  r.status === "rejected" &&
+                  r.reason.message === "Simulated lost provider reply",
+              ),
+            );
+            assert.ok(
+              results.some(
+                (r) =>
+                  r.status === "rejected" &&
+                  (r.reason instanceof BillingPlanChangeAlreadyScheduledError ||
+                    r.reason instanceof BillingPlanChangeUnavailableError),
+              ),
+            );
+            await assert.rejects(
+              change(),
+              BillingPlanChangeAlreadyScheduledError,
+            );
+            assert.equal(patches, 1);
+            const reserved = await read();
+            assert.equal(reserved.planVersionId, billingPlan.id);
+            assert.equal(reserved.pendingPlanVersionId, nextPlan.id);
+            assert.deepEqual(reserved.pendingPlanChangeAt, renewalTime);
+          },
+        );
         const renewalUpdateId = `evt_${randomUUID().replaceAll("-", "")}`;
         webhookEventIds.push(renewalUpdateId);
         await processRazorpayWebhook(
@@ -2718,10 +2786,19 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         assert.equal(afterRenewalCharge.pendingPlanVersionId, null);
         assert.equal(afterRenewalCharge.pendingPlanChangeAt, null);
 
-        const cancellationTime = new Date(trialStartedAt.getTime() + 6_000);
-        await submit("subscription.cancelled", "cancelled", 6_000);
-        await submit("subscription.activated", "active", 4_500);
-        await submit("subscription.activated", "active", 7_000);
+        const cancellationTime = new Date(+renewalTime + 1_000);
+        const cancellationOffset = +cancellationTime - +trialStartedAt;
+        await submit("subscription.cancelled", "cancelled", cancellationOffset);
+        await submit(
+          "subscription.activated",
+          "active",
+          cancellationOffset - 1_500,
+        );
+        await submit(
+          "subscription.activated",
+          "active",
+          cancellationOffset + 1_000,
+        );
 
         const ownerA = {
           clinicId: clinicAId,
@@ -2774,6 +2851,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           .from("clinic_subscriptions")
           .select("id")
           .eq("id", subscriptionA.id);
+        assert.equal(clinicBVisibleSubscription, null);
         assert.ok(
           clinicBSubscriptionReadError,
           "Authenticated Data API clients must not read billing subscriptions.",
@@ -2783,6 +2861,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             .from("billing_payments")
             .select("id")
             .eq("clinicId", clinicAId);
+        assert.equal(clinicBVisiblePayment, null);
         assert.ok(
           clinicBPaymentReadError,
           "Authenticated Data API clients must not read billing payments.",
@@ -2794,6 +2873,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           .from("clinic_subscriptions")
           .select("id")
           .eq("id", subscriptionB.id);
+        assert.equal(clinicBOwnSubscription, null);
         assert.ok(
           clinicBOwnSubscriptionError,
           "Even clinic owners must use the server-side billing repository instead of the Data API.",
@@ -2804,6 +2884,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             .from("billing_plan_versions")
             .select("id, code, availableForSale")
             .eq("id", billingPlan.id);
+        assert.equal(clinicAVisiblePlan, null);
         assert.ok(
           clinicAPlanReadError,
           "Authenticated clients must not read the server-managed billing catalogue through the Data API.",
@@ -2813,6 +2894,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             .from("billing_plan_versions")
             .select("id")
             .eq("id", billingPlan.id);
+        assert.equal(clinicBVisiblePlan, null);
         assert.ok(
           clinicBPlanReadError,
           "The shared billing catalogue must remain server-side and unavailable through the Data API.",
@@ -2915,6 +2997,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             .from("billing_payments")
             .select("id")
             .eq("clinicId", clinicBId);
+        assert.equal(clinicBOwnPayment, null);
         assert.ok(
           clinicBOwnPaymentError,
           "Authenticated clients must not read billing payments through the Data API, including their own clinic's records.",
