@@ -1,0 +1,3 @@
+# Preserve migration checksums on every operating system.
+prisma/migrations/**/migration.sql text eol=lf
+scripts/fixtures/**/migration.sql text eol=lf

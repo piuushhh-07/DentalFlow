@@ -18,6 +18,18 @@ synthetic_ledger() {
   psql_in "$1" -Atc 'SELECT migration_name, checksum FROM _prisma_migrations ORDER BY migration_name'
 }
 
+compare_conversion_replays() {
+  local boundary=$1 historical current
+  historical=$(psql_in legacy_clinic -At < scripts/migration-catalogue.sql) || return 1
+  current=$(psql_in current_sql -At < scripts/migration-catalogue.sql) || return 1
+  [[ $(wc -l <<< "$historical") -eq 7 && "$historical" == "$current" ]] || {
+    echo "Historical and current public schema definitions differ at $boundary." >&2
+    return 1
+  }
+  [[ $(psql_in legacy_clinic -Atc "SELECT 'CONVERTED'::\"PatientLeadStatus\"") == CONVERTED ]] || return 1
+  printf 'Historical and current conversion SQL agree across seven schema categories at migration %d.\n' "$boundary"
+}
+
 catalogue_reference() {
   local database=$1 boundary=$2 report changed row query=scripts/migration-catalogue.sql
   report=$(psql_in "$database" -At < "$query") || return 1
@@ -146,7 +158,20 @@ CREATE TABLE storage.buckets (id text PRIMARY KEY, name text, public boolean,
 CREATE TABLE storage.objects (bucket_id text, name text);
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 SQL
-  apply_sql_files legacy_clinic "${files[@]:0:baseline}"
+  # Fork at migration 45 so neither version of 46 sees the other's enum
+  # value. The historical branch drives the populated upgrade and fallback.
+  local conversion=20261118170000_patient_lead_conversion
+  local fixture="scripts/fixtures/$conversion/migration.sql"
+  [[ ${files[45]} == "prisma/migrations/$conversion/migration.sql" ]] || return 1
+  sha256sum --check --status <<EOF
+4ccad17e598d5c3475168207b0326002aed87ac1500e8bc46e2f9a96a13b69ca  $fixture
+66d14d1bf50ba36a2db5a283b8e08644c7ede281c73994e6fbd17c02f8dcecc6  ${files[45]}
+EOF
+  apply_sql_files legacy_clinic "${files[@]:0:45}"
+  docker exec "$container" createdb -U postgres -T legacy_clinic current_sql
+  apply_sql_files current_sql "${files[@]:45:baseline-45}"
+  apply_sql_files legacy_clinic "$fixture" "${files[@]:46:baseline-46}"
+  compare_conversion_replays "$baseline"
   seed_clinics legacy_clinic
   psql_in legacy_clinic <<'SQL'
 -- Model a legacy card-free trial, together with the two paid clinics.
@@ -180,6 +205,8 @@ SQL
   printf 'Populated migration rehearsal: %d to %d, preserved both clinic histories and verified access controls in %d ms.\n' \
     "$baseline" "${#files[@]}" "$elapsed"
   catalogue_reference legacy_clinic "${#files[@]}"
+  apply_sql_files current_sql "${files[@]:baseline}"
+  compare_conversion_replays "${#files[@]}"
 
   # Restore into a different empty database, never in place. The baseline has
   # legacy grants and must stay isolated. Verify a clean forward replay as well.

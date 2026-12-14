@@ -5,16 +5,14 @@ import { fileURLToPath } from "node:url";
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-// Diagnostic only: a historical match never authorizes deployment.
-const historicalChecksums = new Map([
-  [
-    "20261118170000_patient_lead_conversion",
-    // Only the LF and CRLF encodings of migration.sql at 68cc3e9.
-    new Set([
-      "4ccad17e598d5c3475168207b0326002aed87ac1500e8bc46e2f9a96a13b69ca",
-      "1c9295d0573b734e13f94ac1e1861652847f109bd25e4fed20dca78e66caab5c",
-    ]),
-  ],
+// Diagnostic only. Pin both sides of the reviewed 68cc3e9 -> 40ce000
+// change. A known ledger digest cannot explain a later edit to the SQL.
+const conversion = "20261118170000_patient_lead_conversion";
+const reviewedCurrent =
+  "66d14d1bf50ba36a2db5a283b8e08644c7ede281c73994e6fbd17c02f8dcecc6";
+const reviewedPrevious = new Set([
+  "4ccad17e598d5c3475168207b0326002aed87ac1500e8bc46e2f9a96a13b69ca",
+  "1c9295d0573b734e13f94ac1e1861652847f109bd25e4fed20dca78e66caab5c",
 ]);
 
 export function classifyMigrationChecksums(expectedSql, rows) {
@@ -24,11 +22,17 @@ export function classifyMigrationChecksums(expectedSql, rows) {
   const checksums = new Map();
   for (const [name, bytes] of expectedSql) {
     const exact = sha256(bytes);
-    const lf = Buffer.from(bytes.toString("utf8").replace(/\r\n/g, "\n"));
-    const crlf = Buffer.from(lf.toString("utf8").replace(/\n/g, "\r\n"));
+    // Round-trip bytes directly. UTF-8 replacement characters could otherwise
+    // disguise a damaged file as a line-ending change.
+    const lf = bytes.toString("latin1").replace(/\r\n/g, "\n");
+    const lfDigest = sha256(Buffer.from(lf, "latin1"));
+    const crlfDigest = sha256(Buffer.from(lf.replace(/\n/g, "\r\n"), "latin1"));
+    const uniform =
+      !lf.includes("\r") && (exact === lfDigest || exact === crlfDigest);
     checksums.set(name, {
       exact,
-      alternatives: new Set([sha256(lf), sha256(crlf)]),
+      alternatives: new Set(uniform ? [lfDigest, crlfDigest] : []),
+      reviewed: uniform && name === conversion && lfDigest === reviewedCurrent,
     });
   }
   const result = {
@@ -45,7 +49,7 @@ export function classifyMigrationChecksums(expectedSql, rows) {
       result.exact += 1;
     } else if (entry.alternatives.has(row.checksum)) {
       result.lineEndingOnly.push(row.migration_name);
-    } else if (historicalChecksums.get(row.migration_name)?.has(row.checksum)) {
+    } else if (entry.reviewed && reviewedPrevious.has(row.checksum)) {
       result.knownHistorical.push(row.migration_name);
     } else {
       result.unexplained.push(row.migration_name);

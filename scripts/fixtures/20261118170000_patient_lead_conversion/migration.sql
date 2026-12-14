@@ -1,0 +1,1 @@
+ALTER TYPE "PatientLeadStatus" ADD VALUE 'CONVERTED';
