@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { authorizePlatformAdmin, platformAdminIds } from "./authorization";
+import {
+  authorizePlatformAdmin,
+  operatorDestination,
+  operatorFactorState,
+  platformAdminIds,
+  verifiedOperatorIdentity,
+} from "./authorization";
 
 const adminId = "10000000-0000-4000-8000-000000000001";
 const otherId = "10000000-0000-4000-8000-000000000002";
@@ -76,4 +82,64 @@ test("MFA, verified email, matching subject and non-anonymous identity are manda
   ]) {
     assert.equal(authorizePlatformAdmin([adminId], identity, claims), null);
   }
+});
+
+test("password verification is a preflight and cannot grant platform access", () => {
+  const first = { ...claims, aal: "aal1" };
+  assert.equal(verifiedOperatorIdentity([adminId], user, first)?.aal, "aal1");
+  assert.equal(authorizePlatformAdmin([adminId], user, first), null);
+  for (const bad of [
+    { ...first, role: "anon" },
+    { ...first, sub: otherId },
+    { ...first, is_anonymous: true },
+    { ...first, aal: "aal3" },
+  ]) {
+    assert.equal(verifiedOperatorIdentity([adminId], user, bad), null);
+  }
+});
+
+test("operators must have a current dedicated grant and a permitted landing page", () => {
+  const viewer = { userId: adminId, role: "VIEWER", revokedAt: null };
+  const support = { ...viewer, role: "SUPPORT_AGENT" };
+  assert.equal(
+    operatorDestination(adminId, viewer, false, []),
+    "/platform-admin",
+  );
+  assert.equal(
+    operatorDestination(adminId, support, false, [adminId]),
+    "/platform-admin/support",
+  );
+  assert.equal(operatorDestination(adminId, support, false, [otherId]), null);
+  assert.equal(operatorDestination(adminId, viewer, true, []), null);
+  for (const grant of [
+    null,
+    { ...viewer, revokedAt: new Date() },
+    { ...viewer, userId: otherId },
+    { ...viewer, role: "OWNER" },
+  ]) {
+    assert.equal(operatorDestination(adminId, grant, false, []), null);
+  }
+});
+
+test("verified factors prevent a second enrollment or a weaker challenge", () => {
+  const pending = { id: adminId, factor_type: "totp", status: "unverified" };
+  const verified = { ...pending, id: otherId, status: "verified" };
+  assert.deepEqual(operatorFactorState([]), { step: "enroll", ids: [] });
+  assert.deepEqual(operatorFactorState([pending]), {
+    step: "enroll",
+    ids: [adminId],
+  });
+  assert.deepEqual(operatorFactorState([pending, verified]), {
+    step: "challenge",
+    ids: [otherId],
+  });
+  assert.equal(
+    operatorFactorState([{ ...verified, factor_type: "phone" }]),
+    null,
+  );
+  assert.equal(operatorFactorState([{ ...verified, id: "invalid" }]), null);
+  assert.equal(
+    operatorFactorState([{ ...pending, status: "unexpected" }]),
+    null,
+  );
 });

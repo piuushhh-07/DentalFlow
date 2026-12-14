@@ -3,7 +3,10 @@ import "server-only";
 import { notFound } from "next/navigation";
 
 import { prisma } from "@/lib/db/prisma";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  createOperatorClient,
+  hasActiveClinicMembership,
+} from "./operator-session";
 
 import { recordPlatformAccess } from "./access-audit";
 import { authorizePlatformAdmin, platformAdminIds } from "./authorization";
@@ -19,7 +22,7 @@ async function verifiedPlatformAdmin(
   const ids = platformAdminIds(process.env);
   if (ids.length === 0) return null;
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = await createOperatorClient();
   const identity = await supabase.auth.getUser();
   if (identity.error || !identity.data.user) return null;
   const actorUserId = identity.data.user.id;
@@ -33,7 +36,11 @@ async function verifiedPlatformAdmin(
       identity.data.user,
       token.error ? null : (token.data?.claims ?? null),
     );
-    if (!admin || (additionalIds && !additionalIds.includes(actorUserId))) {
+    if (
+      !admin ||
+      (additionalIds && !additionalIds.includes(actorUserId)) ||
+      (await hasActiveClinicMembership(actorUserId))
+    ) {
       return { actorUserId, admin: null };
     }
     const permitted = await hasPlatformPermission(
