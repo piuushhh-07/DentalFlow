@@ -1,6 +1,39 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
 
+export function verifyTrialCancellation(
+  expected: {
+    providerId: string;
+    planId: string;
+    trialStartedAt: Date;
+    firstChargeAt: number;
+  },
+  local: {
+    status: string;
+    providerSubscriptionId: string | null;
+    cancelledAt: Date | null;
+    cancelAtPeriodEnd: boolean;
+  },
+  remote: unknown,
+) {
+  assert.equal(local.providerSubscriptionId, expected.providerId);
+  assert.equal(local.status, "CANCELLED");
+  assert.equal(local.cancelAtPeriodEnd, false);
+  assert.ok(local.cancelledAt && local.cancelledAt >= expected.trialStartedAt);
+  assert.ok(+local.cancelledAt < expected.firstChargeAt);
+  assert.ok(
+    z
+      .object({
+        id: z.literal(expected.providerId),
+        plan_id: z.literal(expected.planId),
+        status: z.literal("cancelled"),
+        paid_count: z.literal(0),
+      })
+      .safeParse(remote).success,
+    "Provider cancellation does not match the unpaid trial",
+  );
+}
+
 const chargePayload = z.object({
   subscription: z.object({ id: z.string() }),
   payment: z.object({

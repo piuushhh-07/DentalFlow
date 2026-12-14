@@ -8,6 +8,29 @@ establish hosted billing, recovery, migration or incident-response readiness.
 
 ## P0 — Hosted billing
 
+### Starter monthly · 14 December 2026 · Razorpay Test Mode
+
+The [protected Preview at #494](https://dental-flow-1l5evo9mi-piuushhh-07s-projects.vercel.app/staging/billing-walkthrough)
+verified all six provider plans and rejected the unsigned receiver probe.
+One fresh synthetic owner registered a clinic and landed on required billing.
+Both billing intervals showed the expected prices. Authorization required
+explicit consent. Only Starter monthly went through provider checkout.
+
+| Check        | Observation (IST)                                                                                                                                                                                                                                  |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Trial        | **Refresh authorization status** verified the mandate via a server-side provider lookup. The dashboard showed seven days remaining at 12:02:30 on 14 December.                                                                                     |
+| Terms        | The saved consent matched ₹499 monthly and a scheduled first fee of 12:12:47 on 21 December. Checkout displayed a separate ₹5 test verification.                                                                                                   |
+| Cancellation | DentalFlow confirmed immediate cancellation at 12:03:38 on 14 December. The provider page no longer accepted payment. The clinic and claim remained, the dashboard redirected to billing, and no second trial was offered.                         |
+| Persistence  | The [read-only recheck](../scripts/staging-cancellation-evidence.sql) matched the terms and pre-fee cancellation, with zero subscription payments and zero stored cancellation events at 12:12 IST. No processed authorization event was observed. |
+
+**Partial pass.** Signed cancellation delivery is still open. Review the
+Test Mode delivery result for this attempt and [recheck the same trial](./E2E_STAGING_RUNBOOK.md#recheck-a-cancelled-trial).
+Do not start another checkout to diagnose delivery. First charge and renewal
+require a separate, explicitly approved retained Test Mode mandate and a
+supported test method that lasts through the schedule.
+
+### Earlier checks
+
 On 13 December 2026 at 02:03:31 IST, the [reviewed staging Preview at
 PR #494](https://dental-flow-1l5evo9mi-piuushhh-07s-projects.vercel.app/staging/billing-walkthrough)
 was Ready, its database health endpoint returned HTTP 200, and its protected
@@ -22,13 +45,6 @@ Preview includes owner-initiated expired reservation reconciliation
 reservation was changed during this review. The two outstanding reservations
 must not be counted as accepted mandates or completed cancellation tests.
 
-The remaining hosted billing steps require a synthetic owner session and
-actual Test Mode provider interaction: verify a new mandate and disclosed
-trial dates, confirm a cancellation before the first subscription fee, and
-separately verify the scheduled first charge and renewal with processed
-signed webhook events. No live payment or production data change is authorized.
-The unsigned receiver probe does not replace signed event evidence.
-
 On 13 December 2026 at 00:36:48 IST, the protected Preview at master
 `74024f31` ([PR #485](https://github.com/piuushhh-07/DentalFlow/pull/485))
 returned **6 of 6 plans verified** from the actual Razorpay Test Mode
@@ -41,14 +57,14 @@ their remote status was checked on the protected [PR #486 staging Preview](https
 Both returned terminal provider states with zero paid cycles; no non-terminal,
 paid or unverified reservation was reported. The same hosted diagnostic
 confirmed unsigned webhook rejection. No local reservation was changed.
-Signed delivery and actual mandate authorization remain unverified.
+Signed delivery and mandate authorization were unverified at that time.
 
 On 2026-12-10 the [dedicated staging receiver](https://vercel.com/piuushhh-07s-projects/dentalflow-staging-webhook/settings/environment-variables)
 was Ready at [PR #385](https://github.com/piuushhh-07/DentalFlow/pull/385),
 Vercel listed all four expected secret names, and the unsigned
 [receiver preflight](../scripts/staging-webhook-preflight.ts) returned HTTP 400
 with `Invalid webhook signature.` Razorpay registration, authenticated event
-delivery and payment processing remain unverified. The 12 December read-only staging snapshot showed six saleable provider plan mappings, zero processed billing webhooks and zero successful billing payments.
+delivery and payment processing were unverified then. The 12 December read-only staging snapshot showed six saleable provider plan mappings, zero processed billing webhooks and zero successful billing payments.
 
 Follow the [mandate-first Test Mode walkthrough](./E2E_STAGING_RUNBOOK.md#hosted-razorpay-test-mode-walkthrough)
 using a reviewed mandate-first Preview, receiver revision and synthetic owners. Record the six

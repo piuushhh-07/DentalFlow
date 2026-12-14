@@ -57,7 +57,7 @@ Select **Verify receiver and expired checkouts** on the same protected Preview. 
 
 Run `node --import tsx scripts/staging-billing-walkthrough.ts` in a trusted interactive environment with Chromium installed (`npx playwright install chromium`). Use an immutable Vercel Preview of the reviewed mandate-first revision. Confirm that its Vercel Preview variables point to staging Supabase and Razorpay Test Mode. For a protected Preview, supply `VERCEL_AUTOMATION_BYPASS_SECRET` through the runner’s secret environment. The walkthrough uses it for the reviewed Vercel origin and opens Razorpay in a separate browser context.
 
-Verify that the dedicated receiver also runs the reviewed mandate-first revision. It needs the staging `DATABASE_URL`, staging `SUPABASE_CA_CERT`, Test Mode `RAZORPAY_KEY_ID`, and matching Test Mode `RAZORPAY_WEBHOOK_SECRET`. Confirm that Razorpay Test Mode is configured to send subscription webhooks, including `subscription.authenticated` and `subscription.charged`, to `https://dentalflow-staging-webhook.vercel.app/api/webhooks/razorpay`. Before signing in, the runner requires an unsigned request to return HTTP 400 with `Invalid webhook signature.` This checks receiver reachability and its configuration guard. A processed provider event is required to verify delivery and persistence.
+Verify that the dedicated receiver also runs the reviewed mandate-first revision. It needs the staging `DATABASE_URL`, staging `SUPABASE_CA_CERT`, Test Mode `RAZORPAY_KEY_ID`, and matching Test Mode `RAZORPAY_WEBHOOK_SECRET`. Confirm that Razorpay Test Mode is configured to send subscription webhooks, including `subscription.authenticated`, `subscription.cancelled` and `subscription.charged`, to `https://dentalflow-staging-webhook.vercel.app/api/webhooks/razorpay`. Before signing in, the runner requires an unsigned request to return HTTP 400 with `Invalid webhook signature.` This checks receiver reachability and its configuration guard. A processed provider event is required to verify delivery and persistence.
 
 Set `REVIEWED_STAGING_PREVIEW_URL` to the reviewed Preview origin and `BILLING_TEST_PLAN_CODE` to one of the [six commercial plan codes](../src/features/billing/lib/billing-commercial-plans.ts). Set `APPROVE_STAGING_AUTOPAY_WALKTHROUGH=true` after reviewing the target and approving creation of a synthetic clinic and Test Mode mandate. Supply the following through the runner's secret environment.
 
@@ -92,6 +92,14 @@ authorization and cancellation walkthrough. Record the run link in the launch
 gate. Never populate this environment with live credentials.
 
 Use a fresh synthetic owner for each run. Preserve the clinic for inspection and check for a pending or active Test Mode mandate if a run stops after checkout. Cancel any mandate that is no longer needed. Keep credentials and checkout links out of logs.
+
+### Recheck a cancelled trial
+
+The runner checks immediate provider cancellation, zero payments, the original trial claim and loss of dashboard access before waiting for a signed cancellation event. It repeats these checks after the event. A timeout leaves signed delivery open even if the first checks passed.
+
+1. Confirm the isolated staging project. Run the [read-only cancellation query](../scripts/staging-cancellation-evidence.sql) there. It selects only cancelled walkthrough trials named by the synthetic clinic convention, linked to the consent's subscription and clinic. Match the plan and IST timestamps to exactly one attempt. Stop if the match is ambiguous or absent.
+2. Require `terms_match`, `cancelled_before_fee` and zero `payment_rows`. A positive `processed_in_window` requires a processed cancellation for the same provider subscription and plan, created during the trial before the scheduled fee. This database check cannot prove remote status or dashboard behavior on its own.
+3. If `received` is zero, inspect Razorpay **Test Mode** delivery history at the cancellation time. Check the event selection, endpoint and HTTP result. Zero stored rows cannot distinguish missing delivery from rejection before persistence. If a row exists but none qualifies, review processing status and event matching. Record only the outcome and timestamps. Preserve the claim, avoid another checkout and keep credentials, identifiers and payloads private.
 
 ### Expired Test Mode reservation recovery
 
