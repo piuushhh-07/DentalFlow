@@ -318,29 +318,36 @@ const razorpaySubscriptionUpdateSchema = z.object({
   current_end: z.number().int().nullable().optional(),
 });
 
+export async function canScheduleRazorpayPlanChange(input: {
+  providerSubscriptionId: string;
+  currentPlanId: string;
+  currentPeriodEnd: Date;
+}) {
+  const fetched = razorpaySubscriptionUpdateSchema
+    .extend({
+      has_scheduled_changes: z.boolean(),
+    })
+    .safeParse(
+      await razorpayRequest(
+        `subscriptions/${encodeURIComponent(input.providerSubscriptionId)}`,
+        "GET",
+      ),
+    );
+  return (
+    fetched.success &&
+    fetched.data.id === input.providerSubscriptionId &&
+    fetched.data.plan_id === input.currentPlanId &&
+    fetched.data.current_end === input.currentPeriodEnd.getTime() / 1000 &&
+    ["authenticated", "active"].includes(fetched.data.status) &&
+    fetched.data.payment_method === "card" &&
+    !fetched.data.has_scheduled_changes
+  );
+}
+
 export async function scheduleRazorpayPlanChange(input: {
   providerSubscriptionId: string;
   planId: string;
 }) {
-  const fetched = razorpaySubscriptionUpdateSchema.safeParse(
-    await razorpayRequest(
-      `subscriptions/${encodeURIComponent(input.providerSubscriptionId)}`,
-      "GET",
-    ),
-  );
-  if (!fetched.success) {
-    throw new Error("The billing provider returned an invalid subscription.");
-  }
-  if (!["authenticated", "active"].includes(fetched.data.status)) {
-    throw new Error(
-      "This provider subscription cannot be changed in its current state.",
-    );
-  }
-  if (fetched.data.payment_method !== "card") {
-    throw new Error(
-      "In-place plan changes are currently supported only for eligible card subscriptions.",
-    );
-  }
   const updated = razorpaySubscriptionUpdateSchema.safeParse(
     await razorpayRequest(
       `subscriptions/${encodeURIComponent(input.providerSubscriptionId)}`,

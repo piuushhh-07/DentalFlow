@@ -21,6 +21,7 @@ import {
   hasBillingGracePeriodExpired,
 } from "@/features/billing/lib/billing-validation";
 import {
+  canScheduleRazorpayPlanChange,
   cancelRazorpaySubscription,
   createRazorpaySubscription,
   findRazorpaySubscriptionByLocalId,
@@ -662,70 +663,81 @@ export async function scheduleClinicPlanChange(
   if (!targetPlan?.providerPlanId)
     throw new BillingPlanChangeUnavailableError();
 
-  const reservation = await prisma.$transaction(async (transaction) => {
+  const current = await prisma.clinicSubscription.findFirst({
+    where: {
+      clinicId,
+      status: BillingSubscriptionStatus.ACTIVE,
+      providerSubscriptionId: { not: null },
+    },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      planVersionId: true,
+      planVersion: { select: { providerPlanId: true } },
+      providerSubscriptionId: true,
+      currentPeriodEnd: true,
+      cancelAtPeriodEnd: true,
+      pendingPlanVersionId: true,
+    },
+  });
+  if (
+    !current?.providerSubscriptionId ||
+    !current.planVersion.providerPlanId ||
+    !current.currentPeriodEnd ||
+    current.currentPeriodEnd <= new Date() ||
+    current.cancelAtPeriodEnd ||
+    current.planVersionId === targetPlan.id ||
+    current.planVersion.providerPlanId === targetPlan.providerPlanId
+  )
+    throw new BillingPlanChangeUnavailableError();
+  if (current.pendingPlanVersionId)
+    throw new BillingPlanChangeAlreadyScheduledError();
+
+  // A failed or ineligible GET must leave no pending change. Do the network
+  // lookup outside the transaction, then reserve only the same paid period.
+  const { providerSubscriptionId, currentPeriodEnd } = current;
+  if (
+    !(await canScheduleRazorpayPlanChange({
+      providerSubscriptionId,
+      currentPlanId: current.planVersion.providerPlanId,
+      currentPeriodEnd,
+    }))
+  )
+    throw new BillingPlanChangeUnavailableError();
+
+  await prisma.$transaction(async (transaction) => {
     const lockKey = `clinic-billing-checkout:${clinicId}`;
     await transaction.$queryRaw`
       SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NULL
     `;
-    const current = await transaction.clinicSubscription.findFirst({
-      where: {
-        clinicId,
-        status: BillingSubscriptionStatus.ACTIVE,
-        providerSubscriptionId: { not: null },
-      },
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        planVersionId: true,
-        providerSubscriptionId: true,
-        currentPeriodEnd: true,
-        cancelAtPeriodEnd: true,
-        pendingPlanVersionId: true,
-      },
-    });
-    if (
-      !current?.providerSubscriptionId ||
-      !current.currentPeriodEnd ||
-      current.cancelAtPeriodEnd
-    )
+    if (currentPeriodEnd <= new Date())
       throw new BillingPlanChangeUnavailableError();
-    if (current.planVersionId === targetPlan.id)
-      throw new BillingPlanChangeUnavailableError();
-    if (current.pendingPlanVersionId)
-      throw new BillingPlanChangeAlreadyScheduledError();
     const reserved = await transaction.clinicSubscription.updateMany({
       where: {
         id: current.id,
         clinicId,
         status: BillingSubscriptionStatus.ACTIVE,
+        planVersionId: current.planVersionId,
+        providerSubscriptionId,
+        currentPeriodEnd,
+        cancelAtPeriodEnd: false,
         pendingPlanVersionId: null,
       },
       data: {
         pendingPlanVersionId: targetPlan.id,
-        pendingPlanChangeAt: current.currentPeriodEnd,
+        pendingPlanChangeAt: currentPeriodEnd,
       },
     });
-    if (reserved.count !== 1)
-      throw new BillingPlanChangeAlreadyScheduledError();
-    return {
-      id: current.id,
-      providerSubscriptionId: current.providerSubscriptionId,
-      effectiveAt: current.currentPeriodEnd,
-    };
+    if (reserved.count !== 1) throw new BillingPlanChangeUnavailableError();
   });
 
-  try {
-    await scheduleRazorpayPlanChange({
-      providerSubscriptionId: reservation.providerSubscriptionId,
-      planId: targetPlan.providerPlanId,
-    });
-    return { effectiveAt: reservation.effectiveAt };
-  } catch (error) {
-    // The provider request may have succeeded even if the response was lost.
-    // Keep the local reservation for reconciliation instead of risking a second
-    // plan update or silently desynchronising provider and clinic entitlements.
-    throw error;
-  }
+  // Once PATCH is attempted its outcome can be ambiguous. Keep the reservation
+  // for reconciliation even if the response is lost.
+  await scheduleRazorpayPlanChange({
+    providerSubscriptionId,
+    planId: targetPlan.providerPlanId,
+  });
+  return { effectiveAt: currentPeriodEnd };
 }
 
 export async function cancelClinicSubscriptionAtPeriodEnd(
