@@ -20,6 +20,7 @@ import { z } from "zod";
 import { AppShell } from "@/components/layout/app-shell";
 import { BillingReminder } from "@/features/billing/components/billing-reminder";
 import { billingReminder } from "@/features/billing/lib/billing-reminder";
+import { billingEntitlementsSchema } from "@/features/billing/lib/billing-validation";
 import { getClinicBillingPortalData } from "@/features/billing/lib/billing-repository";
 import { ClinicSetupChecklist } from "@/features/onboarding/components/clinic-setup-checklist";
 import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
@@ -218,6 +219,11 @@ export default async function ClinicDashboardPage({
           <ClinicSetupChecklist
             clinicId={membership.clinicId}
             clinicName={clinic.name}
+            canBookOnline={
+              billingEntitlementsSchema.safeParse(
+                subscription?.planVersion.entitlements,
+              ).data?.features.publicBooking === true
+            }
           />
         )}
 

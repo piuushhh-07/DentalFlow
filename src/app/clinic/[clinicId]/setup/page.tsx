@@ -11,8 +11,9 @@ import {
   ClinicRoleDeniedError,
 } from "@/features/auth/lib/authorization";
 import { requireClinicRole } from "@/features/auth/lib/server-auth";
+import { SetupProgress } from "@/features/onboarding/components/setup-progress";
+import { readSetupActivity } from "@/features/onboarding/lib/setup-activity";
 import { setupWizard } from "@/features/onboarding/lib/setup-wizard";
-import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -41,22 +42,18 @@ export default async function ClinicSetupPage({
   }
 
   const clinicId = owner.clinicId;
-  const [resources, patients, appointments, staff] = await Promise.all([
+  const [resources, activity] = await Promise.all([
     listScheduleResources(clinicId),
-    prisma.patient.count({ where: { clinicId } }),
-    prisma.appointment.count({ where: { clinicId } }),
-    prisma.clinicMembership.count({
-      where: { clinicId, active: true, revokedAt: null, role: "STAFF" },
-    }),
+    readSetupActivity(clinicId),
   ]);
-  const counts = {
-    dentists: resources.dentists.filter((item) => item.active).length,
-    chairs: resources.chairs.filter((item) => item.active).length,
-    patients,
-    appointments,
-    staff,
-  };
-  const wizard = setupWizard(counts, query.step);
+  const wizard = setupWizard(
+    {
+      hasDentist: resources.dentists.some((item) => item.active),
+      hasChair: resources.chairs.some((item) => item.active),
+      ...activity,
+    },
+    query.step,
+  );
   const base = `/clinic/${clinicId}`;
   const links = {
     resources: `${base}/appointments#schedule-resources`,
@@ -88,25 +85,12 @@ export default async function ClinicSetupPage({
             Set up your clinic
           </h1>
           <p className="text-sm text-slate-600">
-            Your progress reflects the records saved in this clinic. You can
-            return to setup at any time.
+            Start with your dentist and treatment chair. Patients, visits and
+            staff are optional. You can leave and return at any time.
           </p>
         </header>
-        <div className="space-y-3">
-          <p className="text-sm font-medium text-slate-700">
-            {wizard.completed} of {wizard.total} essentials complete
-          </p>
-          <progress
-            aria-label="Clinic setup essentials"
-            className="h-2 w-full accent-teal-700"
-            max={wizard.total}
-            value={wizard.completed}
-          />
-          {wizard.nextRequired && (
-            <p className="text-sm text-teal-800">
-              Recommended next step: {wizard.nextRequired.title}
-            </p>
-          )}
+        <div className="space-y-4">
+          <SetupProgress progress={wizard} />
           <nav aria-label="Clinic setup steps">
             <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {wizard.steps.map((step) => (
@@ -116,15 +100,12 @@ export default async function ClinicSetupPage({
                     aria-current={
                       step.id === wizard.current.id ? "step" : undefined
                     }
-                    className="block h-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-medium text-slate-900 aria-[current=step]:border-teal-700"
+                    className="block h-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-medium text-slate-900 focus-visible:ring-2 focus-visible:ring-teal-700 aria-[current=step]:border-teal-700 aria-[current=step]:bg-teal-50"
                   >
                     {step.title}
                     <span className="mt-1 block text-xs text-slate-600">
-                      {step.done
-                        ? "Complete"
-                        : step.optional
-                          ? "Optional"
-                          : "Not complete"}
+                      {step.optional ? "Optional" : "Essential"}
+                      {step.done && " · Complete"}
                     </span>
                   </Link>
                 </li>
@@ -146,30 +127,35 @@ export default async function ClinicSetupPage({
               chairs={resources.chairs}
             />
           )}
+          {wizard.current.optional && (
+            <p className="text-sm font-medium text-teal-800">
+              This step is optional and does not affect setup progress.
+            </p>
+          )}
           {wizard.current.id === "team" && (
             <p className="text-sm text-slate-600">
-              This step is optional. Invitations require a configured email
-              provider. Only invite people authorized to access your clinic.
+              Invitations require a configured email provider. Only invite
+              people authorized to access your clinic.
             </p>
           )}
           <div className="flex flex-wrap gap-3">
             <Link
               href={links[wizard.current.id]}
-              className="inline-flex min-h-10 items-center rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
+              className="inline-flex min-h-11 items-center rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
             >
               {labels[wizard.current.id]}
             </Link>
             {next && (
               <Link
                 href={`${base}/setup?step=${next.id}`}
-                className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700"
+                className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700"
               >
-                {wizard.current.done ? "Next step" : "Skip for now"}
+                {wizard.current.done ? "Next optional step" : "Skip for now"}
               </Link>
             )}
             <Link
               href={base}
-              className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700"
+              className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700"
             >
               {wizard.completed === wizard.total
                 ? "Open dashboard"
