@@ -3,7 +3,10 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { AppShell } from "@/components/layout/app-shell";
-import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
+import {
+  ClinicAccessDeniedError,
+  ClinicRoleDeniedError,
+} from "@/features/auth/lib/authorization";
 import { requireClinicRole } from "@/features/auth/lib/server-auth";
 import {
   getBillingNotificationHistory,
@@ -40,7 +43,11 @@ export default async function BillingNotificationHistory({
       allowUnpaid: true,
     });
   } catch (error) {
-    if (error instanceof ClinicAccessDeniedError) notFound();
+    if (
+      error instanceof ClinicAccessDeniedError ||
+      error instanceof ClinicRoleDeniedError
+    )
+      notFound();
     throw error;
   }
   const query = await searchParams;
