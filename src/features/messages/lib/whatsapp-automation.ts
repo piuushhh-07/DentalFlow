@@ -3,7 +3,10 @@ import "server-only";
 import { AppointmentStatus, MessageLogStatus, Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db/prisma";
-import { listSuspendedClinicIds } from "@/features/clinic-access/lib/access-state";
+import {
+  isClinicSuspended,
+  listSuspendedClinicIds,
+} from "@/features/clinic-access/lib/access-state";
 import { buildWhatsAppReminderContent } from "@/features/messages/lib/whatsapp-reminder-content";
 import {
   buildWhatsAppTemplateParameters,
@@ -265,6 +268,18 @@ export async function sendDueWhatsAppAppointmentReminders(now = new Date()) {
             messageSnapshot: latestContent.messageSnapshot,
           },
         });
+
+        if (await isClinicSuspended(prisma, appointment.clinicId)) {
+          await prisma.messageLog.update({
+            where: { id: messageLogId },
+            data: {
+              status: MessageLogStatus.AUTOMATIC_SEND_FAILED,
+              deliveryFailureCode: "ELIGIBILITY_CHANGED_BEFORE_DELIVERY",
+            },
+          });
+          skipped += 1;
+          continue;
+        }
 
         const providerMessageId = await sendWhatsAppTemplateMessage(config, {
           phoneNumber: stillEligible.patient.phoneNumber,

@@ -104,7 +104,8 @@ it appends exactly one transition or returns a stale/denied result.
 
 Suspension is enforced by clinic membership authorization, public booking,
 patient portal record queries, the insurance private-Storage authorization
-function and the WhatsApp reminder job. Billing and support access remain
+function and a WhatsApp reminder job that rechecks the latest transition
+immediately before sending. Billing and support access remain
 available so owners can manage payment obligations and request help. The
 transition does not delete or alter patient records, subscriptions or
 support history. Reactivation appends a new transition; it does not rewrite
