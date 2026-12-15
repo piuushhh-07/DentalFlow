@@ -454,3 +454,31 @@ test("notification read receipts are private and membership-bound", () => {
   );
   assert.doesNotMatch(sql, /\bgrant\b/);
 });
+
+test("clinic access transitions retain a private, ordered audit history", () => {
+  const sql = normalizeSql(
+    readFileSync(
+      new URL(
+        "../prisma/migrations/20261215110000_clinic_access_transition_foundation/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  assert.match(
+    sql,
+    /foreign key \(clinicid\) references public\.clinics \(id\) on delete restrict/,
+  );
+  assert.match(sql, /unique \(clinicid, version\)/);
+  assert.match(sql, /check \(version > 0\)/);
+  assert.match(sql, /check \(fromsuspended <> tosuspended\)/);
+  assert.match(
+    sql,
+    /alter table public\.clinic_access_transitions enable row level security;/,
+  );
+  assert.match(
+    sql,
+    /revoke all on table public\.clinic_access_transitions from public, anon, authenticated, service_role;/,
+  );
+  assert.doesNotMatch(sql, /\bgrant\b|\bcreate policy\b/);
+});

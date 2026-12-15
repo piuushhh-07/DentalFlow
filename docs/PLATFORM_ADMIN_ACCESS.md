@@ -82,3 +82,22 @@ with a cursor if needed. The viewer role now permits both read-only
 operations, subject to the separate directory flag. Audit controls,
 operator MFA and hosted authorization acceptance remain prerequisites
 for either flag. No hosted configuration was changed.
+
+## Clinic suspension foundation
+
+The private clinic access transition ledger records the clinic, operator,
+monotonic version, previous and next suspension state, controlled reason
+code and timestamp. It contains no clinical data or billing changes. The
+migration is additive and does not create transition records or activate
+suspension. An empty ledger represents no administrative restriction.
+
+Before exposing a mutation, introduce a dedicated operator permission,
+recheck and lock the active grant and clinic inside the transaction, compare
+the expected version, require explicit confirmation and append exactly one
+transition. Use a fixed reason code rather than patient or customer details.
+The latest transition must determine the state; never rewrite history.
+Enforce suspension across authenticated clinic routes, public booking,
+patient portal, private Storage and background operations with explicit
+exceptions for safe recovery, support and billing obligations. Test these
+boundaries and reactivation before enabling the feature. No production
+migration or hosted activation is authorized by the foundation.
