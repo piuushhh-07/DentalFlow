@@ -6,15 +6,18 @@ import {
 } from "@prisma/client";
 
 import { prisma } from "@/lib/db/prisma";
+import { listSuspendedClinicIds } from "@/features/clinic-access/lib/access-state";
 
 export async function listPatientPortalRecords(email: string) {
   const now = new Date();
+  const suspendedClinicIds = await listSuspendedClinicIds(prisma);
   const patients = await prisma.patient.findMany({
     where: {
       normalizedEmail: email.toLowerCase(),
       portalAccessEnabled: true,
       portalAccessEnabledAt: { not: null },
       archivedAt: null,
+      clinicId: { notIn: suspendedClinicIds },
     },
     orderBy: [{ clinic: { name: "asc" } }, { fullName: "asc" }],
     select: {

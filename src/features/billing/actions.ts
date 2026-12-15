@@ -45,7 +45,7 @@ export async function startBillingCheckoutAction(
   const membership = await requireClinicRole(
     clinicId.data,
     [ClinicRole.OWNER],
-    { allowUnpaid: true },
+    { allowUnpaid: true, allowSuspended: true },
   );
 
   try {
@@ -97,7 +97,7 @@ export async function cancelBillingSubscriptionAction(
   const membership = await requireClinicRole(
     clinicId.data,
     [ClinicRole.OWNER],
-    { allowUnpaid: true },
+    { allowUnpaid: true, allowSuspended: true },
   );
 
   try {
@@ -142,7 +142,7 @@ export async function scheduleBillingPlanChangeAction(
   const membership = await requireClinicRole(
     clinicId.data,
     [ClinicRole.OWNER],
-    { allowUnpaid: true },
+    { allowUnpaid: true, allowSuspended: true },
   );
   try {
     const result = await scheduleClinicPlanChange(
@@ -182,7 +182,7 @@ export async function startBillingTrialAction(
   const membership = await requireClinicRole(
     clinicId.data,
     [ClinicRole.OWNER],
-    { allowUnpaid: true },
+    { allowUnpaid: true, allowSuspended: true },
   );
   try {
     await startClinicSubscriptionCheckout(
@@ -229,6 +229,7 @@ export async function refreshTrialAuthorizationAction(
   if (!parsed.success) return false;
   const membership = await requireClinicRole(parsed.data, [ClinicRole.OWNER], {
     allowUnpaid: true,
+    allowSuspended: true,
   });
   try {
     if (mode !== "authorization" && mode !== "expired") return false;

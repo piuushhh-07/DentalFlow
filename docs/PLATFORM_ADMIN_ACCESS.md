@@ -83,21 +83,37 @@ operations, subject to the separate directory flag. Audit controls,
 operator MFA and hosted authorization acceptance remain prerequisites
 for either flag. No hosted configuration was changed.
 
-## Clinic suspension foundation
+## Clinic suspension and reactivation
 
 The private clinic access transition ledger records the clinic, operator,
 monotonic version, previous and next suspension state, controlled reason
-code and timestamp. It contains no clinical data or billing changes. The
-migration is additive and does not create transition records or activate
-suspension. An empty ledger represents no administrative restriction.
+code and timestamp. It contains no clinical data or billing changes. An empty
+ledger represents no administrative restriction; the latest transition is
+the only source of current state and history is append-only.
 
-Before exposing a mutation, introduce a dedicated operator permission,
-recheck and lock the active grant and clinic inside the transaction, compare
-the expected version, require explicit confirmation and append exactly one
-transition. Use a fixed reason code rather than patient or customer details.
-The latest transition must determine the state; never rewrite history.
-Enforce suspension across authenticated clinic routes, public booking,
-patient portal, private Storage and background operations with explicit
-exceptions for safe recovery, support and billing obligations. Test these
-boundaries and reactivation before enabling the feature. No production
-migration or hosted activation is authorized by the foundation.
+The directory shows current access state. Mutation controls require both the
+global AAL2 platform-admin gate and the separate
+`DENTALFLOW_PLATFORM_CLINIC_ACCESS_ENABLED=true` feature flag. The
+`DENTALFLOW_PLATFORM_CLINIC_ACCESS_USER_IDS` list must be a non-empty subset
+of `DENTALFLOW_PLATFORM_ADMIN_USER_IDS`. The actor must also have a current
+durable `VIEWER` grant and no active clinic membership. The action records
+`MANAGE_CLINIC_ACCESS` authorization before changing access, then rechecks
+and locks the grant and clinic in one transaction. It requires explicit
+confirmation, a fixed reason code, and the expected current version/state;
+it appends exactly one transition or returns a stale/denied result.
+
+Suspension is enforced by clinic membership authorization, public booking,
+patient portal record queries, the insurance private-Storage authorization
+function and the WhatsApp reminder job. Billing and support access remain
+available so owners can manage payment obligations and request help. The
+transition does not delete or alter patient records, subscriptions or
+support history. Reactivation appends a new transition; it does not rewrite
+the suspension event.
+
+The additive migration adds the audit permission, append-only trigger and
+Storage check. It has not been applied to any hosted database. A database
+deployment must run the migration before the new directory query or operator
+permission is used. Hosted migration, dedicated operator/MFA acceptance,
+end-to-end enforcement checks, and explicit owner approval remain required.
+Keep the clinic directory and access-management flags disabled until those gates pass. No
+production migration, hosted configuration change or activation is authorized.

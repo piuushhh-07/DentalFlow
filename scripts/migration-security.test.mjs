@@ -482,3 +482,40 @@ test("clinic access transitions retain a private, ordered audit history", () => 
   );
   assert.doesNotMatch(sql, /\bgrant\b|\bcreate policy\b/);
 });
+
+test("clinic suspension migrations keep transitions append-only and deny Storage access", () => {
+  const sql = normalizeSql(
+    readFileSync(
+      new URL(
+        "../prisma/migrations/20261215120000_enforce_clinic_access_transitions/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  assert.match(sql, /permission in \([\s\S]*'manage_clinic_access'/);
+  assert.match(
+    sql,
+    /create trigger clinic_access_transition_append_only before update or delete or truncate on public\.clinic_access_transitions/,
+  );
+  assert.match(
+    sql,
+    /raise exception 'clinic access transitions are append-only'/,
+  );
+  assert.match(
+    sql,
+    /from public\.clinic_access_transitions transition where transition\.clinicid = membership\.clinicid order by transition\.version desc limit 1/,
+  );
+  assert.match(
+    sql,
+    /coalesce\([\s\S]*transition\.tosuspended[\s\S]*\) = false/,
+  );
+  assert.match(
+    sql,
+    /grant execute on function private\.can_access_insurance_storage_object\(text, text\) to authenticated;/,
+  );
+  assert.doesNotMatch(
+    sql,
+    /grant all|grant select|grant insert|grant update|grant delete on table public\.clinic_access_transitions/,
+  );
+});

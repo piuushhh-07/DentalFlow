@@ -8,6 +8,7 @@ import {
   clinicDirectoryFilters,
   readClinicDirectory,
 } from "./clinic-directory";
+import { clinicAccessOperatorIds } from "./clinic-access";
 import { requirePlatformAdmin } from "./server-auth";
 
 export async function loadClinicDirectory(
@@ -16,6 +17,12 @@ export async function loadClinicDirectory(
   if (process.env.DENTALFLOW_PLATFORM_CLINIC_DIRECTORY_ENABLED !== "true") {
     notFound();
   }
-  await requirePlatformAdmin("VIEW_CLINIC_DIRECTORY");
-  return readClinicDirectory(prisma, filters);
+  const operator = await requirePlatformAdmin("VIEW_CLINIC_DIRECTORY");
+  const directory = await readClinicDirectory(prisma, filters);
+  return {
+    ...directory,
+    canManageAccess: clinicAccessOperatorIds(process.env).includes(
+      operator.userId,
+    ),
+  };
 }

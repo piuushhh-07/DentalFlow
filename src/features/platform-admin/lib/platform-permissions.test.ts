@@ -129,3 +129,30 @@ test("only an active support agent can update tickets", () => {
     true,
   );
 });
+
+test("clinic access changes require a viewer grant in addition to the dedicated allowlist", () => {
+  assert.equal(
+    permitsPlatformOperation("operator-a", grant, "MANAGE_CLINIC_ACCESS"),
+    true,
+  );
+  assert.equal(
+    permitsPlatformOperation(
+      "operator-a",
+      { ...grant, role: "SUPPORT_AGENT" },
+      "MANAGE_CLINIC_ACCESS",
+    ),
+    false,
+  );
+  assert.equal(
+    permitsPlatformOperation("operator-b", grant, "MANAGE_CLINIC_ACCESS"),
+    false,
+  );
+  assert.equal(
+    permitsPlatformOperation(
+      "operator-a",
+      { ...grant, revokedAt: new Date() },
+      "MANAGE_CLINIC_ACCESS",
+    ),
+    false,
+  );
+});

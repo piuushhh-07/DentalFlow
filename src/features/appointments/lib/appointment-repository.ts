@@ -39,6 +39,10 @@ import {
   PUBLIC_BOOKING_LOCK_TIMEOUT,
   PUBLIC_BOOKING_TRANSACTION_TIMEOUT_MS,
 } from "@/features/appointments/lib/public-booking-idempotency";
+import {
+  ClinicAccessSuspendedError,
+  isClinicSuspended,
+} from "@/features/clinic-access/lib/access-state";
 import { getClinicDateRangeBounds } from "@/features/appointments/lib/appointment-calendar";
 import { getAppointmentResourceLockKeys } from "@/features/appointments/lib/appointment-resource-lock";
 
@@ -451,7 +455,7 @@ export async function listScheduleResources(clinicId: string) {
 }
 
 export async function getPublicBookingClinic(slug: string) {
-  return prisma.clinic.findFirst({
+  const clinic = await prisma.clinic.findFirst({
     where: { publicBookingSlug: slug, publicBookingEnabled: true },
     select: {
       id: true,
@@ -473,6 +477,8 @@ export async function getPublicBookingClinic(slug: string) {
       },
     },
   });
+  if (!clinic || (await isClinicSuspended(prisma, clinic.id))) return null;
+  return clinic;
 }
 
 export async function getPublicBookingSettings(clinicId: string) {
@@ -508,7 +514,9 @@ export async function listAppointmentRequests(clinicId: string) {
   });
 }
 
-export async function listPatientAppointmentCancellationRequests(clinicId: string) {
+export async function listPatientAppointmentCancellationRequests(
+  clinicId: string,
+) {
   return prisma.patientAppointmentCancellationRequest.findMany({
     where: { clinicId, status: "PENDING" },
     orderBy: { createdAt: "asc" },
@@ -564,6 +572,17 @@ export async function createPublicAppointmentRequest(
         async (transaction) => {
           return createOrReusePublicBookingRequest(clinicId, input, now, {
             withLock: async (operation) => {
+              const clinic = await transaction.$queryRaw<Array<{ id: string }>>`
+                SELECT id FROM public.clinics
+                WHERE id = ${clinicId}::uuid
+                FOR SHARE
+              `;
+              if (
+                clinic.length !== 1 ||
+                (await isClinicSuspended(transaction, clinicId))
+              ) {
+                throw new ClinicAccessSuspendedError();
+              }
               await transaction.$queryRaw<{ lock_timeout: string }[]>`
                 SELECT set_config(
                   'lock_timeout',

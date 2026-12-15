@@ -44,6 +44,9 @@ type DirectoryRow = {
   name: string;
   createdAt: Date;
   status: string;
+  suspended: boolean;
+  accessVersion: number;
+  accessChangedAt: Date | null;
 };
 
 export async function readClinicDirectory(
@@ -59,7 +62,10 @@ export async function readClinicDirectory(
   const cutoff = new Date(Date.now() - Number(registered) * 86_400_000);
   const rows = await db.$queryRaw<DirectoryRow[]>`
     SELECT clinic.id, clinic.name, clinic."createdAt",
-           COALESCE(latest.status::text, 'NO_SUBSCRIPTION') AS status
+           COALESCE(latest.status::text, 'NO_SUBSCRIPTION') AS status,
+           COALESCE(access."toSuspended", false) AS suspended,
+           COALESCE(access.version, 0)::int AS "accessVersion",
+           access."createdAt" AS "accessChangedAt"
     FROM public.clinics clinic
     LEFT JOIN LATERAL (
       SELECT subscription.status
@@ -68,6 +74,13 @@ export async function readClinicDirectory(
       ORDER BY subscription."createdAt" DESC, subscription.id DESC
       LIMIT 1
     ) latest ON true
+    LEFT JOIN LATERAL (
+      SELECT transition."toSuspended", transition.version, transition."createdAt"
+      FROM public.clinic_access_transitions transition
+      WHERE transition."clinicId" = clinic.id
+      ORDER BY transition.version DESC
+      LIMIT 1
+    ) access ON true
     WHERE strpos(lower(clinic.name), lower(${q})) > 0
       AND (${status} = '' OR COALESCE(latest.status::text, 'NO_SUBSCRIPTION') = ${status})
       AND (${registered} = '' OR clinic."createdAt" >= ${cutoff})

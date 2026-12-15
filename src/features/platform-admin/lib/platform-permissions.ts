@@ -7,6 +7,7 @@ const platformPermissions = [
   "VIEW_AUDIT_HISTORY",
   "VIEW_SUPPORT_QUEUE",
   "UPDATE_SUPPORT_TICKET",
+  "MANAGE_CLINIC_ACCESS",
 ] as const;
 
 export type PlatformPermission = (typeof platformPermissions)[number];

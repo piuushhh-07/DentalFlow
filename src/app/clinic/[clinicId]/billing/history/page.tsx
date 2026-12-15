@@ -49,6 +49,7 @@ export default async function SubscriptionPaymentHistory({
   try {
     membership = await requireClinicRole(parsed.data, ["OWNER"], {
       allowUnpaid: true,
+      allowSuspended: true,
     });
   } catch (error) {
     if (

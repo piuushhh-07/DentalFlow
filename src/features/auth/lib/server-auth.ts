@@ -19,6 +19,7 @@ import {
   authorizeClinicRole,
   type VerifiedClinicMembership,
 } from "@/features/auth/lib/authorization";
+import { isClinicSuspended } from "@/features/clinic-access/lib/access-state";
 
 const clinicIdSchema = z.string().uuid();
 
@@ -50,6 +51,7 @@ export const getAuthenticatedUser = cache(
 
 type ClinicMembershipOptions = Readonly<{
   allowUnpaid?: boolean;
+  allowSuspended?: boolean;
 }>;
 
 export const requireClinicMembership = cache(
@@ -89,6 +91,13 @@ export const requireClinicMembership = cache(
       parsedClinicId.data,
       membership,
     );
+
+    if (
+      !options.allowSuspended &&
+      (await isClinicSuspended(prisma, verifiedMembership.clinicId))
+    ) {
+      redirect(`/clinic/${verifiedMembership.clinicId}/suspended`);
+    }
 
     if (!options.allowUnpaid) {
       const subscription = await readClinicSubscriptionAccess(

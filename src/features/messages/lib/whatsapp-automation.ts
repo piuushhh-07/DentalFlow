@@ -1,12 +1,9 @@
 import "server-only";
 
-import {
-  AppointmentStatus,
-  MessageLogStatus,
-  Prisma,
-} from "@prisma/client";
+import { AppointmentStatus, MessageLogStatus, Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db/prisma";
+import { listSuspendedClinicIds } from "@/features/clinic-access/lib/access-state";
 import { buildWhatsAppReminderContent } from "@/features/messages/lib/whatsapp-reminder-content";
 import {
   buildWhatsAppTemplateParameters,
@@ -26,14 +23,20 @@ const MAX_DELIVERY_ATTEMPTS = 3;
 async function listDueAppointments(
   now: Date,
   after?: WhatsAppReminderCursor,
+  suspendedClinicIds: string[] = [],
 ) {
   const startsAt = new Date(now.getTime() + 23.5 * 60 * 60_000);
   const endsAt = new Date(now.getTime() + 24.5 * 60 * 60_000);
   return prisma.appointment.findMany({
     where: {
-      status: { in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED] },
+      status: {
+        in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED],
+      },
       scheduledAt: { gte: startsAt, lt: endsAt },
-      clinic: { automatedWhatsAppEnabled: true },
+      clinic: {
+        automatedWhatsAppEnabled: true,
+        id: { notIn: suspendedClinicIds },
+      },
       patient: {
         whatsappOptIn: true,
         whatsappOptedInAt: { not: null },
@@ -146,6 +149,7 @@ async function claimAutomaticReminder(input: {
 
 export async function sendDueWhatsAppAppointmentReminders(now = new Date()) {
   const config = getWhatsAppCloudApiConfig();
+  const suspendedClinicIds = await listSuspendedClinicIds(prisma);
   let sent = 0;
   let failed = 0;
   let skipped = 0;
@@ -154,7 +158,11 @@ export async function sendDueWhatsAppAppointmentReminders(now = new Date()) {
   // Keyset pagination prevents already-claimed reminders in the first page
   // from permanently occupying the batch limit and starving later clinics.
   while (true) {
-    const appointments = await listDueAppointments(now, after);
+    const appointments = await listDueAppointments(
+      now,
+      after,
+      suspendedClinicIds,
+    );
     if (appointments.length === 0) break;
     after = getWhatsAppReminderPageCursor(appointments);
 
@@ -202,7 +210,10 @@ export async function sendDueWhatsAppAppointmentReminders(now = new Date()) {
             status: {
               in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED],
             },
-            clinic: { automatedWhatsAppEnabled: true },
+            clinic: {
+              automatedWhatsAppEnabled: true,
+              id: { notIn: suspendedClinicIds },
+            },
             patient: {
               whatsappOptIn: true,
               whatsappOptedInAt: { not: null },
@@ -280,7 +291,8 @@ export async function sendDueWhatsAppAppointmentReminders(now = new Date()) {
           },
         });
         console.error("Automated WhatsApp reminder failed.", {
-          status: error instanceof WhatsAppDeliveryError ? error.httpStatus : null,
+          status:
+            error instanceof WhatsAppDeliveryError ? error.httpStatus : null,
           providerCode:
             error instanceof WhatsAppDeliveryError
               ? error.providerCode
@@ -288,7 +300,7 @@ export async function sendDueWhatsAppAppointmentReminders(now = new Date()) {
           errorName: error instanceof Error ? error.name : "UnknownError",
         });
         failed += 1;
-    }
+      }
     }
   }
 
