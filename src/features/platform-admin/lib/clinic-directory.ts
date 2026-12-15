@@ -15,11 +15,16 @@ export function clinicDirectoryFilters(params: SearchParams) {
     platformSubscriptionStates.some((state) => state === params.status)
       ? params.status
       : "";
+  const registered =
+    typeof params.registered === "string" &&
+    ["7", "30", "90"].includes(params.registered)
+      ? params.registered
+      : "";
   const page =
     typeof params.page === "string" && /^[1-9][0-9]{0,3}$/.test(params.page)
       ? Math.min(MAX_PAGE, Number(params.page))
       : 1;
-  return { q, status, page };
+  return { q, status, registered, page };
 }
 
 export function clinicDirectoryHref(
@@ -29,6 +34,7 @@ export function clinicDirectoryHref(
   const params = new URLSearchParams();
   if (filters.q) params.set("q", filters.q);
   if (filters.status) params.set("status", filters.status);
+  if (filters.registered) params.set("registered", filters.registered);
   params.set("page", String(page));
   return `/platform-admin/clinics?${params.toString()}`;
 }
@@ -44,11 +50,13 @@ export async function readClinicDirectory(
   db: Pick<PrismaClient, "$queryRaw">,
   filters: ReturnType<typeof clinicDirectoryFilters>,
 ) {
-  const { q, status, page } = clinicDirectoryFilters({
+  const { q, status, registered, page } = clinicDirectoryFilters({
     q: filters.q,
     status: filters.status,
+    registered: filters.registered,
     page: String(filters.page),
   });
+  const cutoff = new Date(Date.now() - Number(registered) * 86_400_000);
   const rows = await db.$queryRaw<DirectoryRow[]>`
     SELECT clinic.id, clinic.name, clinic."createdAt",
            COALESCE(latest.status::text, 'NO_SUBSCRIPTION') AS status
@@ -62,6 +70,7 @@ export async function readClinicDirectory(
     ) latest ON true
     WHERE strpos(lower(clinic.name), lower(${q})) > 0
       AND (${status} = '' OR COALESCE(latest.status::text, 'NO_SUBSCRIPTION') = ${status})
+      AND (${registered} = '' OR clinic."createdAt" >= ${cutoff})
     ORDER BY clinic."createdAt" DESC, clinic.id DESC
     LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}
   `;
