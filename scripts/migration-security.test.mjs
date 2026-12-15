@@ -519,3 +519,50 @@ test("clinic suspension migrations keep transitions append-only and deny Storage
     /grant all|grant select|grant insert|grant update|grant delete on table public\.clinic_access_transitions/,
   );
 });
+
+test("commercial controls are append-only, default-restricted, and audited", () => {
+  const sql = normalizeSql(
+    readFileSync(
+      new URL(
+        "../prisma/migrations/20261215130000_platform_commercial_controls/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  assert.match(sql, /'manage_feature_flags'/);
+  assert.match(sql, /'view_platform_campaigns'/);
+  assert.match(sql, /'manage_platform_campaigns'/);
+  assert.match(sql, /platform_feature_flag_expiry check/);
+  assert.match(sql, /platform_feature_flag_known_key check/);
+  assert.match(sql, /platform_campaign_window check/);
+  assert.match(
+    sql,
+    /create trigger platform_feature_flag_transition_append_only before update or delete or truncate/,
+  );
+  assert.match(
+    sql,
+    /create trigger platform_campaign_revision_append_only before update or delete or truncate/,
+  );
+  assert.match(
+    sql,
+    /alter table public\.platform_feature_flag_transitions enable row level security/,
+  );
+  assert.match(
+    sql,
+    /alter table public\.platform_campaign_revisions enable row level security/,
+  );
+  assert.match(
+    sql,
+    /revoke all on table public\.platform_feature_flag_transitions from public, anon, authenticated, service_role/,
+  );
+  assert.match(
+    sql,
+    /revoke all on table public\.platform_campaign_revisions from public, anon, authenticated, service_role/,
+  );
+  assert.doesNotMatch(sql, /\bgrant\b|\bcreate policy\b/);
+  assert.doesNotMatch(
+    sql,
+    /clinic_subscriptions|billing_plan_versions|payment_records/,
+  );
+});

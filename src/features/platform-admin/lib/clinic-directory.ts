@@ -1,5 +1,9 @@
-import type { PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 
+import {
+  resolveClinicFeatureFlagStates,
+  type ClinicFeatureFlagTransition,
+} from "../../feature-flags/lib/clinic-feature-flags";
 import { platformSubscriptionStates } from "./overview-repository";
 
 const PAGE_SIZE = 25;
@@ -47,11 +51,18 @@ type DirectoryRow = {
   suspended: boolean;
   accessVersion: number;
   accessChangedAt: Date | null;
+  setupGuidanceEnabled: boolean | null;
+  setupGuidanceExpiresAt: Date | null;
+  setupGuidanceVersion: number | null;
+  campaignsEnabled: boolean | null;
+  campaignsExpiresAt: Date | null;
+  campaignsVersion: number | null;
 };
 
 export async function readClinicDirectory(
   db: Pick<PrismaClient, "$queryRaw">,
   filters: ReturnType<typeof clinicDirectoryFilters>,
+  includeFeatureFlags = false,
 ) {
   const { q, status, registered, page } = clinicDirectoryFilters({
     q: filters.q,
@@ -60,12 +71,50 @@ export async function readClinicDirectory(
     page: String(filters.page),
   });
   const cutoff = new Date(Date.now() - Number(registered) * 86_400_000);
+  const flagColumns = includeFeatureFlags
+    ? Prisma.sql`
+        setup_flag.enabled AS "setupGuidanceEnabled",
+        setup_flag."expiresAt" AS "setupGuidanceExpiresAt",
+        setup_flag.version AS "setupGuidanceVersion",
+        campaign_flag.enabled AS "campaignsEnabled",
+        campaign_flag."expiresAt" AS "campaignsExpiresAt",
+        campaign_flag.version AS "campaignsVersion"
+      `
+    : Prisma.sql`
+        NULL::boolean AS "setupGuidanceEnabled",
+        NULL::timestamptz AS "setupGuidanceExpiresAt",
+        NULL::integer AS "setupGuidanceVersion",
+        NULL::boolean AS "campaignsEnabled",
+        NULL::timestamptz AS "campaignsExpiresAt",
+        NULL::integer AS "campaignsVersion"
+      `;
+  const flagJoins = includeFeatureFlags
+    ? Prisma.sql`
+        LEFT JOIN LATERAL (
+          SELECT transition.enabled, transition."expiresAt", transition.version
+          FROM public.platform_feature_flag_transitions transition
+          WHERE transition."clinicId" = clinic.id
+            AND transition."flagKey" = 'CLINIC_SETUP_GUIDANCE'
+          ORDER BY transition.version DESC
+          LIMIT 1
+        ) setup_flag ON true
+        LEFT JOIN LATERAL (
+          SELECT transition.enabled, transition."expiresAt", transition.version
+          FROM public.platform_feature_flag_transitions transition
+          WHERE transition."clinicId" = clinic.id
+            AND transition."flagKey" = 'PLATFORM_CAMPAIGNS'
+          ORDER BY transition.version DESC
+          LIMIT 1
+        ) campaign_flag ON true
+      `
+    : Prisma.empty;
   const rows = await db.$queryRaw<DirectoryRow[]>`
     SELECT clinic.id, clinic.name, clinic."createdAt",
            COALESCE(latest.status::text, 'NO_SUBSCRIPTION') AS status,
            COALESCE(access."toSuspended", false) AS suspended,
            COALESCE(access.version, 0)::int AS "accessVersion",
-           access."createdAt" AS "accessChangedAt"
+           access."createdAt" AS "accessChangedAt",
+           ${flagColumns}
     FROM public.clinics clinic
     LEFT JOIN LATERAL (
       SELECT subscription.status
@@ -81,14 +130,42 @@ export async function readClinicDirectory(
       ORDER BY transition.version DESC
       LIMIT 1
     ) access ON true
+    ${flagJoins}
     WHERE strpos(lower(clinic.name), lower(${q})) > 0
       AND (${status} = '' OR COALESCE(latest.status::text, 'NO_SUBSCRIPTION') = ${status})
       AND (${registered} = '' OR clinic."createdAt" >= ${cutoff})
     ORDER BY clinic."createdAt" DESC, clinic.id DESC
     LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}
   `;
+  const now = new Date();
   return {
-    rows: rows.slice(0, PAGE_SIZE),
+    rows: rows.slice(0, PAGE_SIZE).map((row) => {
+      const transitions: ClinicFeatureFlagTransition[] = [
+        {
+          flagKey: "CLINIC_SETUP_GUIDANCE",
+          enabled: row.setupGuidanceEnabled ?? false,
+          expiresAt: row.setupGuidanceExpiresAt,
+          version: row.setupGuidanceVersion ?? 0,
+        },
+        {
+          flagKey: "PLATFORM_CAMPAIGNS",
+          enabled: row.campaignsEnabled ?? false,
+          expiresAt: row.campaignsExpiresAt,
+          version: row.campaignsVersion ?? 0,
+        },
+      ];
+      const featureFlags = resolveClinicFeatureFlagStates(transitions, now);
+      return {
+        id: row.id,
+        name: row.name,
+        createdAt: row.createdAt,
+        status: row.status,
+        suspended: row.suspended,
+        accessVersion: row.accessVersion,
+        accessChangedAt: row.accessChangedAt,
+        featureFlags,
+      };
+    }),
     hasNext: rows.length > PAGE_SIZE && page < MAX_PAGE,
     page,
   };

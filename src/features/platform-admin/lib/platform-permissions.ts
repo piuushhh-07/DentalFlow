@@ -8,6 +8,9 @@ const platformPermissions = [
   "VIEW_SUPPORT_QUEUE",
   "UPDATE_SUPPORT_TICKET",
   "MANAGE_CLINIC_ACCESS",
+  "MANAGE_FEATURE_FLAGS",
+  "VIEW_PLATFORM_CAMPAIGNS",
+  "MANAGE_PLATFORM_CAMPAIGNS",
 ] as const;
 
 export type PlatformPermission = (typeof platformPermissions)[number];

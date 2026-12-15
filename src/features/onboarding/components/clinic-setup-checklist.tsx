@@ -14,6 +14,7 @@ import {
 import { SetupProgress } from "@/features/onboarding/components/setup-progress";
 import { readSetupActivity } from "@/features/onboarding/lib/setup-activity";
 import { setupWizard } from "@/features/onboarding/lib/setup-wizard";
+import { readClinicFeatureFlagStates } from "@/features/feature-flags/lib/clinic-feature-flags";
 import { prisma } from "@/lib/db/prisma";
 
 type ClinicSetupChecklistProps = Readonly<{
@@ -27,23 +28,27 @@ export async function ClinicSetupChecklist({
   clinicName,
   canBookOnline,
 }: ClinicSetupChecklistProps) {
-  const [dentist, chair, activity, bookingSettings] = await Promise.all([
-    prisma.clinicDentist.findFirst({
-      where: { clinicId, active: true },
-      select: { clinicId: true },
-    }),
-    prisma.treatmentChair.findFirst({
-      where: { clinicId, active: true },
-      select: { clinicId: true },
-    }),
-    readSetupActivity(clinicId),
-    canBookOnline
-      ? prisma.clinic.findUnique({
-          where: { id: clinicId },
-          select: { publicBookingEnabled: true },
-        })
-      : null,
-  ]);
+  const [dentist, chair, activity, bookingSettings, featureFlags] =
+    await Promise.all([
+      prisma.clinicDentist.findFirst({
+        where: { clinicId, active: true },
+        select: { clinicId: true },
+      }),
+      prisma.treatmentChair.findFirst({
+        where: { clinicId, active: true },
+        select: { clinicId: true },
+      }),
+      readSetupActivity(clinicId),
+      canBookOnline
+        ? prisma.clinic.findUnique({
+            where: { id: clinicId },
+            select: { publicBookingEnabled: true },
+          })
+        : null,
+      process.env.DENTALFLOW_CLINIC_FEATURE_FLAGS_ENABLED === "true"
+        ? readClinicFeatureFlagStates(prisma, clinicId)
+        : null,
+    ]);
 
   const { staff } = activity;
   const progress = setupWizard({
@@ -60,6 +65,19 @@ export async function ClinicSetupChecklist({
   };
   const allRequiredComplete = progress.nextAction === null;
   const onlineBookingEnabled = bookingSettings?.publicBookingEnabled ?? false;
+  const contextualGuidanceEnabled =
+    featureFlags?.CLINIC_SETUP_GUIDANCE.enabled === true;
+  const contextualTip = {
+    resources:
+      "Add your active dentists and treatment chairs first so appointments can be scheduled accurately.",
+    hours:
+      "Clinic hours help patients and staff understand when appointments can be requested or booked.",
+    patient:
+      "Add patient details only when you are authorized to record them and the patient has visited.",
+    appointment:
+      "Confirm the patient, dentist, chair and time before saving an appointment.",
+    team: "Invite only the staff members who need access, and assign each person the least access they need.",
+  }[progress.recommendation?.id ?? "resources"];
 
   return (
     <>
@@ -117,6 +135,17 @@ export async function ClinicSetupChecklist({
         <div className="mt-4">
           <SetupProgress progress={progress} />
         </div>
+
+        {contextualGuidanceEnabled && progress.recommendation && (
+          <aside className="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-4">
+            <h3 className="text-sm font-semibold text-sky-950">
+              Helpful next step: {progress.recommendation.title}
+            </h3>
+            <p className="mt-1 text-sm leading-6 text-sky-900">
+              {contextualTip}
+            </p>
+          </aside>
+        )}
 
         <ul className="mt-4 grid gap-2 md:grid-cols-3">
           {progress.steps

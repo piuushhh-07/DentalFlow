@@ -9,6 +9,7 @@ import {
   readClinicDirectory,
 } from "./clinic-directory";
 import { clinicAccessOperatorIds } from "./clinic-access";
+import { clinicFeatureFlagOperatorIds } from "./clinic-feature-flags";
 import { requirePlatformAdmin } from "./server-auth";
 
 export async function loadClinicDirectory(
@@ -18,11 +19,19 @@ export async function loadClinicDirectory(
     notFound();
   }
   const operator = await requirePlatformAdmin("VIEW_CLINIC_DIRECTORY");
-  const directory = await readClinicDirectory(prisma, filters);
+  const canManageFeatureFlags = clinicFeatureFlagOperatorIds(
+    process.env,
+  ).includes(operator.userId);
+  const directory = await readClinicDirectory(
+    prisma,
+    filters,
+    canManageFeatureFlags,
+  );
   return {
     ...directory,
     canManageAccess: clinicAccessOperatorIds(process.env).includes(
       operator.userId,
     ),
+    canManageFeatureFlags,
   };
 }

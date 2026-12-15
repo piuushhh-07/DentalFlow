@@ -156,3 +156,32 @@ test("clinic access changes require a viewer grant in addition to the dedicated 
     false,
   );
 });
+
+test("commercial controls require the viewer role and dedicated operator gates", () => {
+  for (const permission of [
+    "MANAGE_FEATURE_FLAGS",
+    "VIEW_PLATFORM_CAMPAIGNS",
+    "MANAGE_PLATFORM_CAMPAIGNS",
+  ] as const) {
+    assert.equal(
+      permitsPlatformOperation("operator-a", grant, permission),
+      true,
+    );
+    assert.equal(
+      permitsPlatformOperation(
+        "operator-a",
+        { ...grant, role: "SUPPORT_AGENT" },
+        permission,
+      ),
+      false,
+    );
+    assert.equal(
+      permitsPlatformOperation(
+        "operator-a",
+        { ...grant, revokedAt: new Date() },
+        permission,
+      ),
+      false,
+    );
+  }
+});

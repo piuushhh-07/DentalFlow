@@ -118,3 +118,40 @@ permission is used. Hosted migration, dedicated operator/MFA acceptance,
 end-to-end enforcement checks, and explicit owner approval remain required.
 Keep the clinic directory and access-management flags disabled until those gates pass. No
 production migration, hosted configuration change or activation is authorized.
+
+## Feature flags and informational campaigns
+
+The commercial-controls migration adds private, append-only clinic flag
+transitions and versioned campaign revisions. It has not been applied to any
+hosted database. The application reads these tables only after the clinic
+feature evaluator or the corresponding platform operator control is explicitly
+enabled; deploy and verify the migration before enabling any of these flags.
+
+Feature flag management requires the global AAL2 operator gate, a current
+`VIEWER` grant, the `MANAGE_FEATURE_FLAGS` permission, and
+`DENTALFLOW_PLATFORM_FEATURE_FLAGS_ENABLED=true`. The configured
+`DENTALFLOW_PLATFORM_FEATURE_FLAGS_USER_IDS` must be a non-empty subset of
+`DENTALFLOW_PLATFORM_ADMIN_USER_IDS`. Clinic-side evaluation additionally
+requires `DENTALFLOW_CLINIC_FEATURE_FLAGS_ENABLED=true`. Flags default off,
+require a state-specific reason, and enabled transitions must expire within
+90 days. The two supported flags are `CLINIC_SETUP_GUIDANCE` and
+`PLATFORM_CAMPAIGNS`; they affect optional setup guidance and informational
+campaign visibility only. They never grant paid entitlements.
+
+Campaign management independently requires `VIEW_PLATFORM_CAMPAIGNS` or
+`MANAGE_PLATFORM_CAMPAIGNS` and
+`DENTALFLOW_PLATFORM_CAMPAIGNS_ENABLED=true`, with a non-empty
+`DENTALFLOW_PLATFORM_CAMPAIGNS_USER_IDS` subset of the global platform
+allowlist. Campaigns are platform-wide informational announcements or
+promotions, shown only to clinics whose `PLATFORM_CAMPAIGNS` flag is active.
+They cannot modify plan prices, subscriptions, payments or billing. Campaign
+copy is plain text, the visible window is limited to 90 days, and cancellation
+appends a revision; replacing copy requires cancelling and creating a new
+campaign. Each load and mutation is permission-checked and audited. Mutations
+lock the current operator grant and use append-only, versioned history.
+
+These controls are implemented and covered by local unit/security tests only.
+No hosted migration or configuration was changed, no flag was enabled, and no
+live billing action was performed. Before any activation, verify hosted
+MFA/RBAC/audit behavior, migration compatibility, clinic scoping, expiry and
+rollback with synthetic data; obtain separate owner approval.

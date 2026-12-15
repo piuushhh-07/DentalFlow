@@ -441,6 +441,7 @@ model Clinic {
   insuranceActivities                InsuranceActivity[]
   billingSubscriptions               ClinicSubscription[]
   billingPayments                    BillingPayment[]
+  featureFlagTransitions             PlatformFeatureFlagTransition[]
   odontogramEntries                  OdontogramEntry[]
   dentalClinicalRecords              DentalClinicalRecord[]
   digitalPrescriptions               DigitalPrescription[]
@@ -2366,6 +2367,42 @@ model PlatformOperatorAudit {
   @@map("platform_operator_audits")
 }
 
+model PlatformFeatureFlagTransition {
+  id          String    @id @default(uuid()) @db.Uuid
+  clinicId    String    @db.Uuid
+  flagKey     String    @db.VarChar(64)
+  actorUserId String    @db.Uuid
+  version     Int
+  enabled     Boolean
+  expiresAt   DateTime? @db.Timestamptz(6)
+  reason      String    @db.VarChar(32)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  clinic      Clinic    @relation(fields: [clinicId], references: [id], onDelete: Restrict, map: "platform_feature_flag_clinic_fk")
+
+  @@unique([clinicId, flagKey, version], map: "platform_feature_flag_version_key")
+  @@index([clinicId, flagKey, version(sort: Desc)], map: "platform_feature_flag_latest_idx")
+  @@map("platform_feature_flag_transitions")
+}
+
+model PlatformCampaignRevision {
+  id          String   @id @default(uuid()) @db.Uuid
+  campaignId  String   @db.Uuid
+  actorUserId String   @db.Uuid
+  version     Int
+  kind        String   @db.VarChar(16)
+  title       String   @db.VarChar(120)
+  body        String   @db.VarChar(1000)
+  startsAt    DateTime @db.Timestamptz(6)
+  endsAt      DateTime @db.Timestamptz(6)
+  state       String   @db.VarChar(16)
+  reason      String   @db.VarChar(32)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([campaignId, version], map: "platform_campaign_version_key")
+  @@index([campaignId, version(sort: Desc)], map: "platform_campaign_latest_idx")
+  @@index([state, startsAt, endsAt], map: "platform_campaign_visibility_idx")
+  @@map("platform_campaign_revisions")
+}
 
 enum SupportTicketCategory {
   ACCOUNT

@@ -6,6 +6,7 @@ import {
   clinicDirectoryHref,
 } from "@/features/platform-admin/lib/clinic-directory";
 import { ClinicAccessControl } from "@/features/platform-admin/components/clinic-access-control";
+import { ClinicFeatureFlagControl } from "@/features/platform-admin/components/clinic-feature-flag-control";
 import { loadClinicDirectory } from "@/features/platform-admin/lib/clinic-directory-loader";
 import { platformSubscriptionStates } from "@/features/platform-admin/lib/overview-repository";
 
@@ -49,6 +50,11 @@ export default async function ClinicDirectoryPage({
             >
               Clinics
             </Link>
+            {process.env.DENTALFLOW_PLATFORM_CAMPAIGNS_ENABLED === "true" && (
+              <Link className="py-3 underline" href="/platform-admin/campaigns">
+                Campaigns
+              </Link>
+            )}
           </nav>
         </div>
       </header>
@@ -125,7 +131,7 @@ export default async function ClinicDirectoryPage({
               role="region"
               tabIndex={0}
             >
-              <table className="w-full min-w-[900px] text-left text-sm">
+              <table className="w-full min-w-[1200px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-600">
                     <th className="px-3 py-3">Clinic</th>
@@ -134,6 +140,9 @@ export default async function ClinicDirectoryPage({
                     <th className="px-3 py-3">Workspace access</th>
                     {directory.canManageAccess && (
                       <th className="px-3 py-3">Admin action</th>
+                    )}
+                    {directory.canManageFeatureFlags && (
+                      <th className="px-3 py-3">Optional feature rollout</th>
                     )}
                   </tr>
                 </thead>
@@ -166,6 +175,14 @@ export default async function ClinicDirectoryPage({
                             clinicId={clinic.id}
                             suspended={clinic.suspended}
                             version={clinic.accessVersion}
+                          />
+                        </td>
+                      )}
+                      {directory.canManageFeatureFlags && (
+                        <td className="min-w-72 px-3 py-3">
+                          <ClinicFeatureFlagControl
+                            clinicId={clinic.id}
+                            featureFlags={clinic.featureFlags}
                           />
                         </td>
                       )}
