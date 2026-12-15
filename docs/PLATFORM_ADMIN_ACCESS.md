@@ -73,7 +73,8 @@ for list keys, not links into tenant workspaces. No contact fields,
 patient data, impersonation, writes or exports are available.
 
 Search is literal and parameterized, limited to 80 characters. Status
-filters are allowlisted; stable ordering and 25-row pages are bounded
+filters and rolling registration windows (7, 30 or 90 days) are allowlisted;
+stable ordering and 25-row pages are bounded
 to 1,000 pages. Search terms are in URLs, so operators must not enter
 patient data; review request logging and retention before activation.
 Benchmark the directory query and replace bounded offset pagination

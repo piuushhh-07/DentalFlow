@@ -60,7 +60,7 @@ export default async function ClinicDirectoryPage({
         <form
           action="/platform-admin/clinics"
           method="get"
-          className="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-3"
+          className="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-4"
         >
           <label className="grid gap-2 text-sm font-medium">
             Clinic name
@@ -85,6 +85,19 @@ export default async function ClinicDirectoryPage({
                   {status.replaceAll("_", " ").toLowerCase()}
                 </option>
               ))}
+            </select>
+          </label>
+          <label className="grid gap-2 text-sm font-medium">
+            Registered within
+            <select
+              className="min-h-11 rounded-lg border border-slate-300 px-3 text-base"
+              name="registered"
+              defaultValue={filters.registered}
+            >
+              <option value="">Any time</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="90">Last 90 days</option>
             </select>
           </label>
           <button
