@@ -1,14 +1,15 @@
 # DentalFlow commercial launch gates
 
-Evidence reviewed through 14 December 2026 IST. The hosted billing walkthrough
-uses the earlier reviewed staging build at `a32447b`.
+Repository and GitHub evidence reviewed through 15 December 2026 IST. The
+hosted billing walkthrough below remains the separately reviewed 14 December
+staging observation at `a32447b`; it is not evidence from the current checkout.
 
 **Decision: NO-GO for paid-clinic onboarding.** Green repository CI does not
 establish hosted billing, recovery, migration or incident-response readiness.
 
 ## Release backlog
 
-This is the working list for [roadmap #387](https://github.com/piuushhh-07/DentalFlow/issues/387) at `6ea10c4`. Each item is open until its acceptance evidence is linked. P0 covers commercial blockers. P1 covers the remaining product scope and growth checks. Work on independent items while external decisions are pending. Keep the application on its existing plans and keep registration closed until explicitly approved.
+This is the working list for [roadmap #387](https://github.com/piuushhh-07/DentalFlow/issues/387) at `bbe807a`. Each item is open until its acceptance evidence is linked. P0 covers commercial blockers. P1 covers the remaining product scope and growth checks. Work on independent items while external decisions are pending. Keep the application on its existing plans and keep registration closed until explicitly approved.
 
 ### P0 · Billing, safety and launch
 
@@ -198,6 +199,7 @@ provider plan requirements and any owner-approved change. The hosted [staging E2
 
 ## Consolidated repository verification
 
+- **Current checkout, 15 December 2026 (`bbe807a` plus the local test fix below).** Local `npm test` passed 545/545 tests with no skips after correcting a Windows CRLF-sensitive migration-readiness test. It used a localhost-only placeholder `DATABASE_URL`; no database connection or migration was run. `npm run typecheck`, `npm run db:validate`, and `npm run lint` passed; lint reported eight warnings and no errors. The changed test passes Prettier. `npm run build` completed successfully. Repository-wide `format:check` is not clean: it reports broad pre-existing formatting drift and an unrelated malformed, untracked demo HTML file under `Downloads`. GitHub validate, integration and restore checks for merged PR #516 passed; the integration job is not hosted commercial acceptance.
 - Billing recovery, PR #494: [master CI](https://github.com/piuushhh-07/DentalFlow/actions/runs/49022422856) and [disposable Supabase integration](https://github.com/piuushhh-07/DentalFlow/actions/runs/49022422899) passed. All six synthetic plan lifecycle fixtures exercise failed renewal, fixed grace expiry, blocked overlapping checkout, and captured payment recovery. These are not actual Razorpay transactions.
 - Production monitoring, PR #490: [production health monitor](https://github.com/piuushhh-07/DentalFlow/actions/runs/49018646345) passed with the fresh-response contract. The MFA-protected manual webhook backlog report in PR #491 is not automated alert delivery.
 
