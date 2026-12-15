@@ -28,7 +28,7 @@ type VerifiedClaims = {
   is_anonymous?: unknown;
 };
 
-export function authorizePlatformAdmin(
+export function verifiedOperatorIdentity(
   ids: readonly string[],
   user: VerifiedIdentity | null,
   claims: VerifiedClaims | null,
@@ -41,11 +41,61 @@ export function authorizePlatformAdmin(
     user.is_anonymous !== false ||
     !claims ||
     claims.sub !== user.id ||
-    claims.aal !== "aal2" ||
+    (claims.aal !== "aal1" && claims.aal !== "aal2") ||
     claims.role !== "authenticated" ||
     claims.is_anonymous !== false
   ) {
     return null;
   }
-  return { userId: user.id, role: "PLATFORM_ADMIN" as const };
+  return { userId: user.id, aal: claims.aal };
+}
+
+export function authorizePlatformAdmin(
+  ids: readonly string[],
+  user: VerifiedIdentity | null,
+  claims: VerifiedClaims | null,
+) {
+  const actor = verifiedOperatorIdentity(ids, user, claims);
+  if (actor?.aal !== "aal2") return null;
+  return { userId: actor.userId, role: "PLATFORM_ADMIN" as const };
+}
+
+type Factor = Readonly<{ id: string; factor_type: string; status: string }>;
+
+export function operatorFactorState(factors: readonly Factor[]) {
+  const verified = factors.filter((f) => f.status === "verified");
+  const authenticators = verified.filter(
+    (f) => f.factor_type === "totp" && userIdSchema.safeParse(f.id).success,
+  );
+  if (authenticators.length)
+    return { step: "challenge" as const, ids: authenticators.map((f) => f.id) };
+  if (verified.length || factors.some((f) => f.status !== "unverified"))
+    return null;
+  return {
+    step: "enroll" as const,
+    ids: factors
+      .filter(
+        (f) => f.factor_type === "totp" && userIdSchema.safeParse(f.id).success,
+      )
+      .map((f) => f.id),
+  };
+}
+
+export function operatorDestination(
+  userId: string,
+  grant: { userId: string; role: string; revokedAt: Date | null } | null,
+  hasClinicAccess: boolean,
+  supportIds: readonly string[],
+) {
+  if (
+    hasClinicAccess ||
+    !grant ||
+    grant.revokedAt !== null ||
+    grant.userId !== userId
+  )
+    return null;
+  if (grant.role === "VIEWER") return "/platform-admin";
+  if (grant.role === "SUPPORT_AGENT" && supportIds.includes(userId))
+    return "/platform-admin/support";
+  return null;
 }

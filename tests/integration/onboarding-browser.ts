@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect, type Browser, type Page } from "@playwright/test";
+import { exerciseOperatorSignIn } from "./operator-browser";
 import { expectClinicDenial } from "../e2e/expect-clinic-denial";
 import { createPrismaClient } from "../../src/lib/db/prisma-client";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "../../src/features/billing/lib/billing-commercial-plans";
@@ -30,6 +31,11 @@ function localTarget() {
     env.NEXT_PUBLIC_SUPABASE_ANON_KEY !==
       env.DENTALFLOW_TEST_SUPABASE_ANON_KEY ||
     env.NEXT_PUBLIC_DENTALFLOW_DEMO_MODE !== "false" ||
+    env.DENTALFLOW_PLATFORM_ADMIN_ENABLED !== "true" ||
+    !env.DENTALFLOW_TEST_OPERATOR_ID ||
+    env.DENTALFLOW_PLATFORM_ADMIN_USER_IDS !==
+      env.DENTALFLOW_TEST_OPERATOR_ID ||
+    env.LOCAL_SUPABASE_SERVICE_ROLE_KEY ||
     env.PLAYWRIGHT_BASE_URL ||
     env.VERCEL ||
     env.RAZORPAY_KEY_ID ||
@@ -301,6 +307,8 @@ if (!process.argv.includes("--check-target")) {
         },
       });
       await completeResourceSetup(owner, home);
+      await owner.goto(app + "/platform-admin");
+      await expect(owner).toHaveURL(app + "/platform-admin/sign-in");
       assert.equal(await db.patient.count({ where: { clinicId } }), 0);
       assert.equal(await db.appointment.count({ where: { clinicId } }), 0);
       await expectClinicDenial(staff, home + "/setup");
@@ -326,6 +334,18 @@ if (!process.argv.includes("--check-target")) {
       });
       await owner.goto(home + "/setup");
       await expect(owner).toHaveURL(billing);
+    },
+  );
+
+  test(
+    "operator MFA, cookie separation, audited access and immediate grant revocation",
+    { timeout: 120_000 },
+    async (t) => {
+      const db = createPrismaClient(database);
+      t.after(() => db.$disconnect());
+      const browser = await chromium.launch();
+      t.after(() => browser.close());
+      await exerciseOperatorSignIn(browser, db);
     },
   );
 }

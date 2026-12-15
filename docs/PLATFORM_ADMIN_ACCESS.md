@@ -1,8 +1,6 @@
-# Platform administrator access foundation
+# Platform administrator access
 
-The protected platform-admin route is a read-only aggregate overview. It does
-not expose individual clinic records or execute administrative mutations. Tenant access rules
-remain unchanged. The separate operator grant table is server-only.
+Operator access is off by default. The dedicated entry at `/platform-admin/sign-in` uses Supabase Auth with an HTTP-only cookie limited to the platform path. Clinic and patient sessions are separate. The sign-in page offers no account creation. A first factor may only initiate authenticator setup or a challenge. Platform pages and support actions retain their own permission and audit checks.
 
 The server checks a separately configured allowlist of exact Auth user UUIDs
 and an explicit disabled-by-default flag. It verifies the user through
@@ -15,9 +13,7 @@ Before activation:
 
 - Use separate, dedicated operator accounts. Do not grant platform access
   to ordinary clinic accounts or use a shared account.
-- Complete the MFA enrollment and challenge workflow in the application;
-  the current increment checks AAL2 but does not implement enrollment or
-  challenge screens. Keep the flag disabled.
+- Confirm TOTP enrollment and verification are available in the isolated target. Verify that a granted account can pair its authenticator, sign out and complete a new challenge. Keep production disabled until hosted acceptance.
 - Review durable grant provisioning and security audit evidence before
   allowing platform data access. Do not rely on token metadata as a grant.
 - Test hosted anonymous, clinic owner, staff, allowlisted AAL1, allowlisted
@@ -29,15 +25,18 @@ Before activation:
   Provide aggregate-only views initially, no impersonation, no clinical
   records and no unrestricted account or billing changes.
 
-This is a foundation, not a completed platform role-management system.
-No account was created, no MFA factor enrolled, no environment configured
-and no production access enabled.
+## Sign-in and recovery
 
-## Durable read-only permission
+1. In the disposable suite, a synthetic account signs in without a grant and must be refused. With a dedicated VIEWER grant it can pair a TOTP app. A password alone must fail at the overview. The browser signs out, verifies a fresh code and loses access when the grant is revoked. Only the isolated CI stack enables TOTP in this repository. Never push its local configuration to a hosted project.
+2. In an approved isolated hosted environment, verify a confirmed, dedicated identity, an exact allowlist match and a current role. Active clinic members must be refused even if granted an operator role. Use separate accounts for clinic work. VIEWER enters the overview. SUPPORT_AGENT requires the additional support allowlist and enters the support queue. Test role changes, grant removal and audit insert failures. Confirm private responses, no session crossover and absence of factor material in logs, traces and recordings.
+3. Pair the operator's authenticator in private. Never transmit or record a QR image, setup key, code, cookie or password. Sign out and sign in again. An existing verified factor must require a challenge and cannot be replaced by starting enrollment. Confirm the server checks AAL2 and audits access before displaying any data. Verify that signing out leaves the clinic session untouched.
+4. For lost devices, interrupted enrollment or suspected compromise, immediately suspend the grant and revoke Auth sessions through the authorized incident process. Verify the operator independently using the pre-established owner channel and record the incident without secret material. Require a second authorized reviewer before privileged factor removal. Never use a clinic role, password reset or allowlist edit as a second factor. Keep access suspended until the reviewed account recovery and controlled re-enrollment can proceed. If identity cannot be established, leave access disabled.
+5. After supervised recovery, test denial of the old session, review audit history, obtain authorization for the least-privileged grant and test a fresh sign-in. Record the result and reviewer. Disable access again on any uncertainty. No self-service bypass, automated grant or privileged recovery API is supplied.
+
+## Durable permission
 
 Every request must pass both the verified identity/MFA gate and a fresh
-database lookup of the exact operator grant. The only supported role is
-VIEWER, with explicit VIEW_OVERVIEW and VIEW_CLINIC_DIRECTORY permissions. The migration enables
+database lookup of the exact operator grant. VIEWER grants read-only access subject to per-page controls. SUPPORT_AGENT permissions are restricted to the support queue and separately enabled ticket transitions. The migration enables
 RLS without API policies and revokes all API-role table privileges.
 No client-facing grant or revocation endpoint exists. Provisioning and
 revocation require a separately approved privileged database operation.

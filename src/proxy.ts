@@ -3,6 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { isExpectedUnauthenticatedAuthError } from "@/features/auth/lib/auth-session";
 import { isLocalDemoEnabled } from "@/features/demo/lib/demo-mode";
+import { platformAdminIds } from "@/features/platform-admin/lib/authorization";
+import {
+  operatorCookie,
+  operatorLogin,
+} from "@/features/platform-admin/lib/operator-cookie";
 import { getSupabasePublicEnvironment } from "@/lib/supabase/config";
 
 export async function proxy(request: NextRequest) {
@@ -68,12 +73,17 @@ export async function proxy(request: NextRequest) {
   }
 
   const environment = getSupabasePublicEnvironment();
+  const operator =
+    pathname === "/platform-admin" || pathname.startsWith("/platform-admin/");
+  const operatorEnabled = operator && platformAdminIds(process.env).length > 0;
+  const login = operatorEnabled ? operatorLogin : "/login";
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
     environment.NEXT_PUBLIC_SUPABASE_URL,
     environment.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
+      cookieOptions: operator ? operatorCookie : undefined,
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -118,15 +128,19 @@ export async function proxy(request: NextRequest) {
     error = null;
   }
 
+  if (operatorEnabled && pathname === operatorLogin) {
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
   const isLoginPage = pathname === "/login" || pathname === "/register";
 
   const destination = request.nextUrl.clone();
   destination.search = "";
   if (error && !isLoginPage) {
-    destination.pathname = "/login";
+    destination.pathname = login;
     destination.searchParams.set("error", "verification");
   } else if (!hasVerifiedSession && !isLoginPage) {
-    destination.pathname = "/login";
+    destination.pathname = login;
   } else if (hasVerifiedSession && isLoginPage) {
     destination.pathname = "/";
   } else {

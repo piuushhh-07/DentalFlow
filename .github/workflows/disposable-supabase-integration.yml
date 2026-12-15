@@ -5,6 +5,7 @@ on:
     branches: [master]
     paths:
       - "tests/integration/**"
+      - "supabase/config.toml"
       - "prisma/schema.prisma"
       - "prisma/migrations/**"
       - ".github/workflows/disposable-supabase-integration.yml"
@@ -12,6 +13,7 @@ on:
     branches: [master]
     paths:
       - "tests/integration/**"
+      - "supabase/config.toml"
       - "prisma/schema.prisma"
       - "prisma/migrations/**"
       - ".github/workflows/disposable-supabase-integration.yml"
@@ -95,6 +97,7 @@ jobs:
             ["DENTALFLOW_TEST_USER_B", "integration-b"],
             ["DENTALFLOW_TEST_OWNER", "browser-owner"],
             ["DENTALFLOW_TEST_STAFF", "browser-staff"],
+            ["DENTALFLOW_TEST_OPERATOR", "browser-operator"],
           ];
           for (const [prefix, label] of users) {
             const email = `${label}@example.com`;
@@ -112,6 +115,11 @@ jobs:
             if (!response.ok) {
               throw new Error(`Could not create synthetic Auth user (${response.status}).`);
             }
+            if (prefix === "DENTALFLOW_TEST_OPERATOR") {
+              const { id } = await response.json();
+              if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Missing local operator ID.");
+              appendFileSync(process.env.GITHUB_ENV, `DENTALFLOW_TEST_OPERATOR_ID=${id}\n`);
+            }
             appendFileSync(process.env.GITHUB_ENV, `${prefix}_EMAIL=${email}\n${prefix}_PASSWORD=${password}\n`);
           }
           NODE
@@ -125,13 +133,15 @@ jobs:
       - name: Run two-clinic integration suite
         run: npm run test:integration
 
-      - name: Verify owner onboarding and staff revocation in a disposable browser
+      - name: Verify onboarding, revocation and operator MFA in a disposable browser
         run: |
           unset LOCAL_SUPABASE_SERVICE_ROLE_KEY
           export DATABASE_URL="$DENTALFLOW_TEST_DATABASE_URL" DIRECT_URL="$DENTALFLOW_TEST_DIRECT_URL"
           export NEXT_PUBLIC_SUPABASE_URL="$DENTALFLOW_TEST_SUPABASE_URL"
           export NEXT_PUBLIC_SUPABASE_ANON_KEY="$DENTALFLOW_TEST_SUPABASE_ANON_KEY"
           export NEXT_PUBLIC_DENTALFLOW_DEMO_MODE=false
+          export DENTALFLOW_PLATFORM_ADMIN_ENABLED=true
+          export DENTALFLOW_PLATFORM_ADMIN_USER_IDS="$DENTALFLOW_TEST_OPERATOR_ID"
           node --import tsx tests/integration/onboarding-browser.ts --check-target
           npx playwright install --with-deps chromium
           npm run build

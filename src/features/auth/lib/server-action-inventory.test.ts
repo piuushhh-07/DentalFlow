@@ -125,6 +125,12 @@ const actionInventory = {
     "updateInstrumentPouchStatus",
     "createInfectionControlLog",
   ],
+  "src/features/platform-admin/operator-actions.ts": [
+    "enrollOperator",
+    "signInOperator",
+    "signOutOperator",
+    "verifyOperator",
+  ],
   "src/features/platform-admin/support-actions.ts": [
     "updateSupportTicketStatus",
   ],
@@ -173,6 +179,14 @@ const actionInventory = {
 } as const;
 
 const nonClinicAccess = {
+  "src/features/platform-admin/operator-actions.ts:signInOperator":
+    "operator-login",
+  "src/features/platform-admin/operator-actions.ts:enrollOperator":
+    "operator-factor",
+  "src/features/platform-admin/operator-actions.ts:verifyOperator":
+    "operator-factor",
+  "src/features/platform-admin/operator-actions.ts:signOutOperator":
+    "operator-logout",
   "src/features/platform-admin/support-actions.ts:updateSupportTicketStatus":
     "platform-support",
   "src/features/appointments/actions.ts:createPublicBookingRequestAction":
@@ -260,7 +274,7 @@ test("every Server Action module is present in the inventory", () => {
 });
 
 test("all exported Server Actions match the reviewed inventory", () => {
-  assert.equal(Object.keys(actionInventory).length, 37);
+  assert.equal(Object.keys(actionInventory).length, 38);
 
   let actionCount = 0;
   for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
@@ -277,7 +291,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
     actionCount += actualNames.length;
   }
 
-  assert.equal(actionCount, 114);
+  assert.equal(actionCount, 118);
 });
 
 test("each Server Action has a guard or explicit access exception", () => {
@@ -293,6 +307,30 @@ test("each Server Action has a guard or explicit access exception", () => {
         nonClinicAccess[
           actionKey(relativePath, entry.name) as keyof typeof nonClinicAccess
         ];
+
+      if (
+        classification === "operator-login" ||
+        classification === "operator-factor" ||
+        classification === "operator-logout"
+      ) {
+        assert.ok(entry.body.includes("createOperatorClient(true)"));
+        if (classification === "operator-logout") {
+          assert.ok(entry.body.includes("endSession(client)"));
+        } else {
+          assert.ok(entry.body.includes("readOperatorSession(client)"));
+          if (classification === "operator-login") {
+            assert.ok(entry.body.includes("platformAdminIds(process.env)"));
+            assert.ok(entry.body.includes("signInWithPassword"));
+          } else {
+            assert.ok(entry.body.includes('session?.aal !== "aal1"'));
+            assert.ok(
+              entry.body.indexOf("readOperatorSession(client)") <
+                entry.body.indexOf("auth.mfa."),
+            );
+          }
+        }
+        continue;
+      }
 
       if (classification === "platform-support") {
         assert.ok(
@@ -418,7 +456,7 @@ test("each Server Action has a guard or explicit access exception", () => {
     }
   }
 
-  assert.equal(Object.keys(nonClinicAccess).length, 13);
+  assert.equal(Object.keys(nonClinicAccess).length, 17);
   for (const exceptionKey of Object.keys(nonClinicAccess)) {
     assert.ok(
       actualActionKeys.has(exceptionKey),
