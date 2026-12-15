@@ -5,6 +5,7 @@ import {
   ArrowRight,
   CalendarPlus,
   CheckCircle2,
+  Clock3,
   Globe2,
   UserPlus,
   Users,
@@ -52,6 +53,7 @@ export async function ClinicSetupChecklist({
   });
   const icons = {
     resources: Users,
+    hours: Clock3,
     patient: UserPlus,
     appointment: CalendarPlus,
     team: Users,

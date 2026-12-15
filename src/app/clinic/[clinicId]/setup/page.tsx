@@ -57,12 +57,14 @@ export default async function ClinicSetupPage({
   const base = `/clinic/${clinicId}`;
   const links = {
     resources: `${base}/appointments#schedule-resources`,
+    hours: `${base}/settings/hours`,
     patient: `${base}/patients/new`,
     appointment: `${base}/appointments`,
     team: `${base}/settings/staff`,
   };
   const labels = {
     resources: "Manage schedule resources",
+    hours: "Set working hours",
     patient: "Add a patient",
     appointment: "Open calendar",
     team: "Manage staff access",
