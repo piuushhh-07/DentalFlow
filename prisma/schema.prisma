@@ -465,6 +465,8 @@ model Clinic {
   dentistPayouts                         DentistPayout[]
   dentistPayoutPayments                  DentistPayoutPayment[]
 
+  accessTransitions ClinicAccessTransition[]
+
   @@index([name])
   @@index([clinicGroupId])
   @@map("clinics")
@@ -2428,4 +2430,19 @@ model NotificationReadReceipt {
   @@id([clinicId, userId, eventKey])
   @@index([userId, clinicId], map: "notification_receipt_member_idx")
   @@map("notification_read_receipts")
+}
+
+model ClinicAccessTransition {
+  id            String   @id @default(uuid()) @db.Uuid
+  clinicId      String   @db.Uuid
+  actorUserId   String   @db.Uuid
+  version       Int
+  fromSuspended Boolean
+  toSuspended   Boolean
+  reason        String   @db.VarChar(32)
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+  clinic        Clinic   @relation(fields: [clinicId], references: [id], onDelete: Restrict, map: "clinic_access_transition_clinic_fk")
+
+  @@unique([clinicId, version], map: "clinic_access_transition_version_key")
+  @@map("clinic_access_transitions")
 }
