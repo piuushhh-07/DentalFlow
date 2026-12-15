@@ -6,6 +6,12 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { requireClinicRole } from "@/features/auth/lib/server-auth";
+import {
+  assertBranchCapacity,
+  BillingAccessRestrictedError,
+  BillingFeatureUnavailableError,
+  BillingLimitReachedError,
+} from "@/features/billing/lib/billing-entitlements";
 import { prisma } from "@/lib/db/prisma";
 
 const uuid = z.string().uuid();
@@ -74,6 +80,7 @@ export async function addClinicGroupBranch(formData: FormData): Promise<never> {
         select: { id: true },
       });
       if (!group) throw new Error("GROUP_NOT_FOUND");
+      await assertBranchCapacity(tx, current.clinicId, group.id);
       const target = await tx.clinic.findFirst({
         where: { id: targetClinicId.data, clinicGroupId: null,
           memberships: { some: { userId: current.userId, role: ClinicRole.OWNER, revokedAt: null } } },
@@ -87,6 +94,15 @@ export async function addClinicGroupBranch(formData: FormData): Promise<never> {
       if (result.count !== 1) throw new Error("GROUP_CONFLICT");
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   } catch (error) {
+    if (error instanceof BillingLimitReachedError) {
+      redirect(branchPath(current.clinicId, "plan-limit-reached"));
+    }
+    if (error instanceof BillingFeatureUnavailableError) {
+      redirect(branchPath(current.clinicId, "feature-unavailable"));
+    }
+    if (error instanceof BillingAccessRestrictedError) {
+      redirect(branchPath(current.clinicId, "billing-required"));
+    }
     console.error("Adding clinic group branch failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
       code: error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "none",

@@ -161,6 +161,26 @@ export async function assertStaffInvitationCapacity(
   }
 }
 
+export async function assertBranchCapacity(
+  transaction: TransactionClient,
+  clinicId: string,
+  groupId: string,
+): Promise<void> {
+  const entitlements = await getCurrentEntitlements(transaction, clinicId);
+  if (!entitlements.features.multiBranchManagement) {
+    throw new BillingFeatureUnavailableError("multiBranchManagement");
+  }
+  const maximum = entitlements?.maxBranches;
+  if (maximum === undefined || maximum === null) return;
+
+  const branchCount = await transaction.clinic.count({
+    where: { clinicGroupId: groupId },
+  });
+  if (branchCount >= maximum) {
+    throw new BillingLimitReachedError("branches");
+  }
+}
+
 export async function assertMonthlyAppointmentCapacity(
   transaction: TransactionClient,
   clinicId: string,
