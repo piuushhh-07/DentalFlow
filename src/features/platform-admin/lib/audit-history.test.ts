@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { auditHistoryFilter, auditOperatorIds } from "./audit-history";
+import { Prisma, type PrismaClient } from "@prisma/client";
+
+import {
+  auditHistoryFilter,
+  auditOperatorIds,
+  readAuditHistory,
+} from "./audit-history";
 
 test("audit history is disabled unless explicitly enabled", () => {
   const id = "00000000-0000-4000-8000-000000000001";
@@ -21,6 +27,28 @@ test("audit history is disabled unless explicitly enabled", () => {
 test("audit history filters accept only fixed outcomes", () => {
   assert.equal(auditHistoryFilter("DENIED"), "DENIED");
   assert.equal(auditHistoryFilter("AUTHORIZED"), "AUTHORIZED");
+  assert.equal(auditHistoryFilter("MUTATIONS"), "MUTATIONS");
   assert.equal(auditHistoryFilter(["DENIED"]), "ALL");
   assert.equal(auditHistoryFilter(undefined), "ALL");
+});
+
+test("commercial audit tables are queried only behind their explicit gate", async () => {
+  let queryText = "";
+  const db = {
+    $queryRaw: async (query: Prisma.Sql) => {
+      queryText = query.sql;
+      return [];
+    },
+  } as unknown as Pick<PrismaClient, "$queryRaw">;
+  const asOf = new Date("2026-02-01T00:00:00.000Z");
+
+  await readAuditHistory(db, "ALL", false, asOf);
+  assert.match(queryText, /clinic_access_transitions/);
+  assert.match(queryText, /support_ticket_transitions/);
+  assert.doesNotMatch(queryText, /platform_feature_flag_transitions/);
+  assert.doesNotMatch(queryText, /platform_campaign_revisions/);
+
+  await readAuditHistory(db, "MUTATIONS", true, asOf);
+  assert.match(queryText, /platform_feature_flag_transitions/);
+  assert.match(queryText, /platform_campaign_revisions/);
 });

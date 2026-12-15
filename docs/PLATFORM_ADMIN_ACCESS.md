@@ -155,3 +155,22 @@ No hosted migration or configuration was changed, no flag was enabled, and no
 live billing action was performed. Before any activation, verify hosted
 MFA/RBAC/audit behavior, migration compatibility, clinic scoping, expiry and
 rollback with synthetic data; obtain separate owner approval.
+
+## Unified operator audit history
+
+The private audit page requires the dedicated
+`DENTALFLOW_PLATFORM_AUDIT_ENABLED=true` gate, a separate non-empty
+`DENTALFLOW_PLATFORM_AUDIT_USER_IDS` subset of the platform allowlist, AAL2
+and the `VIEW_AUDIT_HISTORY` permission. It reads a fixed latest-50 window
+covering 30 days and combines access decisions with append-only clinic
+suspension/reactivation and support-ticket status transitions. It includes
+operator and target identifiers, controlled actions/reasons and timestamps;
+it does not read or display ticket content, patient data or campaign copy.
+
+Feature-flag and campaign revisions are excluded unless
+`DENTALFLOW_PLATFORM_AUDIT_COMMERCIAL_HISTORY_ENABLED=true`. Set that option
+only after the commercial-controls migration is deployed and verified. When
+disabled, the SQL does not reference those migration-71 tables. The report
+records stored application transitions only; access decisions do not prove
+report delivery, and no source is independently verified against an external
+provider.
