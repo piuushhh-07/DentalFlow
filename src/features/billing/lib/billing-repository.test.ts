@@ -62,6 +62,9 @@ function installCheckoutMocks(
     checkoutTracking?: boolean;
     failFirstPersistence?: boolean;
     providerCreateStatus?: number;
+    cancellationUpdateCount?: number;
+    transactionUpdateCount?: number;
+    planChangeReleaseCount?: number;
   } = {},
 ) {
   const createdAt = new Date(Date.now() - 2_000);
@@ -80,7 +83,12 @@ function installCheckoutMocks(
   let listCount = 0;
   let failPersistence = options.failFirstPersistence ?? false;
   let listItems: (typeof providerSubscription)[] = [providerSubscription];
+  let planChangeReleaseCount = options.planChangeReleaseCount ?? 1;
   let transactionTail: Promise<void> = Promise.resolve();
+  const updateManyCalls: Array<{
+    where: Record<string, unknown>;
+    data: Record<string, unknown>;
+  }> = [];
 
   const descriptors = [
     [prisma, "$transaction"],
@@ -130,7 +138,9 @@ function installCheckoutMocks(
               };
               return { id: localSubscriptionId, createdAt };
             },
-            updateMany: async () => ({ count: 1 }),
+            updateMany: async () => ({
+              count: options.transactionUpdateCount ?? 1,
+            }),
           },
         });
       } finally {
@@ -155,6 +165,10 @@ function installCheckoutMocks(
       where: Record<string, unknown>;
       data: Record<string, unknown>;
     }) => {
+      updateManyCalls.push(args);
+      if (args.data.pendingPlanVersionId === null) {
+        return { count: planChangeReleaseCount };
+      }
       if (args.data.providerCheckoutAttemptedAt instanceof Date) {
         if (
           !activeSubscription ||
@@ -182,6 +196,9 @@ function installCheckoutMocks(
         );
         activeSubscription.checkoutUrl = String(args.data.checkoutUrl);
         return { count: 1 };
+      }
+      if (args.data.status === "CANCELLED") {
+        return { count: options.cancellationUpdateCount ?? 1 };
       }
       return { count: 1 };
     },
@@ -239,6 +256,12 @@ function installCheckoutMocks(
     },
     get subscriptionStatus() {
       return activeSubscription?.status ?? null;
+    },
+    get updateManyCalls() {
+      return updateManyCalls;
+    },
+    set planChangeReleaseCount(value: number) {
+      planChangeReleaseCount = value;
     },
     set listItems(value: (typeof providerSubscription)[]) {
       listItems = value;
@@ -315,7 +338,7 @@ test("the clinic billing portal omits only the unsupported tracking column", asy
 });
 
 test("a plan change reserves only after a matching, eligible provider lookup", async (context) => {
-  installCheckoutMocks(context);
+  const state = installCheckoutMocks(context);
   const periodEnd = new Date((Math.floor(Date.now() / 1000) + 86400) * 1000);
   const current = {
     id: localSubscriptionId,
@@ -353,22 +376,29 @@ test("a plan change reserves only after a matching, eligible provider lookup", a
             where: unknown;
             data: unknown;
           }) => {
-            calls.push("reserve");
-            assert.deepEqual(where, {
-              id: localSubscriptionId,
-              clinicId,
-              status: "ACTIVE",
-              providerSubscriptionId: remote.id,
-              planVersionId: current.planVersionId,
-              currentPeriodEnd: periodEnd,
-              cancelAtPeriodEnd: false,
-              pendingPlanVersionId: null,
-            });
-            assert.deepEqual(data, {
-              pendingPlanVersionId: planVersionId,
-              pendingPlanChangeAt: periodEnd,
-            });
-            return { count: reserveCount };
+            if (
+              typeof data === "object" &&
+              data !== null &&
+              "pendingPlanVersionId" in data
+            ) {
+              calls.push("reserve");
+              assert.deepEqual(where, {
+                id: localSubscriptionId,
+                clinicId,
+                status: "ACTIVE",
+                providerSubscriptionId: remote.id,
+                planVersionId: current.planVersionId,
+                currentPeriodEnd: periodEnd,
+                cancelAtPeriodEnd: false,
+                pendingPlanVersionId: null,
+              });
+              assert.deepEqual(data, {
+                pendingPlanVersionId: planVersionId,
+                pendingPlanChangeAt: periodEnd,
+              });
+              return { count: reserveCount };
+            }
+            assert.fail("Unexpected plan-change transaction update.");
           },
         },
       }),
@@ -400,6 +430,62 @@ test("a plan change reserves only after a matching, eligible provider lookup", a
   await assert.rejects(change(), /Lookup timed out/);
   assert.equal(calls.length, 0);
 
+  calls.length = 0;
+  globalThis.fetch = async (_, init) => {
+    calls.push(String(init?.method));
+    if (init?.method === "GET") return Response.json(remote);
+    return Response.json({ error: "rejected" }, { status: 400 });
+  };
+  await assert.rejects(
+    change(),
+    (error) =>
+      error instanceof Error &&
+      error.name === "RazorpayRequestError" &&
+      "ambiguous" in error &&
+      error.ambiguous === false,
+  );
+  assert.deepEqual(calls, ["GET", "reserve", "PATCH"]);
+  assert.deepEqual(state.updateManyCalls[0], {
+    where: {
+      id: localSubscriptionId,
+      clinicId,
+      status: "ACTIVE",
+      providerSubscriptionId: remote.id,
+      currentPeriodEnd: periodEnd,
+      pendingPlanVersionId: planVersionId,
+      pendingPlanChangeAt: periodEnd,
+    },
+    data: {
+      pendingPlanVersionId: null,
+      pendingPlanChangeAt: null,
+    },
+  });
+
+  calls.length = 0;
+  state.planChangeReleaseCount = 0;
+  await assert.rejects(change(), repository.BillingCheckoutConflictError);
+  assert.deepEqual(calls, ["GET", "reserve", "PATCH"]);
+  assert.equal(state.updateManyCalls.length, 2);
+
+  calls.length = 0;
+  state.planChangeReleaseCount = 1;
+  globalThis.fetch = async (_, init) => {
+    calls.push(String(init?.method));
+    if (init?.method === "GET") return Response.json(remote);
+    return Response.json({ error: "provider unavailable" }, { status: 500 });
+  };
+  await assert.rejects(
+    change(),
+    (error) =>
+      error instanceof Error &&
+      error.name === "RazorpayRequestError" &&
+      "ambiguous" in error &&
+      error.ambiguous === true,
+  );
+  assert.deepEqual(calls, ["GET", "reserve", "PATCH"]);
+  assert.equal(state.updateManyCalls.length, 2);
+
+  calls.length = 0;
   globalThis.fetch = async (url, init) => {
     assert.equal(
       String(url),
@@ -623,6 +709,171 @@ test("requests immediate cancellation for unpaid provider trials and requires co
     "cancelled",
   );
   assert.equal(calls, 2);
+});
+
+test("paid cancellation requires a persisted local schedule", async (context) => {
+  installCheckoutMocks(context);
+  const currentPeriodEnd = new Date(
+    (Math.floor(Date.now() / 1000) + 86_400) * 1000,
+  );
+  const subscription = {
+    id: localSubscriptionId,
+    providerSubscriptionId: providerSubscription.id,
+    status: "ACTIVE",
+    trialEndsAt: null,
+    currentPeriodEnd,
+    payments: [{ id: "successful-payment" }],
+  };
+  Object.defineProperty(prisma.clinicSubscription, "findFirst", {
+    configurable: true,
+    value: async () => subscription,
+  });
+  globalThis.fetch = async (input, init) => {
+    assert.equal(
+      String(input),
+      `https://api.razorpay.com/v1/subscriptions/${providerSubscription.id}/cancel`,
+    );
+    assert.deepEqual(JSON.parse(String(init?.body)), {
+      cancel_at_cycle_end: true,
+    });
+    return Response.json({
+      id: providerSubscription.id,
+      status: "active",
+      current_end: Math.floor(+currentPeriodEnd / 1000),
+      has_scheduled_changes: true,
+      schedule_change_at: "cycle_end",
+      change_scheduled_at: Math.floor(+currentPeriodEnd / 1000),
+    });
+  };
+
+  assert.equal(
+    await repository.cancelClinicSubscriptionAtPeriodEnd(clinicId),
+    "scheduled",
+  );
+});
+
+test("paid cancellation requires explicit provider schedule confirmation", async (context) => {
+  installCheckoutMocks(context);
+  const currentPeriodEnd = new Date(
+    (Math.floor(Date.now() / 1000) + 86_400) * 1000,
+  );
+  const subscription = {
+    id: localSubscriptionId,
+    providerSubscriptionId: providerSubscription.id,
+    status: "ACTIVE",
+    trialEndsAt: null,
+    currentPeriodEnd,
+    payments: [{ id: "successful-payment" }],
+  };
+  Object.defineProperty(prisma.clinicSubscription, "findFirst", {
+    configurable: true,
+    value: async () => subscription,
+  });
+  Object.defineProperty(prisma, "$transaction", {
+    configurable: true,
+    value: async () => assert.fail("Unconfirmed cancellation was persisted."),
+  });
+  globalThis.fetch = async () =>
+    Response.json({
+      id: providerSubscription.id,
+      status: "active",
+      current_end: Math.floor(+currentPeriodEnd / 1000),
+    });
+
+  await assert.rejects(
+    repository.cancelClinicSubscriptionAtPeriodEnd(clinicId),
+    repository.BillingCheckoutConflictError,
+  );
+});
+
+test("period-end cancellation does not revoke access on an early cancelled response", async (context) => {
+  installCheckoutMocks(context);
+  const currentPeriodEnd = new Date(
+    (Math.floor(Date.now() / 1000) + 86_400) * 1000,
+  );
+  const subscription = {
+    id: localSubscriptionId,
+    providerSubscriptionId: providerSubscription.id,
+    status: "ACTIVE",
+    trialEndsAt: null,
+    currentPeriodEnd,
+    payments: [{ id: "successful-payment" }],
+  };
+  Object.defineProperty(prisma.clinicSubscription, "findFirst", {
+    configurable: true,
+    value: async () => subscription,
+  });
+  globalThis.fetch = async () =>
+    Response.json({
+      id: providerSubscription.id,
+      status: "cancelled",
+      current_end: Math.floor(+currentPeriodEnd / 1000),
+    });
+
+  await assert.rejects(
+    repository.cancelClinicSubscriptionAtPeriodEnd(clinicId),
+    repository.BillingCheckoutConflictError,
+  );
+});
+
+test("paid cancellation conflicts when provider cancellation cannot be persisted", async (context) => {
+  installCheckoutMocks(context, { cancellationUpdateCount: 0 });
+  const currentPeriodEnd = new Date(
+    (Math.floor(Date.now() / 1000) - 3_600) * 1000,
+  );
+  const subscription = {
+    id: localSubscriptionId,
+    providerSubscriptionId: providerSubscription.id,
+    status: "ACTIVE",
+    trialEndsAt: null,
+    currentPeriodEnd,
+    payments: [{ id: "successful-payment" }],
+  };
+  Object.defineProperty(prisma.clinicSubscription, "findFirst", {
+    configurable: true,
+    value: async () => subscription,
+  });
+  globalThis.fetch = async () =>
+    Response.json({
+      id: providerSubscription.id,
+      status: "cancelled",
+      current_end: Math.floor(+currentPeriodEnd / 1000),
+    });
+
+  await assert.rejects(
+    repository.cancelClinicSubscriptionAtPeriodEnd(clinicId),
+    repository.BillingCheckoutConflictError,
+  );
+});
+
+test("paid cancellation does not report a scheduled state when local writes conflict", async (context) => {
+  installCheckoutMocks(context, { transactionUpdateCount: 0 });
+  const subscription = {
+    id: localSubscriptionId,
+    providerSubscriptionId: providerSubscription.id,
+    status: "ACTIVE",
+    trialEndsAt: null,
+    currentPeriodEnd: new Date((Math.floor(Date.now() / 1000) + 86_400) * 1000),
+    payments: [{ id: "successful-payment" }],
+  };
+  Object.defineProperty(prisma.clinicSubscription, "findFirst", {
+    configurable: true,
+    value: async () => subscription,
+  });
+  globalThis.fetch = async () =>
+    Response.json({
+      id: providerSubscription.id,
+      status: "active",
+      current_end: Math.floor(+subscription.currentPeriodEnd / 1000),
+      has_scheduled_changes: true,
+      schedule_change_at: "cycle_end",
+      change_scheduled_at: Math.floor(+subscription.currentPeriodEnd / 1000),
+    });
+
+  await assert.rejects(
+    repository.cancelClinicSubscriptionAtPeriodEnd(clinicId),
+    repository.BillingCheckoutConflictError,
+  );
 });
 
 test("delayed trial checkout preserves at least seven days after the authorization deadline", async (context) => {

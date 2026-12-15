@@ -731,12 +731,34 @@ export async function scheduleClinicPlanChange(
     if (reserved.count !== 1) throw new BillingPlanChangeUnavailableError();
   });
 
-  // Once PATCH is attempted its outcome can be ambiguous. Keep the reservation
-  // for reconciliation even if the response is lost.
-  await scheduleRazorpayPlanChange({
-    providerSubscriptionId,
-    planId: targetPlan.providerPlanId,
-  });
+  // Keep the reservation when the PATCH result is ambiguous; only a definitive
+  // provider rejection is safe to release for a retry.
+  try {
+    await scheduleRazorpayPlanChange({
+      providerSubscriptionId,
+      planId: targetPlan.providerPlanId,
+    });
+  } catch (error) {
+    if (error instanceof RazorpayRequestError && !error.ambiguous) {
+      const released = await prisma.clinicSubscription.updateMany({
+        where: {
+          id: current.id,
+          clinicId,
+          status: BillingSubscriptionStatus.ACTIVE,
+          providerSubscriptionId,
+          currentPeriodEnd,
+          pendingPlanVersionId: targetPlan.id,
+          pendingPlanChangeAt: currentPeriodEnd,
+        },
+        data: {
+          pendingPlanVersionId: null,
+          pendingPlanChangeAt: null,
+        },
+      });
+      if (released.count !== 1) throw new BillingCheckoutConflictError();
+    }
+    throw error;
+  }
   return { effectiveAt: currentPeriodEnd };
 }
 
@@ -755,6 +777,7 @@ export async function cancelClinicSubscriptionAtPeriodEnd(
       providerSubscriptionId: true,
       status: true,
       trialEndsAt: true,
+      currentPeriodEnd: true,
       payments: {
         where: { status: "SUCCEEDED" },
         select: { id: true },
@@ -770,14 +793,19 @@ export async function cancelClinicSubscriptionAtPeriodEnd(
   const providerResult = await cancelRazorpaySubscription(
     subscription.providerSubscriptionId,
     !immediate,
+    subscription.currentPeriodEnd,
   );
+  if (providerResult.status === "unconfirmed") {
+    throw new BillingCheckoutConflictError();
+  }
   const where = {
     id: subscription.id,
     clinicId,
     status: { in: [...CURRENT_STATUSES] },
+    providerSubscriptionId: subscription.providerSubscriptionId,
   };
   if (providerResult.status === "cancelled") {
-    await prisma.clinicSubscription.updateMany({
+    const updated = await prisma.clinicSubscription.updateMany({
       where,
       data: {
         status: BillingSubscriptionStatus.CANCELLED,
@@ -785,7 +813,18 @@ export async function cancelClinicSubscriptionAtPeriodEnd(
         cancelledAt: new Date(),
       },
     });
-    return "cancelled";
+    if (updated.count === 1) return "cancelled";
+    const current = await prisma.clinicSubscription.findFirst({
+      where: { id: subscription.id, clinicId },
+      select: { status: true, providerSubscriptionId: true },
+    });
+    if (
+      current?.status === BillingSubscriptionStatus.CANCELLED &&
+      current.providerSubscriptionId === subscription.providerSubscriptionId
+    ) {
+      return "cancelled";
+    }
+    throw new BillingCheckoutConflictError();
   }
   if (immediate) {
     // Never claim an unpaid trial has been cancelled without confirmation.
@@ -793,20 +832,34 @@ export async function cancelClinicSubscriptionAtPeriodEnd(
   }
 
   // Keep pending, paused and grace states on their existing access rules.
-  await prisma.$transaction([
-    prisma.clinicSubscription.updateMany({
-      where,
-      data: { cancelAtPeriodEnd: true },
-    }),
-    prisma.clinicSubscription.updateMany({
+  await prisma.$transaction(async (transaction) => {
+    const active = await transaction.clinicSubscription.updateMany({
       where: {
-        id: subscription.id,
-        clinicId,
+        ...where,
         status: BillingSubscriptionStatus.ACTIVE,
       },
-      data: { status: BillingSubscriptionStatus.CANCEL_AT_PERIOD_END },
-    }),
-  ]);
+      data: {
+        status: BillingSubscriptionStatus.CANCEL_AT_PERIOD_END,
+        cancelAtPeriodEnd: true,
+      },
+    });
+    if (active.count === 1) return;
+
+    const otherCurrentState = await transaction.clinicSubscription.updateMany({
+      where: {
+        ...where,
+        status: {
+          in: CURRENT_STATUSES.filter(
+            (status) => status !== BillingSubscriptionStatus.ACTIVE,
+          ),
+        },
+      },
+      data: { cancelAtPeriodEnd: true },
+    });
+    if (otherCurrentState.count !== 1) {
+      throw new BillingCheckoutConflictError();
+    }
+  });
   return "scheduled";
 }
 

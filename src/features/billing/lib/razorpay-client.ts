@@ -33,6 +33,9 @@ const razorpayCancelResponseSchema = z.object({
   status: z.string().min(1),
   current_start: z.number().int().nullable().optional(),
   current_end: z.number().int().nullable().optional(),
+  has_scheduled_changes: z.boolean().optional(),
+  schedule_change_at: z.enum(["now", "cycle_end"]).optional(),
+  change_scheduled_at: z.number().int().nullable().optional(),
 });
 
 function getRazorpayCredentials() {
@@ -290,6 +293,7 @@ export async function findRazorpaySubscriptionByLocalId(input: {
 export async function cancelRazorpaySubscription(
   providerSubscriptionId: string,
   cancelAtCycleEnd: boolean,
+  expectedPeriodEnd?: Date | null,
 ) {
   const result = razorpayCancelResponseSchema.safeParse(
     await razorpayRequest(
@@ -302,10 +306,37 @@ export async function cancelRazorpaySubscription(
     throw new Error("The billing provider returned an invalid cancellation.");
   }
 
+  const currentPeriodEnd = epochDate(result.data.current_end);
+  const expectedPeriodEndSeconds =
+    expectedPeriodEnd && Number.isFinite(expectedPeriodEnd.getTime())
+      ? Math.floor(expectedPeriodEnd.getTime() / 1000)
+      : null;
+  const canScheduleCancellation = ["active", "pending", "halted"].includes(
+    result.data.status,
+  );
+  const status =
+    !cancelAtCycleEnd && result.data.status === "cancelled"
+      ? "cancelled"
+      : cancelAtCycleEnd && result.data.status === "cancelled"
+        ? expectedPeriodEndSeconds !== null &&
+          expectedPeriodEndSeconds <= Math.floor(Date.now() / 1000) &&
+          result.data.current_end === expectedPeriodEndSeconds
+          ? "cancelled"
+          : "unconfirmed"
+        : cancelAtCycleEnd &&
+            canScheduleCancellation &&
+            expectedPeriodEndSeconds !== null &&
+            result.data.has_scheduled_changes === true &&
+            result.data.schedule_change_at === "cycle_end" &&
+            result.data.change_scheduled_at === expectedPeriodEndSeconds &&
+            result.data.current_end === expectedPeriodEndSeconds
+          ? "scheduled"
+          : "unconfirmed";
+
   return {
-    status: result.data.status,
+    status,
     currentPeriodStart: epochDate(result.data.current_start),
-    currentPeriodEnd: epochDate(result.data.current_end),
+    currentPeriodEnd,
   };
 }
 
