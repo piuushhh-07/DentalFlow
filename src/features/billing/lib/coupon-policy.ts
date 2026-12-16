@@ -42,7 +42,8 @@ const contextSchema = z
 export function previewCoupon(policyInput: unknown, contextInput: unknown) {
   const policy = policySchema.safeParse(policyInput);
   const context = contextSchema.safeParse(contextInput);
-  if (!policy.success || !context.success) return { status: "invalid" } as const;
+  if (!policy.success || !context.success)
+    return { status: "invalid" } as const;
   const rule = policy.data;
   const current = context.data;
   if (current.clinicRedemptions > current.totalRedemptions)
@@ -51,8 +52,7 @@ export function previewCoupon(policyInput: unknown, contextInput: unknown) {
   if (current.now >= rule.endsAt) return { status: "expired" } as const;
   if (!rule.planCodes.includes(current.planCode))
     return { status: "wrong-plan" } as const;
-  if (current.clinicRedemptions > 0)
-    return { status: "already-used" } as const;
+  if (current.clinicRedemptions > 0) return { status: "already-used" } as const;
   if (current.totalRedemptions >= rule.maxRedemptions)
     return { status: "limit-reached" } as const;
   if (rule.firstSubscriptionOnly && current.hasSubscriptionHistory)
