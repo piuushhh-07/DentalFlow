@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { CouponDraftManager } from "@/features/platform-admin/components/coupon-draft-manager";
 import { CouponPolicyPreview } from "@/features/platform-admin/components/coupon-policy-preview";
 import { PlatformCampaignManager } from "@/features/platform-admin/components/platform-campaign-manager";
 import { loadPlatformCampaigns } from "@/features/platform-admin/lib/platform-campaign-loader";
@@ -14,7 +15,8 @@ export const metadata: Metadata = {
 };
 
 export default async function PlatformCampaignsPage() {
-  const { campaigns, todayInIndia, now } = await loadPlatformCampaigns();
+  const { campaigns, todayInIndia, now, couponDrafts } =
+    await loadPlatformCampaigns();
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
@@ -53,6 +55,9 @@ export default async function PlatformCampaignsPage() {
           now={now}
         />
         <CouponPolicyPreview today={todayInIndia} />
+        {couponDrafts !== null && (
+          <CouponDraftManager drafts={couponDrafts} today={todayInIndia} />
+        )}
       </div>
     </main>
   );
