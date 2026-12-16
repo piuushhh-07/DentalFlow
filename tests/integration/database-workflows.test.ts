@@ -6652,6 +6652,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             'patient_lead_activities',
             'patient_leads',
             'patients',
+            'platform_campaign_revisions',
+            'platform_coupon_drafts',
+            'platform_feature_flag_transitions',
             'platform_operator_audits',
             'platform_operator_grants',
             'prescription_medicine_catalogue_items',
@@ -6696,7 +6699,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
       assert.equal(
         access.length,
-        78 * 3,
+        81 * 3,
         "Every RLS-protected table must be checked against anon, authenticated, and service_role.",
       );
       for (const table of access) {

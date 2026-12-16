@@ -48,6 +48,7 @@ async function readHostedSchemaState(environment) {
         to_regclass('public.clinic_access_transitions') IS NOT NULL
           AND to_regclass('public.platform_feature_flag_transitions') IS NOT NULL
           AND to_regclass('public.platform_campaign_revisions') IS NOT NULL
+          AND to_regclass('public.platform_coupon_drafts') IS NOT NULL
           AND EXISTS (
             SELECT 1 FROM pg_catalog.pg_trigger
             WHERE tgrelid = to_regclass('public.clinic_access_transitions')

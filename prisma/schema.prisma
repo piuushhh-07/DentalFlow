@@ -2404,6 +2404,24 @@ model PlatformCampaignRevision {
   @@map("platform_campaign_revisions")
 }
 
+model PlatformCouponDraft {
+  id                    String   @id @default(uuid()) @db.Uuid
+  code                  String   @db.VarChar(32)
+  version               Int
+  actorUserId           String   @db.Uuid
+  planCodes             String[]
+  percent               Int
+  startsAt              DateTime @db.Timestamptz(6)
+  endsAt                DateTime @db.Timestamptz(6)
+  maxRedemptions        Int
+  firstSubscriptionOnly Boolean
+  state                 String   @db.VarChar(16)
+  createdAt             DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([code, version], map: "platform_coupon_draft_version_key")
+  @@map("platform_coupon_drafts")
+}
+
 enum SupportTicketCategory {
   ACCOUNT
   SUBSCRIPTION

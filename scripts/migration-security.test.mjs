@@ -566,3 +566,32 @@ test("commercial controls are append-only, default-restricted, and audited", () 
     /clinic_subscriptions|billing_plan_versions|payment_records/,
   );
 });
+
+test("coupon drafts are private, non-redeemable and append-only", () => {
+  const sql = normalizeSql(
+    readFileSync(
+      new URL(
+        "../prisma/migrations/20261216180000_platform_coupon_drafts/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  assert.match(sql, /unique \(code, version\)/);
+  assert.match(sql, /version = 1 and state = 'draft'/);
+  assert.match(sql, /version = 2 and state = 'retired'/);
+  assert.match(sql, /check \(percent between 1 and 50\)/);
+  assert.match(
+    sql,
+    /alter table public\.platform_coupon_drafts enable row level security/,
+  );
+  assert.match(
+    sql,
+    /revoke all on table public\.platform_coupon_drafts from public, anon, authenticated, service_role/,
+  );
+  assert.match(
+    sql,
+    /create trigger platform_coupon_draft_append_only before update or delete or truncate/,
+  );
+  assert.doesNotMatch(sql, /\bgrant\b|\bcreate policy\b|clinic_subscriptions/);
+});
