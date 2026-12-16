@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { CouponPolicyPreview } from "@/features/platform-admin/components/coupon-policy-preview";
 import { PlatformCampaignManager } from "@/features/platform-admin/components/platform-campaign-manager";
 import { loadPlatformCampaigns } from "@/features/platform-admin/lib/platform-campaign-loader";
 
@@ -51,6 +52,7 @@ export default async function PlatformCampaignsPage() {
           todayInIndia={todayInIndia}
           now={now}
         />
+        <CouponPolicyPreview today={todayInIndia} />
       </div>
     </main>
   );
