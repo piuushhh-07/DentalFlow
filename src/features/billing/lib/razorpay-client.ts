@@ -91,6 +91,16 @@ export async function fetchRazorpayTestPlan(planId: string) {
   return razorpayRequest("plans/" + planId, "GET");
 }
 
+export async function fetchRazorpayTestPayment(paymentId: string) {
+  if (
+    !process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test_") ||
+    !/^pay_[A-Za-z0-9]+$/.test(paymentId)
+  ) {
+    throw new Error("Invalid Test Mode payment reference.");
+  }
+  return razorpayRequest("payments/" + paymentId, "GET");
+}
+
 export async function fetchRazorpaySubscription(providerId: string) {
   if (!/^sub_[A-Za-z0-9]+$/.test(providerId)) {
     throw new Error("Invalid subscription reference.");
