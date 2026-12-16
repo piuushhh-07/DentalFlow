@@ -8,5 +8,6 @@
       "**": false
     }
   },
+  "buildCommand": "npm run build",
   "regions": ["hnd1"]
 }

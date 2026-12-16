@@ -135,10 +135,42 @@ export default async function PlatformReceiptsPage() {
             discrepancy.
           </p>
         </section>
+        {report.providerCheck && (
+          <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
+            <h2 className="text-xl font-semibold">
+              Razorpay Test Mode payment sample
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Read-only check of up to five recent stored payments against
+              Razorpay. Matches capture status, amount, currency and invoice.
+              Refunds are flagged as discrepancies. This is not a complete
+              provider reconciliation or proof of settlement.
+            </p>
+            <dl className="mt-5 grid gap-4 sm:grid-cols-2">
+              {[
+                ["Sampled", report.providerCheck.sampled],
+                ["Matched", report.providerCheck.matched],
+                ["Discrepancies", report.providerCheck.discrepancies],
+                ["Unavailable", report.providerCheck.unavailable],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-sm text-slate-600">{label}</dt>
+                  <dd className="mt-1 text-2xl font-semibold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {report.providerCheck.truncated && (
+              <p className="mt-4 text-sm text-slate-600">
+                Additional payments exist outside this sample.
+              </p>
+            )}
+          </section>
+        )}
         <p className="mt-6 text-sm leading-6 text-slate-600">
-          Not verified against the payment provider. This is not settled or net
-          revenue, MRR, ARR, profit, or a tax report. Refunds, fees, test-mode
-          separation and provider reconciliation are not included.
+          Aggregate revenue is not verified against the payment provider. This
+          is not settled or net revenue, MRR, ARR, profit, or a tax report.
+          Refunds, fees, test-mode separation and provider reconciliation are
+          not included.
         </p>
         <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
           <h2 className="text-xl font-semibold">

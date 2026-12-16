@@ -60,7 +60,7 @@ export function clinicAccessOperatorIds(env: ClinicAccessOperatorEnvironment) {
   ) {
     return [];
   }
-  return [...new Set(configured)];
+  return Array.from(new Set(configured));
 }
 
 type ClinicAccessTransaction = Pick<

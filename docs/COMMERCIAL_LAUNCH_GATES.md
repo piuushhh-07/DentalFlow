@@ -1,11 +1,32 @@
 # DentalFlow commercial launch gates
 
-Repository and GitHub evidence reviewed through 15 December 2026 IST. The
+Repository and GitHub evidence reviewed through 16 December 2026 IST. The
 hosted billing walkthrough below remains the separately reviewed 14 December
 staging observation at `a32447b`; it is not evidence from the current checkout.
 
 **Decision: NO-GO for paid-clinic onboarding.** Green repository CI does not
 establish hosted billing, recovery, migration or incident-response readiness.
+
+## Hosted schema gate — 16 December 2026
+
+Read-only Supabase catalog checks found 53 completed production migrations
+and 70 in staging, against 73 files on PR #517. Neither database has the
+clinic access ledger, feature-flag transitions or campaign revisions.
+Deploying the new access checks before the schema is ready risks interrupting
+clinic and public-booking access.
+
+The release adds a read-only Vercel build preflight that requires the exact
+completed migration ledger and the required tables and append-only trigger.
+A missing runtime connection, unreadable ledger, checksum mismatch or
+missing schema blocks the hosted build. Local builds and disposable CI do
+not connect through this gate. No suspension fallback is introduced.
+The gate does not apply migrations or establish complete schema integrity.
+
+Keep the PR in draft until a reviewed rollout is agreed. The existing
+migration workflow runs only on master with explicit approval; the
+migration-first release sequence must account for this and preserve the
+current healthy deployment. Recovery, checksum review and owner approval
+remain mandatory. No hosted configuration or database records were changed.
 
 ## Release backlog
 
@@ -17,7 +38,7 @@ This is the working list for [roadmap #387](https://github.com/piuushhh-07/Denta
 2. **AutoPay lifecycle.** Keep a row per plan and interval. Verify consent, eligibility, delayed charge, seven days of access, cancellation and preserved data. With separate permission to retain a test mandate, match first capture and renewal to distinct provider payments, billing history and entitlement dates. Disclose unsupported test paths.
 3. **Plan changes and payment recovery.** Exercise eligible upgrades, scheduled downgrades, payment-method restrictions, period-end cancellation, failed renewal, reminders, grace, expiry and recovery. Reconcile records and downloads against the provider. Require duplicate, stale and cross-clinic requests to leave access and revenue unchanged.
 4. **Recovery.** Approve the off-site destination, isolation and cost before any transfer. Prove encrypted database and private object recovery together from independent copies. Measure data loss ≤1 hour, service restoration ≤8 hours and retained coverage ≥30 days. [Recovery procedure](./DISASTER_RECOVERY_RUNBOOK.md)
-5. **Migrations and private files.** Review both historical ledgers, resolve the strict deployment block through reviewed change control, verify lock and fallback plans and obtain separate approval after recovery. Apply 54–71 in order. Recheck digests, grants, private Storage access and immediate denial for a revoked user. Never patch checksums to pass a check.
+5. **Migrations and private files.** Review both historical ledgers, resolve the strict deployment block through reviewed change control, verify lock and fallback plans and obtain separate approval after recovery. Apply the outstanding migrations (currently 54–73) in order. Recheck digests, grants, private Storage access and immediate denial for a revoked user. Never patch checksums to pass a check.
 6. **Account and tenant security.** Verify email confirmation, safe redirects, reset, leaked-password protection, rate limits, concurrent sign-in, invitations and revocation. Exercise each module with owner, staff, revoked and foreign sessions, including server-side plan limits and export boundaries. Require a current [dependency audit](./DEPENDENCY_SECURITY_AUDIT.md) and sanitized logs.
 7. **Monitoring and incident response.** Prove scheduled cadence and missed-run detection, primary and backup escalation and dependency signals for Auth, Storage, database pool, billing, email and jobs. Time an isolated rollback, verify access and billing, then review clinic communications. [Current evidence](./PRODUCTION_MONITORING_RUNBOOK.md#coverage-check-on-14-december-2026)
 8. **Platform access.** The existing [operator controls](./PLATFORM_ADMIN_ACCESS.md) enforce grants, MFA and audit checks. Complete dedicated sign-in, enrollment, challenge and recovery. Prove least privilege, immediate revocation and denial on audit failure. A clinic role alone must never confer operator access.
