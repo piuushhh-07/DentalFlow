@@ -28,6 +28,7 @@ test("requires active portal access and eligible appointment in one lookup", asy
       });
       return null;
     },
+    async () => false,
     async () => {
       writes += 1;
     },
@@ -46,6 +47,7 @@ test("derives clinic and patient identity from the authorized appointment", asyn
   const result = await createAuthorizedCancellation(
     input,
     async () => appointment,
+    async () => false,
     async (data) => {
       assert.deepEqual(data, {
         clinicId: appointment.clinicId,
@@ -68,10 +70,29 @@ test("does not report success when request creation fails", async () => {
     createAuthorizedCancellation(
       input,
       async () => appointment,
+      async () => false,
       async () => {
         throw new Error("Synthetic write failure");
       },
     ),
     /Synthetic write failure/,
   );
+});
+
+test("suspended clinics cannot create patient cancellation requests", async () => {
+  let writes = 0;
+  const result = await createAuthorizedCancellation(
+    input,
+    async () => ({
+      id: input.appointmentId,
+      clinicId: "clinic-id",
+      patientId: "patient-id",
+    }),
+    async (clinicId) => clinicId === "clinic-id",
+    async () => {
+      writes += 1;
+    },
+  );
+  assert.equal(result, false);
+  assert.equal(writes, 0);
 });

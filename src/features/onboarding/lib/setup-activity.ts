@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db/prisma";
 // The guide needs existence only. Avoid counting a clinic's full history
 // or loading patient identifiers and appointment details.
 export async function readSetupActivity(clinicId: string) {
-  const [patient, appointment, staff] = await Promise.all([
+  const [patient, appointment, staff, clinic] = await Promise.all([
     prisma.patient.findFirst({
       where: { clinicId },
       select: { clinicId: true },
@@ -17,10 +17,16 @@ export async function readSetupActivity(clinicId: string) {
     prisma.clinicMembership.count({
       where: { clinicId, role: "STAFF", active: true, revokedAt: null },
     }),
+    prisma.clinic.findUnique({
+      where: { id: clinicId },
+      select: { workingHours: true },
+    }),
   ]);
   return {
     hasPatient: Boolean(patient),
     hasAppointment: Boolean(appointment),
+    hasWorkingHours:
+      Array.isArray(clinic?.workingHours) && clinic.workingHours.length > 0,
     staff,
   };
 }

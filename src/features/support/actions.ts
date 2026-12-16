@@ -18,6 +18,7 @@ export async function submitSupportTicket(
   const clinicId = z.string().uuid().parse(requestedClinicId);
   const membership = await requireClinicMembership(clinicId, {
     allowUnpaid: true,
+    allowSuspended: true,
   });
   const base = `/clinic/${membership.clinicId}/support`;
   if (!supportTicketsEnabled(process.env)) redirect(base);

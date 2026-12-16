@@ -56,6 +56,20 @@ export async function requestPatientAppointmentCancellation(
               where,
               select: { id: true, clinicId: true, patientId: true },
             }),
+          async (clinicId) => {
+            const clinic = await transaction.$queryRaw<Array<{ id: string }>>`
+              SELECT id FROM public.clinics
+              WHERE id = ${clinicId}::uuid
+              FOR SHARE
+            `;
+            if (clinic.length !== 1) return true;
+            const latest = await transaction.clinicAccessTransition.findFirst({
+              where: { clinicId },
+              orderBy: { version: "desc" },
+              select: { toSuspended: true },
+            });
+            return latest?.toSuspended ?? false;
+          },
           (data) =>
             transaction.patientAppointmentCancellationRequest.create({ data }),
         ),

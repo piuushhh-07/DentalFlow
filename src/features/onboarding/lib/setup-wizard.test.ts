@@ -6,6 +6,7 @@ import { setupWizard } from "./setup-wizard";
 const empty = {
   hasDentist: false,
   hasChair: false,
+  hasWorkingHours: false,
   hasPatient: false,
   hasAppointment: false,
   staff: 0,
@@ -41,7 +42,7 @@ test("a clinic can finish with no patients, appointments or staff", () => {
   );
   assert.deepEqual(
     result.steps.filter((step) => !step.done).map((step) => step.id),
-    ["patient", "appointment", "team"],
+    ["hours", "patient", "appointment", "team"],
   );
 });
 
@@ -52,15 +53,29 @@ test("optional suggestions follow real activity without reopening completion", (
     [true, true, 0, "team"],
     [true, true, 1, null],
   ] as const) {
-    const result = setupWizard({ ...ready, hasPatient, hasAppointment, staff });
+    const result = setupWizard({
+      ...ready,
+      hasWorkingHours: true,
+      hasPatient,
+      hasAppointment,
+      staff,
+    });
     assert.equal(result.recommendation?.id ?? null, expected);
     assert.equal(result.completed, 2);
     assert.equal(result.nextAction, null);
   }
+  const withoutWorkingHours = setupWizard({
+    ...ready,
+    hasPatient: true,
+    hasAppointment: true,
+    staff: 1,
+  });
+  assert.equal(withoutWorkingHours.recommendation?.id, "hours");
+  assert.equal(withoutWorkingHours.nextAction, null);
 });
 
 test("optional steps can be visited in any order and unknown links reopen resources", () => {
-  for (const id of ["patient", "appointment", "team"]) {
+  for (const id of ["hours", "patient", "appointment", "team"]) {
     const state = setupWizard(empty, id);
     assert.equal(state.current.id, id);
     assert.equal(state.completed, 0);

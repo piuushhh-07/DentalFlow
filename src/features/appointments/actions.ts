@@ -47,6 +47,7 @@ import {
 } from "@/features/appointments/lib/appointment-validation";
 import { appointmentStartAt } from "@/features/appointments/lib/appointment-validation";
 import { publicBookingRequestSchema } from "@/features/appointments/lib/public-booking-validation";
+import { ClinicAccessSuspendedError } from "@/features/clinic-access/lib/access-state";
 
 export type AppointmentActionState = Readonly<{
   error?: string;
@@ -349,6 +350,11 @@ export async function createPublicBookingRequestAction(
         "Your request was sent. The clinic will contact you to confirm it.",
     };
   } catch (error) {
+    if (error instanceof ClinicAccessSuspendedError) {
+      return {
+        error: "Online appointment requests are not available for this clinic.",
+      };
+    }
     if (error instanceof AppointmentRequestConflictError) {
       return {
         error:

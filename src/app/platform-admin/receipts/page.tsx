@@ -47,6 +47,94 @@ export default async function PlatformReceiptsPage() {
             </p>
           </article>
         </section>
+        <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="text-xl font-semibold">
+            Stored webhook and payment reconciliation
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Compares successful local payment rows with processed
+            subscription-charge webhook records from{" "}
+            {report.start.toISOString()} through {report.end.toISOString()}{" "}
+            (exclusive). A match requires provider payment ID, amount, currency,
+            subscription and invoice fields to agree. This checks only
+            DentalFlow&apos;s stored records; it is not an independent Razorpay
+            reconciliation.
+          </p>
+          {report.reconciliation ? (
+            <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <dt className="text-sm text-slate-600">
+                  Successful payment rows
+                </dt>
+                <dd className="mt-1 text-2xl font-semibold">
+                  {new Intl.NumberFormat("en-IN").format(
+                    report.reconciliation.succeededPayments,
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm text-slate-600">
+                  Matched processed events
+                </dt>
+                <dd className="mt-1 text-2xl font-semibold">
+                  {new Intl.NumberFormat("en-IN").format(
+                    report.reconciliation.matchedPayments,
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm text-slate-600">
+                  Payments without a matching event
+                </dt>
+                <dd className="mt-1 text-2xl font-semibold">
+                  {new Intl.NumberFormat("en-IN").format(
+                    report.reconciliation.paymentsWithoutEvent,
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm text-slate-600">
+                  Payment field mismatches
+                </dt>
+                <dd className="mt-1 text-2xl font-semibold">
+                  {new Intl.NumberFormat("en-IN").format(
+                    report.reconciliation.paymentMismatches,
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm text-slate-600">
+                  Processed charge events
+                </dt>
+                <dd className="mt-1 text-2xl font-semibold">
+                  {new Intl.NumberFormat("en-IN").format(
+                    report.reconciliation.processedChargeEvents,
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm text-slate-600">
+                  Charge events without a matching payment
+                </dt>
+                <dd className="mt-1 text-2xl font-semibold">
+                  {new Intl.NumberFormat("en-IN").format(
+                    report.reconciliation.chargeEventsWithoutPayment,
+                  )}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="mt-4 text-sm font-medium text-amber-800" role="alert">
+              Reconciliation data is unavailable. Do not treat stored revenue as
+              reconciled.
+            </p>
+          )}
+          <p className="mt-4 text-sm text-slate-600">
+            Test or demonstration records may be included. Verify against the
+            provider before recognizing revenue or resolving an operational
+            discrepancy.
+          </p>
+        </section>
         <p className="mt-6 text-sm leading-6 text-slate-600">
           Not verified against the payment provider. This is not settled or net
           revenue, MRR, ARR, profit, or a tax report. Refunds, fees, test-mode

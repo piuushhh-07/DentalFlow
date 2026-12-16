@@ -23,6 +23,7 @@ export async function GET(
   try {
     membership = await requireClinicRole(input.data.clinicId, ["OWNER"], {
       allowUnpaid: true,
+      allowSuspended: true,
     });
   } catch (error) {
     if (

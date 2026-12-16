@@ -7,6 +7,13 @@ export const setupSteps = [
     optional: false,
   },
   {
+    id: "hours",
+    title: "Working hours",
+    description:
+      "Set your opening hours, closed days and breaks in your clinic timezone.",
+    optional: true,
+  },
+  {
     id: "patient",
     title: "First patient",
     description:
@@ -33,6 +40,7 @@ export type SetupStepId = (typeof setupSteps)[number]["id"];
 type SetupState = Readonly<{
   hasDentist: boolean;
   hasChair: boolean;
+  hasWorkingHours: boolean;
   hasPatient: boolean;
   hasAppointment: boolean;
   staff: number;
@@ -52,6 +60,7 @@ export function setupWizard(state: SetupState, requested?: string) {
   const total = essentials.length;
   const done = {
     resources: completed === total,
+    hours: state.hasWorkingHours,
     patient: state.hasPatient,
     appointment: state.hasAppointment,
     team: state.staff > 0,

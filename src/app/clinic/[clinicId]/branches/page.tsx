@@ -26,12 +26,18 @@ type BranchesPageProps = Readonly<{
 
 const statusMessages: Record<string, string> = {
   created:
-    "Clinic group created. Add another clinic to complete your branch group.",
+    "Clinic group created. Add clinics only within your current plan's branch limit.",
   "create-error":
     "We could not create the clinic group. Refresh and try again.",
   "branch-added": "Clinic added to this branch group.",
   "add-error":
     "We could not add that clinic. Confirm you are an owner of both clinics and try again.",
+  "plan-limit-reached":
+    "Your current subscription's branch limit has been reached. Upgrade your plan before adding another clinic.",
+  "feature-unavailable":
+    "Multi-branch management is not included in your current subscription.",
+  "billing-required":
+    "Choose or restore a clinic subscription before adding another branch.",
   "branch-removed":
     "Clinic removed from the branch group. Its clinic data remains unchanged.",
   "minimum-branches":

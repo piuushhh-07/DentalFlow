@@ -23,6 +23,7 @@ import { billingReminder } from "@/features/billing/lib/billing-reminder";
 import { billingEntitlementsSchema } from "@/features/billing/lib/billing-validation";
 import { getClinicBillingPortalData } from "@/features/billing/lib/billing-repository";
 import { ClinicSetupChecklist } from "@/features/onboarding/components/clinic-setup-checklist";
+import { ClinicCampaigns } from "@/features/platform-campaigns/components/clinic-campaigns";
 import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
 import { requireClinicMembership } from "@/features/auth/lib/server-auth";
 import { prisma } from "@/lib/db/prisma";
@@ -214,6 +215,8 @@ export default async function ClinicDashboardPage({
             billingHref={`${basePath}/billing`}
           />
         )}
+
+        <ClinicCampaigns clinicId={membership.clinicId} />
 
         {membership.role === "OWNER" && (
           <ClinicSetupChecklist

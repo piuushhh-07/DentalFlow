@@ -55,6 +55,7 @@ export default async function ClinicSupportPage({
   try {
     membership = await requireClinicMembership(parsed.data, {
       allowUnpaid: true,
+      allowSuspended: true,
     });
   } catch (error) {
     if (error instanceof ClinicAccessDeniedError) notFound();

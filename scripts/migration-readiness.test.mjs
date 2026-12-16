@@ -165,17 +165,19 @@ test("the historical match is specific to the reviewed replacement SQL", () => {
     new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url),
     "utf8",
   );
+  const normalizedCurrent = current.replaceAll("\r\n", "\n");
   const ledger = [row(name, { checksum: hash(previous) })];
   const describe = (sql) =>
     classifyMigrationChecksums(new Map([[name, Buffer.from(sql)]]), ledger);
-  assert.deepEqual(describe(current.replaceAll("\n", "\r\n")).knownHistorical, [
-    name,
-  ]);
+  assert.deepEqual(
+    describe(normalizedCurrent.replaceAll("\n", "\r\n")).knownHistorical,
+    [name],
+  );
   for (const sql of [
     "SELECT 1;\n",
-    current + "SELECT 2;\n",
-    current.trimEnd(),
-    current.replace("CONVERTED", "CHANGED"),
+    normalizedCurrent + "SELECT 2;\n",
+    normalizedCurrent.trimEnd(),
+    normalizedCurrent.replace("CONVERTED", "CHANGED"),
   ]) {
     assert.deepEqual(describe(sql).unexplained, [name]);
   }

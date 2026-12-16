@@ -83,21 +83,94 @@ operations, subject to the separate directory flag. Audit controls,
 operator MFA and hosted authorization acceptance remain prerequisites
 for either flag. No hosted configuration was changed.
 
-## Clinic suspension foundation
+## Clinic suspension and reactivation
 
 The private clinic access transition ledger records the clinic, operator,
 monotonic version, previous and next suspension state, controlled reason
-code and timestamp. It contains no clinical data or billing changes. The
-migration is additive and does not create transition records or activate
-suspension. An empty ledger represents no administrative restriction.
+code and timestamp. It contains no clinical data or billing changes. An empty
+ledger represents no administrative restriction; the latest transition is
+the only source of current state and history is append-only.
 
-Before exposing a mutation, introduce a dedicated operator permission,
-recheck and lock the active grant and clinic inside the transaction, compare
-the expected version, require explicit confirmation and append exactly one
-transition. Use a fixed reason code rather than patient or customer details.
-The latest transition must determine the state; never rewrite history.
-Enforce suspension across authenticated clinic routes, public booking,
-patient portal, private Storage and background operations with explicit
-exceptions for safe recovery, support and billing obligations. Test these
-boundaries and reactivation before enabling the feature. No production
-migration or hosted activation is authorized by the foundation.
+The directory shows current access state. Mutation controls require both the
+global AAL2 platform-admin gate and the separate
+`DENTALFLOW_PLATFORM_CLINIC_ACCESS_ENABLED=true` feature flag. The
+`DENTALFLOW_PLATFORM_CLINIC_ACCESS_USER_IDS` list must be a non-empty subset
+of `DENTALFLOW_PLATFORM_ADMIN_USER_IDS`. The actor must also have a current
+durable `VIEWER` grant and no active clinic membership. The action records
+`MANAGE_CLINIC_ACCESS` authorization before changing access, then rechecks
+and locks the grant and clinic in one transaction. It requires explicit
+confirmation, a fixed reason code, and the expected current version/state;
+it appends exactly one transition or returns a stale/denied result.
+
+Suspension is enforced by clinic membership authorization, public booking,
+patient portal record queries, the insurance private-Storage authorization
+function and a WhatsApp reminder job that rechecks the latest transition
+immediately before sending. Billing and support access remain
+available so owners can manage payment obligations and request help. The
+transition does not delete or alter patient records, subscriptions or
+support history. Reactivation appends a new transition; it does not rewrite
+the suspension event.
+
+The additive migration adds the audit permission, append-only trigger and
+Storage check. It has not been applied to any hosted database. A database
+deployment must run the migration before the new directory query or operator
+permission is used. Hosted migration, dedicated operator/MFA acceptance,
+end-to-end enforcement checks, and explicit owner approval remain required.
+Keep the clinic directory and access-management flags disabled until those gates pass. No
+production migration, hosted configuration change or activation is authorized.
+
+## Feature flags and informational campaigns
+
+The commercial-controls migration adds private, append-only clinic flag
+transitions and versioned campaign revisions. It has not been applied to any
+hosted database. The application reads these tables only after the clinic
+feature evaluator or the corresponding platform operator control is explicitly
+enabled; deploy and verify the migration before enabling any of these flags.
+
+Feature flag management requires the global AAL2 operator gate, a current
+`VIEWER` grant, the `MANAGE_FEATURE_FLAGS` permission, and
+`DENTALFLOW_PLATFORM_FEATURE_FLAGS_ENABLED=true`. The configured
+`DENTALFLOW_PLATFORM_FEATURE_FLAGS_USER_IDS` must be a non-empty subset of
+`DENTALFLOW_PLATFORM_ADMIN_USER_IDS`. Clinic-side evaluation additionally
+requires `DENTALFLOW_CLINIC_FEATURE_FLAGS_ENABLED=true`. Flags default off,
+require a state-specific reason, and enabled transitions must expire within
+90 days. The two supported flags are `CLINIC_SETUP_GUIDANCE` and
+`PLATFORM_CAMPAIGNS`; they affect optional setup guidance and informational
+campaign visibility only. They never grant paid entitlements.
+
+Campaign management independently requires `VIEW_PLATFORM_CAMPAIGNS` or
+`MANAGE_PLATFORM_CAMPAIGNS` and
+`DENTALFLOW_PLATFORM_CAMPAIGNS_ENABLED=true`, with a non-empty
+`DENTALFLOW_PLATFORM_CAMPAIGNS_USER_IDS` subset of the global platform
+allowlist. Campaigns are platform-wide informational announcements or
+promotions, shown only to clinics whose `PLATFORM_CAMPAIGNS` flag is active.
+They cannot modify plan prices, subscriptions, payments or billing. Campaign
+copy is plain text, the visible window is limited to 90 days, and cancellation
+appends a revision; replacing copy requires cancelling and creating a new
+campaign. Each load and mutation is permission-checked and audited. Mutations
+lock the current operator grant and use append-only, versioned history.
+
+These controls are implemented and covered by local unit/security tests only.
+No hosted migration or configuration was changed, no flag was enabled, and no
+live billing action was performed. Before any activation, verify hosted
+MFA/RBAC/audit behavior, migration compatibility, clinic scoping, expiry and
+rollback with synthetic data; obtain separate owner approval.
+
+## Unified operator audit history
+
+The private audit page requires the dedicated
+`DENTALFLOW_PLATFORM_AUDIT_ENABLED=true` gate, a separate non-empty
+`DENTALFLOW_PLATFORM_AUDIT_USER_IDS` subset of the platform allowlist, AAL2
+and the `VIEW_AUDIT_HISTORY` permission. It reads a fixed latest-50 window
+covering 30 days and combines access decisions with append-only clinic
+suspension/reactivation and support-ticket status transitions. It includes
+operator and target identifiers, controlled actions/reasons and timestamps;
+it does not read or display ticket content, patient data or campaign copy.
+
+Feature-flag and campaign revisions are excluded unless
+`DENTALFLOW_PLATFORM_AUDIT_COMMERCIAL_HISTORY_ENABLED=true`. Set that option
+only after the commercial-controls migration is deployed and verified. When
+disabled, the SQL does not reference those migration-71 tables. The report
+records stored application transitions only; access decisions do not prove
+report delivery, and no source is independently verified against an external
+provider.

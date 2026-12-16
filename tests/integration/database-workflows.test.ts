@@ -8,6 +8,10 @@ import {
 import { readNotificationCentre } from "@/features/notifications/lib/notification-centre";
 import { transitionSupportTicket } from "@/features/platform-admin/lib/support-transition";
 import {
+  ClinicAccessSuspendedError,
+  readClinicAccessState,
+} from "@/features/clinic-access/lib/access-state";
+import {
   readSupportQueue,
   supportQueueFilters,
 } from "@/features/platform-admin/lib/support-queue";
@@ -74,6 +78,7 @@ import {
   AppointmentVisitNotFoundError,
   createClinicAppointment,
   countClinicAppointments,
+  getPublicBookingClinic,
   listClinicAppointments,
   updateClinicAppointment,
   updateClinicAppointmentStatus,
@@ -178,6 +183,7 @@ import {
   getClinicBillingPortalData,
   cancelClinicSubscriptionAtPeriodEnd,
   scheduleClinicPlanChange,
+  BillingCheckoutConflictError,
   BillingPlanChangeAlreadyScheduledError,
   BillingPlanChangeUnavailableError,
 } from "@/features/billing/lib/billing-repository";
@@ -619,11 +625,27 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       const row = result.rows.find((entry) => entry.id === clinicAId);
       assert.ok(row);
       assert.deepEqual(Object.keys(row).sort(), [
+        "accessChangedAt",
+        "accessVersion",
         "createdAt",
+        "featureFlags",
         "id",
         "name",
         "status",
+        "suspended",
       ]);
+      assert.deepEqual(row.featureFlags, {
+        CLINIC_SETUP_GUIDANCE: {
+          enabled: false,
+          expiresAt: null,
+          version: 0,
+        },
+        PLATFORM_CAMPAIGNS: {
+          enabled: false,
+          expiresAt: null,
+          version: 0,
+        },
+      });
       const filtered = await readClinicDirectory(
         freshReader,
         clinicDirectoryFilters({ q: clinic.name, status: "NO_SUBSCRIPTION" }),
@@ -1302,6 +1324,23 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
                     where,
                     select: { id: true, clinicId: true, patientId: true },
                   }),
+                async (clinicId) => {
+                  const clinic = await transaction.$queryRaw<
+                    Array<{ id: string }>
+                  >`
+                    SELECT id FROM public.clinics
+                    WHERE id = ${clinicId}::uuid
+                    FOR SHARE
+                  `;
+                  if (clinic.length !== 1) return true;
+                  const latest =
+                    await transaction.clinicAccessTransition.findFirst({
+                      where: { clinicId },
+                      orderBy: { version: "desc" },
+                      select: { toSuspended: true },
+                    });
+                  return latest?.toSuspended ?? false;
+                },
                 (data) => requests.create({ data }),
               );
             },
@@ -1334,6 +1373,60 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             record.appointments.map((appointment) => appointment.id),
           ),
           [appointmentB.id],
+        );
+
+        const previousAccess = await readClinicAccessState(
+          freshReader,
+          clinicAId,
+        );
+        const suspended = await prisma.clinicAccessTransition.create({
+          data: {
+            clinicId: clinicAId,
+            actorUserId: userAId,
+            version: previousAccess.version + 1,
+            fromSuspended: previousAccess.suspended,
+            toSuspended: true,
+            reason: "POLICY",
+          },
+        });
+        try {
+          assert.equal(
+            (await readClinicAccessState(freshReader, clinicAId)).suspended,
+            true,
+          );
+          assert.equal(
+            (await listPatientPortalRecords(emailA)).some(
+              (patient) => patient.clinicId === clinicAId,
+            ),
+            false,
+          );
+          assert.equal(await cancel(emailA, appointmentA.id), false);
+          await assert.rejects(
+            prisma.clinicAccessTransition.updateMany({
+              where: { id: suspended.id },
+              data: { reason: "OWNER_REQUEST" },
+            }),
+          );
+        } finally {
+          await prisma.clinicAccessTransition.create({
+            data: {
+              clinicId: clinicAId,
+              actorUserId: userAId,
+              version: previousAccess.version + 2,
+              fromSuspended: true,
+              toSuspended: false,
+              reason: "RESOLVED",
+            },
+          });
+        }
+        assert.equal(
+          (await readClinicAccessState(freshReader, clinicAId)).suspended,
+          false,
+        );
+        assert.deepEqual(
+          (await listPatientPortalRecords(emailA)).map((patient) => patient.id),
+          [portalA.id],
+          "Reactivation must restore portal access without changing patient data.",
         );
 
         const changed = await updateClinicPatient(clinicAId, portalA.id, {
@@ -2328,6 +2421,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             });
             process.env.RAZORPAY_KEY_ID = "rzp_test_fixture";
             process.env.RAZORPAY_KEY_SECRET = "fixture";
+            let scheduledEnd: number | null = null;
             context.mock.method(
               globalThis,
               "fetch",
@@ -2339,23 +2433,69 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
                     "/cancel",
                 );
                 assert.equal(options.method, "POST");
-                return Response.json({
-                  id: providerSubscriptionB,
-                  status: "created",
-                  current_end: null,
-                });
+                return Response.json(
+                  scheduledEnd === null
+                    ? {
+                        id: providerSubscriptionB,
+                        status: "created",
+                        current_end: null,
+                      }
+                    : {
+                        id: providerSubscriptionB,
+                        status: "active",
+                        current_end: scheduledEnd,
+                        has_scheduled_changes: true,
+                        schedule_change_at: "cycle_end",
+                        change_scheduled_at: scheduledEnd,
+                      },
+                );
               },
             );
-            await cancelClinicSubscriptionAtPeriodEnd(clinicBId);
-            const stored =
+            await assert.rejects(
+              cancelClinicSubscriptionAtPeriodEnd(clinicBId),
+              BillingCheckoutConflictError,
+            );
+            const unconfirmed =
               await freshReader.clinicSubscription.findUniqueOrThrow({
                 where: { id: subscriptionB.id },
               });
-            assert.equal(stored.cancelAtPeriodEnd, true);
+            assert.equal(unconfirmed.cancelAtPeriodEnd, false);
             assert.equal(
-              stored.status,
+              unconfirmed.status,
               BillingSubscriptionStatus.CHECKOUT_PENDING,
             );
+
+            scheduledEnd = Math.floor(Date.now() / 1000) + 86_400;
+            await prisma.clinicSubscription.update({
+              where: { id: subscriptionB.id },
+              data: {
+                currentPeriodStart: new Date((scheduledEnd - 86_400) * 1000),
+                currentPeriodEnd: new Date(scheduledEnd * 1000),
+              },
+            });
+            try {
+              assert.equal(
+                await cancelClinicSubscriptionAtPeriodEnd(clinicBId),
+                "scheduled",
+              );
+              const stored =
+                await freshReader.clinicSubscription.findUniqueOrThrow({
+                  where: { id: subscriptionB.id },
+                });
+              assert.equal(stored.cancelAtPeriodEnd, true);
+              assert.equal(
+                stored.status,
+                BillingSubscriptionStatus.CHECKOUT_PENDING,
+              );
+            } finally {
+              await prisma.clinicSubscription.update({
+                where: { id: subscriptionB.id },
+                data: {
+                  currentPeriodStart: unconfirmed.currentPeriodStart,
+                  currentPeriodEnd: unconfirmed.currentPeriodEnd,
+                },
+              });
+            }
           },
         );
 
@@ -3779,6 +3919,75 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         chairId: crossClinicChair.id,
         notes: null,
       };
+      const validPublicBookingInput = {
+        ...publicBookingInput,
+        dentistId: dentist.id,
+        chairId: chair.id,
+      };
+      await prisma.clinic.update({
+        where: { id: clinicAId },
+        data: { publicBookingEnabled: true },
+      });
+      try {
+        const clinic = await prisma.clinic.findUniqueOrThrow({
+          where: { id: clinicAId },
+          select: { publicBookingSlug: true },
+        });
+        assert.ok(clinic.publicBookingSlug);
+        assert.ok(await getPublicBookingClinic(clinic.publicBookingSlug));
+        const previousAccess = await readClinicAccessState(
+          freshReader,
+          clinicAId,
+        );
+        await prisma.clinicAccessTransition.create({
+          data: {
+            clinicId: clinicAId,
+            actorUserId: userAId,
+            version: previousAccess.version + 1,
+            fromSuspended: previousAccess.suspended,
+            toSuspended: true,
+            reason: "POLICY",
+          },
+        });
+        try {
+          assert.equal(
+            await getPublicBookingClinic(clinic.publicBookingSlug),
+            null,
+            "Suspended clinics must not be listed on public booking pages.",
+          );
+          await assert.rejects(
+            createPublicAppointmentRequest(clinicAId, validPublicBookingInput),
+            ClinicAccessSuspendedError,
+          );
+          assert.equal(
+            await freshReader.appointmentRequest.count({
+              where: {
+                clinicId: clinicAId,
+                phoneNumber: publicBookingInput.phoneNumber,
+              },
+            }),
+            0,
+            "Suspended public booking must not create a request.",
+          );
+        } finally {
+          await prisma.clinicAccessTransition.create({
+            data: {
+              clinicId: clinicAId,
+              actorUserId: userAId,
+              version: previousAccess.version + 2,
+              fromSuspended: true,
+              toSuspended: false,
+              reason: "RESOLVED",
+            },
+          });
+        }
+        assert.ok(await getPublicBookingClinic(clinic.publicBookingSlug));
+      } finally {
+        await prisma.clinic.update({
+          where: { id: clinicAId },
+          data: { publicBookingEnabled: false },
+        });
+      }
       await assert.rejects(
         createPublicAppointmentRequest(clinicAId, publicBookingInput),
         AppointmentResourceNotFoundError,
@@ -5934,6 +6143,74 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
       );
       const originalBytes = Buffer.from(await staffRead.data.arrayBuffer());
       assert.ok(originalBytes.length > 0);
+
+      const accessBeforeSuspension = await readClinicAccessState(
+        freshReader,
+        clinicAId,
+      );
+      const subscriptionBeforeSuspension =
+        await freshReader.clinicSubscription.findFirst({
+          where: { clinicId: clinicAId },
+          select: { id: true, status: true },
+        });
+      assert.ok(subscriptionBeforeSuspension);
+      const suspension = await prisma.clinicAccessTransition.create({
+        data: {
+          clinicId: clinicAId,
+          actorUserId: userAId,
+          version: accessBeforeSuspension.version + 1,
+          fromSuspended: accessBeforeSuspension.suspended,
+          toSuspended: true,
+          reason: "SECURITY",
+        },
+      });
+      try {
+        const suspendedRead = await supabaseA.storage
+          .from(bucket)
+          .download(storagePath);
+        assert.ok(
+          suspendedRead.error || !suspendedRead.data,
+          "Suspension must revoke private Storage access in the existing authenticated session.",
+        );
+        const subscriptionWhileSuspended =
+          await freshReader.clinicSubscription.findFirst({
+            where: { clinicId: clinicAId },
+            select: { id: true, status: true },
+          });
+        assert.deepEqual(
+          subscriptionWhileSuspended,
+          subscriptionBeforeSuspension,
+        );
+        await assert.rejects(
+          prisma.clinicAccessTransition.deleteMany({
+            where: { id: suspension.id },
+          }),
+        );
+      } finally {
+        await prisma.clinicAccessTransition.create({
+          data: {
+            clinicId: clinicAId,
+            actorUserId: userAId,
+            version: accessBeforeSuspension.version + 2,
+            fromSuspended: true,
+            toSuspended: false,
+            reason: "RESOLVED",
+          },
+        });
+      }
+      const restoredOwnerRead = await supabaseA.storage
+        .from(bucket)
+        .download(storagePath);
+      assert.equal(restoredOwnerRead.error, null);
+      assert.ok(restoredOwnerRead.data);
+      assert.deepEqual(
+        await freshReader.clinicSubscription.findFirst({
+          where: { clinicId: clinicAId },
+          select: { id: true, status: true },
+        }),
+        subscriptionBeforeSuspension,
+        "Suspension and reactivation must preserve the subscription.",
+      );
 
       const revokedAt = new Date();
       const revokeResult = await prisma.clinicMembership.updateMany({

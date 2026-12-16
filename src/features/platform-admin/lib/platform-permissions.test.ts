@@ -129,3 +129,59 @@ test("only an active support agent can update tickets", () => {
     true,
   );
 });
+
+test("clinic access changes require a viewer grant in addition to the dedicated allowlist", () => {
+  assert.equal(
+    permitsPlatformOperation("operator-a", grant, "MANAGE_CLINIC_ACCESS"),
+    true,
+  );
+  assert.equal(
+    permitsPlatformOperation(
+      "operator-a",
+      { ...grant, role: "SUPPORT_AGENT" },
+      "MANAGE_CLINIC_ACCESS",
+    ),
+    false,
+  );
+  assert.equal(
+    permitsPlatformOperation("operator-b", grant, "MANAGE_CLINIC_ACCESS"),
+    false,
+  );
+  assert.equal(
+    permitsPlatformOperation(
+      "operator-a",
+      { ...grant, revokedAt: new Date() },
+      "MANAGE_CLINIC_ACCESS",
+    ),
+    false,
+  );
+});
+
+test("commercial controls require the viewer role and dedicated operator gates", () => {
+  for (const permission of [
+    "MANAGE_FEATURE_FLAGS",
+    "VIEW_PLATFORM_CAMPAIGNS",
+    "MANAGE_PLATFORM_CAMPAIGNS",
+  ] as const) {
+    assert.equal(
+      permitsPlatformOperation("operator-a", grant, permission),
+      true,
+    );
+    assert.equal(
+      permitsPlatformOperation(
+        "operator-a",
+        { ...grant, role: "SUPPORT_AGENT" },
+        permission,
+      ),
+      false,
+    );
+    assert.equal(
+      permitsPlatformOperation(
+        "operator-a",
+        { ...grant, revokedAt: new Date() },
+        permission,
+      ),
+      false,
+    );
+  }
+});

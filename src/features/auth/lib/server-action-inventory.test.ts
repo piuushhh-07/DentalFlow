@@ -131,6 +131,16 @@ const actionInventory = {
     "signOutOperator",
     "verifyOperator",
   ],
+  "src/features/platform-admin/clinic-access-actions.ts": [
+    "changeClinicAccess",
+  ],
+  "src/features/platform-admin/clinic-feature-flag-actions.ts": [
+    "changeClinicFeatureFlag",
+  ],
+  "src/features/platform-admin/platform-campaign-actions.ts": [
+    "createPlatformCampaignAction",
+    "cancelPlatformCampaignAction",
+  ],
   "src/features/platform-admin/support-actions.ts": [
     "updateSupportTicketStatus",
   ],
@@ -189,6 +199,14 @@ const nonClinicAccess = {
     "operator-logout",
   "src/features/platform-admin/support-actions.ts:updateSupportTicketStatus":
     "platform-support",
+  "src/features/platform-admin/clinic-access-actions.ts:changeClinicAccess":
+    "platform-clinic-access",
+  "src/features/platform-admin/clinic-feature-flag-actions.ts:changeClinicFeatureFlag":
+    "platform-feature-flags",
+  "src/features/platform-admin/platform-campaign-actions.ts:createPlatformCampaignAction":
+    "platform-campaigns",
+  "src/features/platform-admin/platform-campaign-actions.ts:cancelPlatformCampaignAction":
+    "platform-campaigns",
   "src/features/appointments/actions.ts:createPublicBookingRequestAction":
     "public-booking",
   "src/features/auth/password-recovery-actions.ts:requestPasswordRecovery":
@@ -274,7 +292,7 @@ test("every Server Action module is present in the inventory", () => {
 });
 
 test("all exported Server Actions match the reviewed inventory", () => {
-  assert.equal(Object.keys(actionInventory).length, 38);
+  assert.equal(Object.keys(actionInventory).length, 41);
 
   let actionCount = 0;
   for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
@@ -291,7 +309,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
     actionCount += actualNames.length;
   }
 
-  assert.equal(actionCount, 118);
+  assert.equal(actionCount, 122);
 });
 
 test("each Server Action has a guard or explicit access exception", () => {
@@ -346,6 +364,46 @@ test("each Server Action has a guard or explicit access exception", () => {
           entry.body.includes(
             "transitionSupportTicket(tx, actor.userId, parsed.data)",
           ),
+        );
+        continue;
+      }
+
+      if (classification === "platform-clinic-access") {
+        assert.ok(
+          entry.body.includes('requirePlatformAdmin("MANAGE_CLINIC_ACCESS",'),
+        );
+        assert.ok(entry.body.includes("clinicAccessOperatorIds(process.env)"));
+        assert.ok(
+          entry.body.includes(
+            "transitionClinicAccess(transaction, actor.userId",
+          ),
+        );
+        continue;
+      }
+
+      if (classification === "platform-feature-flags") {
+        assert.ok(entry.body.includes("requirePlatformAdmin("));
+        assert.ok(entry.body.includes('"MANAGE_FEATURE_FLAGS"'));
+        assert.ok(
+          entry.body.includes("clinicFeatureFlagOperatorIds(process.env)"),
+        );
+        assert.ok(
+          entry.body.includes(
+            "transitionClinicFeatureFlag(transaction, actor.userId",
+          ),
+        );
+        continue;
+      }
+
+      if (classification === "platform-campaigns") {
+        assert.ok(entry.body.includes("requirePlatformAdmin("));
+        assert.ok(entry.body.includes('"MANAGE_PLATFORM_CAMPAIGNS"'));
+        assert.ok(
+          entry.body.includes("platformCampaignOperatorIds(process.env)"),
+        );
+        assert.ok(
+          entry.body.includes("createPlatformCampaign(") ||
+            entry.body.includes("cancelPlatformCampaign("),
         );
         continue;
       }
@@ -456,11 +514,47 @@ test("each Server Action has a guard or explicit access exception", () => {
     }
   }
 
-  assert.equal(Object.keys(nonClinicAccess).length, 17);
+  assert.equal(Object.keys(nonClinicAccess).length, 21);
   for (const exceptionKey of Object.keys(nonClinicAccess)) {
     assert.ok(
       actualActionKeys.has(exceptionKey),
       `Stale access exception: ${exceptionKey}`,
+    );
+  }
+});
+
+test("suspended clinics keep billing and support recovery paths only", () => {
+  const gate = readFileSync(
+    join(process.cwd(), "src/features/auth/lib/server-auth.ts"),
+    "utf8",
+  );
+  assert.ok(gate.includes("!options.allowSuspended"));
+  assert.ok(gate.includes("isClinicSuspended"));
+
+  const recoveryRoutes = [
+    "src/app/clinic/[clinicId]/billing/page.tsx",
+    "src/app/clinic/[clinicId]/billing/history/page.tsx",
+    "src/app/clinic/[clinicId]/billing/notifications/page.tsx",
+    "src/app/clinic/[clinicId]/billing/history/[paymentId]/record/route.ts",
+    "src/app/clinic/[clinicId]/support/page.tsx",
+  ];
+  for (const route of recoveryRoutes) {
+    assert.ok(
+      readFileSync(join(process.cwd(), route), "utf8").includes(
+        "allowSuspended: true",
+      ),
+      route,
+    );
+  }
+  for (const action of [
+    "src/features/billing/actions.ts",
+    "src/features/support/actions.ts",
+  ]) {
+    assert.ok(
+      readFileSync(join(process.cwd(), action), "utf8").includes(
+        "allowSuspended: true",
+      ),
+      action,
     );
   }
 });

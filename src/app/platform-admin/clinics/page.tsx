@@ -5,6 +5,8 @@ import {
   clinicDirectoryFilters,
   clinicDirectoryHref,
 } from "@/features/platform-admin/lib/clinic-directory";
+import { ClinicAccessControl } from "@/features/platform-admin/components/clinic-access-control";
+import { ClinicFeatureFlagControl } from "@/features/platform-admin/components/clinic-feature-flag-control";
 import { loadClinicDirectory } from "@/features/platform-admin/lib/clinic-directory-loader";
 import { platformSubscriptionStates } from "@/features/platform-admin/lib/overview-repository";
 
@@ -48,6 +50,11 @@ export default async function ClinicDirectoryPage({
             >
               Clinics
             </Link>
+            {process.env.DENTALFLOW_PLATFORM_CAMPAIGNS_ENABLED === "true" && (
+              <Link className="py-3 underline" href="/platform-admin/campaigns">
+                Campaigns
+              </Link>
+            )}
           </nav>
         </div>
       </header>
@@ -109,6 +116,10 @@ export default async function ClinicDirectoryPage({
         </form>
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
           <h2 className="text-lg font-semibold">Registered clinics</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Access restrictions do not cancel subscriptions or delete clinic
+            records. Billing and support remain available while suspended.
+          </p>
           {directory.rows.length === 0 ? (
             <p className="mt-5 text-sm text-slate-600">
               No clinics match these filters.
@@ -120,12 +131,19 @@ export default async function ClinicDirectoryPage({
               role="region"
               tabIndex={0}
             >
-              <table className="w-full min-w-[440px] text-left text-sm">
+              <table className="w-full min-w-[1200px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-600">
                     <th className="px-3 py-3">Clinic</th>
                     <th className="px-3 py-3">Registered</th>
                     <th className="px-3 py-3">Stored status</th>
+                    <th className="px-3 py-3">Workspace access</th>
+                    {directory.canManageAccess && (
+                      <th className="px-3 py-3">Admin action</th>
+                    )}
+                    {directory.canManageFeatureFlags && (
+                      <th className="px-3 py-3">Optional feature rollout</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -140,6 +158,34 @@ export default async function ClinicDirectoryPage({
                       <td className="px-3 py-3">
                         {clinic.status.replaceAll("_", " ").toLowerCase()}
                       </td>
+                      <td className="px-3 py-3">
+                        <span
+                          className={
+                            clinic.suspended
+                              ? "rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800"
+                              : "rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800"
+                          }
+                        >
+                          {clinic.suspended ? "Suspended" : "Active"}
+                        </span>
+                      </td>
+                      {directory.canManageAccess && (
+                        <td className="min-w-64 px-3 py-3">
+                          <ClinicAccessControl
+                            clinicId={clinic.id}
+                            suspended={clinic.suspended}
+                            version={clinic.accessVersion}
+                          />
+                        </td>
+                      )}
+                      {directory.canManageFeatureFlags && (
+                        <td className="min-w-72 px-3 py-3">
+                          <ClinicFeatureFlagControl
+                            clinicId={clinic.id}
+                            featureFlags={clinic.featureFlags}
+                          />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

@@ -18,6 +18,7 @@ export async function createAuthorizedCancellation(
   findAppointment: (
     where: Prisma.AppointmentWhereInput,
   ) => Promise<AppointmentIdentity | null>,
+  isClinicSuspended: (clinicId: string) => Promise<boolean>,
   createRequest: (
     data: Prisma.PatientAppointmentCancellationRequestUncheckedCreateInput,
   ) => Promise<unknown>,
@@ -35,6 +36,7 @@ export async function createAuthorizedCancellation(
   });
 
   if (!appointment) return false;
+  if (await isClinicSuspended(appointment.clinicId)) return false;
 
   await createRequest({
     clinicId: appointment.clinicId,
