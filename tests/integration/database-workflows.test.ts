@@ -183,6 +183,7 @@ import {
   getClinicBillingPortalData,
   cancelClinicSubscriptionAtPeriodEnd,
   scheduleClinicPlanChange,
+  BillingCheckoutConflictError,
   BillingPlanChangeAlreadyScheduledError,
   BillingPlanChangeUnavailableError,
 } from "@/features/billing/lib/billing-repository";
@@ -627,11 +628,24 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         "accessChangedAt",
         "accessVersion",
         "createdAt",
+        "featureFlags",
         "id",
         "name",
         "status",
         "suspended",
       ]);
+      assert.deepEqual(row.featureFlags, {
+        CLINIC_SETUP_GUIDANCE: {
+          enabled: false,
+          expiresAt: null,
+          version: 0,
+        },
+        PLATFORM_CAMPAIGNS: {
+          enabled: false,
+          expiresAt: null,
+          version: 0,
+        },
+      });
       const filtered = await readClinicDirectory(
         freshReader,
         clinicDirectoryFilters({ q: clinic.name, status: "NO_SUBSCRIPTION" }),
@@ -2407,6 +2421,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             });
             process.env.RAZORPAY_KEY_ID = "rzp_test_fixture";
             process.env.RAZORPAY_KEY_SECRET = "fixture";
+            let scheduledEnd: number | null = null;
             context.mock.method(
               globalThis,
               "fetch",
@@ -2418,23 +2433,63 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
                     "/cancel",
                 );
                 assert.equal(options.method, "POST");
-                return Response.json({
-                  id: providerSubscriptionB,
-                  status: "created",
-                  current_end: null,
-                });
+                return Response.json(
+                  scheduledEnd === null
+                    ? {
+                        id: providerSubscriptionB,
+                        status: "created",
+                        current_end: null,
+                      }
+                    : {
+                        id: providerSubscriptionB,
+                        status: "active",
+                        current_end: scheduledEnd,
+                        has_scheduled_changes: true,
+                        schedule_change_at: "cycle_end",
+                        change_scheduled_at: scheduledEnd,
+                      },
+                );
               },
             );
-            await cancelClinicSubscriptionAtPeriodEnd(clinicBId);
-            const stored =
+            await assert.rejects(
+              cancelClinicSubscriptionAtPeriodEnd(clinicBId),
+              BillingCheckoutConflictError,
+            );
+            const unconfirmed =
               await freshReader.clinicSubscription.findUniqueOrThrow({
                 where: { id: subscriptionB.id },
               });
-            assert.equal(stored.cancelAtPeriodEnd, true);
+            assert.equal(unconfirmed.cancelAtPeriodEnd, false);
             assert.equal(
-              stored.status,
+              unconfirmed.status,
               BillingSubscriptionStatus.CHECKOUT_PENDING,
             );
+
+            scheduledEnd = Math.floor(Date.now() / 1000) + 86_400;
+            await prisma.clinicSubscription.update({
+              where: { id: subscriptionB.id },
+              data: { currentPeriodEnd: new Date(scheduledEnd * 1000) },
+            });
+            try {
+              assert.equal(
+                await cancelClinicSubscriptionAtPeriodEnd(clinicBId),
+                "scheduled",
+              );
+              const stored =
+                await freshReader.clinicSubscription.findUniqueOrThrow({
+                  where: { id: subscriptionB.id },
+                });
+              assert.equal(stored.cancelAtPeriodEnd, true);
+              assert.equal(
+                stored.status,
+                BillingSubscriptionStatus.CHECKOUT_PENDING,
+              );
+            } finally {
+              await prisma.clinicSubscription.update({
+                where: { id: subscriptionB.id },
+                data: { currentPeriodEnd: unconfirmed.currentPeriodEnd },
+              });
+            }
           },
         );
 
@@ -3867,63 +3922,66 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         where: { id: clinicAId },
         data: { publicBookingEnabled: true },
       });
-      const clinic = await prisma.clinic.findUniqueOrThrow({
-        where: { id: clinicAId },
-        select: { publicBookingSlug: true },
-      });
-      assert.ok(clinic.publicBookingSlug);
-      assert.ok(await getPublicBookingClinic(clinic.publicBookingSlug));
-      const previousAccess = await readClinicAccessState(
-        freshReader,
-        clinicAId,
-      );
-      await prisma.clinicAccessTransition.create({
-        data: {
-          clinicId: clinicAId,
-          actorUserId: userAId,
-          version: previousAccess.version + 1,
-          fromSuspended: previousAccess.suspended,
-          toSuspended: true,
-          reason: "POLICY",
-        },
-      });
       try {
-        assert.equal(
-          await getPublicBookingClinic(clinic.publicBookingSlug),
-          null,
-          "Suspended clinics must not be listed on public booking pages.",
+        const clinic = await prisma.clinic.findUniqueOrThrow({
+          where: { id: clinicAId },
+          select: { publicBookingSlug: true },
+        });
+        assert.ok(clinic.publicBookingSlug);
+        assert.ok(await getPublicBookingClinic(clinic.publicBookingSlug));
+        const previousAccess = await readClinicAccessState(
+          freshReader,
+          clinicAId,
         );
-        await assert.rejects(
-          createPublicAppointmentRequest(clinicAId, validPublicBookingInput),
-          ClinicAccessSuspendedError,
-        );
-        assert.equal(
-          await freshReader.appointmentRequest.count({
-            where: {
-              clinicId: clinicAId,
-              phoneNumber: publicBookingInput.phoneNumber,
-            },
-          }),
-          0,
-          "Suspended public booking must not create a request.",
-        );
-      } finally {
         await prisma.clinicAccessTransition.create({
           data: {
             clinicId: clinicAId,
             actorUserId: userAId,
-            version: previousAccess.version + 2,
-            fromSuspended: true,
-            toSuspended: false,
-            reason: "RESOLVED",
+            version: previousAccess.version + 1,
+            fromSuspended: previousAccess.suspended,
+            toSuspended: true,
+            reason: "POLICY",
           },
         });
+        try {
+          assert.equal(
+            await getPublicBookingClinic(clinic.publicBookingSlug),
+            null,
+            "Suspended clinics must not be listed on public booking pages.",
+          );
+          await assert.rejects(
+            createPublicAppointmentRequest(clinicAId, validPublicBookingInput),
+            ClinicAccessSuspendedError,
+          );
+          assert.equal(
+            await freshReader.appointmentRequest.count({
+              where: {
+                clinicId: clinicAId,
+                phoneNumber: publicBookingInput.phoneNumber,
+              },
+            }),
+            0,
+            "Suspended public booking must not create a request.",
+          );
+        } finally {
+          await prisma.clinicAccessTransition.create({
+            data: {
+              clinicId: clinicAId,
+              actorUserId: userAId,
+              version: previousAccess.version + 2,
+              fromSuspended: true,
+              toSuspended: false,
+              reason: "RESOLVED",
+            },
+          });
+        }
+        assert.ok(await getPublicBookingClinic(clinic.publicBookingSlug));
+      } finally {
         await prisma.clinic.update({
           where: { id: clinicAId },
           data: { publicBookingEnabled: false },
         });
       }
-      assert.ok(await getPublicBookingClinic(clinic.publicBookingSlug));
       await assert.rejects(
         createPublicAppointmentRequest(clinicAId, publicBookingInput),
         AppointmentResourceNotFoundError,
