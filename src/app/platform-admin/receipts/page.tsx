@@ -167,9 +167,10 @@ export default async function PlatformReceiptsPage() {
           </section>
         )}
         <p className="mt-6 text-sm leading-6 text-slate-600">
-          Aggregate revenue is not verified against the payment provider. This is not settled or net
-          revenue, MRR, ARR, profit, or a tax report. Refunds, fees, test-mode
-          separation and provider reconciliation are not included.
+          Aggregate revenue is not verified against the payment provider. This
+          is not settled or net revenue, MRR, ARR, profit, or a tax report.
+          Refunds, fees, test-mode separation and provider reconciliation are
+          not included.
         </p>
         <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
           <h2 className="text-xl font-semibold">
