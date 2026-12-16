@@ -3,8 +3,13 @@ import "server-only";
 import { notFound } from "next/navigation";
 
 import { prisma } from "@/lib/db/prisma";
+import { fetchRazorpayTestPayment } from "@/features/billing/lib/razorpay-client";
 
 import { readLifecycleAnalytics } from "./lifecycle-analytics";
+import {
+  providerCheckEnabled,
+  readProviderPaymentCheck,
+} from "./provider-payment-check";
 import { readBillingReconciliation } from "./billing-reconciliation";
 import { readRecordedReceipts, receiptOperatorIds } from "./recorded-receipts";
 import { readRecurringEstimates } from "./recurring-estimates";
@@ -26,5 +31,12 @@ export async function loadRecordedReceipts() {
       return null;
     }),
   ]);
-  return { ...receipts, estimates, lifecycle, reconciliation };
+  const providerCheck = providerCheckEnabled(process.env)
+    ? await readProviderPaymentCheck(
+        prisma,
+        fetchRazorpayTestPayment,
+        asOf,
+      ).catch(() => null)
+    : null;
+  return { ...receipts, estimates, lifecycle, reconciliation, providerCheck };
 }
