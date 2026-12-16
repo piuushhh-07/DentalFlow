@@ -2468,7 +2468,10 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             scheduledEnd = Math.floor(Date.now() / 1000) + 86_400;
             await prisma.clinicSubscription.update({
               where: { id: subscriptionB.id },
-              data: { currentPeriodEnd: new Date(scheduledEnd * 1000) },
+              data: {
+                currentPeriodStart: new Date((scheduledEnd - 86_400) * 1000),
+                currentPeriodEnd: new Date(scheduledEnd * 1000),
+              },
             });
             try {
               assert.equal(
@@ -2487,7 +2490,10 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             } finally {
               await prisma.clinicSubscription.update({
                 where: { id: subscriptionB.id },
-                data: { currentPeriodEnd: unconfirmed.currentPeriodEnd },
+                data: {
+                  currentPeriodStart: unconfirmed.currentPeriodStart,
+                  currentPeriodEnd: unconfirmed.currentPeriodEnd,
+                },
               });
             }
           },

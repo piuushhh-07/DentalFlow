@@ -14,5 +14,5 @@ export function platformCampaignOperatorIds(env: OperatorEnvironment) {
   ) {
     return [];
   }
-  return [...new Set(configured)];
+  return Array.from(new Set(configured));
 }

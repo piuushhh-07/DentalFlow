@@ -104,7 +104,7 @@ export function clinicFeatureFlagOperatorIds(env: OperatorEnvironment) {
   ) {
     return [];
   }
-  return [...new Set(configured)];
+  return Array.from(new Set(configured));
 }
 
 type ClinicFeatureFlagTransaction = Pick<
