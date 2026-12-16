@@ -137,6 +137,10 @@ const actionInventory = {
   "src/features/platform-admin/clinic-feature-flag-actions.ts": [
     "changeClinicFeatureFlag",
   ],
+  "src/features/platform-admin/coupon-draft-actions.ts": [
+    "saveCouponDraftAction",
+    "retireCouponDraftAction",
+  ],
   "src/features/platform-admin/platform-campaign-actions.ts": [
     "createPlatformCampaignAction",
     "cancelPlatformCampaignAction",
@@ -203,6 +207,10 @@ const nonClinicAccess = {
     "platform-clinic-access",
   "src/features/platform-admin/clinic-feature-flag-actions.ts:changeClinicFeatureFlag":
     "platform-feature-flags",
+  "src/features/platform-admin/coupon-draft-actions.ts:saveCouponDraftAction":
+    "platform-coupon-drafts",
+  "src/features/platform-admin/coupon-draft-actions.ts:retireCouponDraftAction":
+    "platform-coupon-drafts",
   "src/features/platform-admin/platform-campaign-actions.ts:createPlatformCampaignAction":
     "platform-campaigns",
   "src/features/platform-admin/platform-campaign-actions.ts:cancelPlatformCampaignAction":
@@ -292,7 +300,7 @@ test("every Server Action module is present in the inventory", () => {
 });
 
 test("all exported Server Actions match the reviewed inventory", () => {
-  assert.equal(Object.keys(actionInventory).length, 41);
+  assert.equal(Object.keys(actionInventory).length, 42);
 
   let actionCount = 0;
   for (const [relativePath, expectedNames] of Object.entries(actionInventory)) {
@@ -309,7 +317,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
     actionCount += actualNames.length;
   }
 
-  assert.equal(actionCount, 122);
+  assert.equal(actionCount, 124);
 });
 
 test("each Server Action has a guard or explicit access exception", () => {
@@ -391,6 +399,18 @@ test("each Server Action has a guard or explicit access exception", () => {
           entry.body.includes(
             "transitionClinicFeatureFlag(transaction, actor.userId",
           ),
+        );
+        continue;
+      }
+
+      if (classification === "platform-coupon-drafts") {
+        assert.ok(entry.body.includes("requirePlatformAdmin("));
+        assert.ok(entry.body.includes('"MANAGE_PLATFORM_CAMPAIGNS"'));
+        assert.ok(entry.body.includes("couponDraftOperatorIds(process.env)"));
+        assert.ok(entry.body.includes("prisma.$transaction("));
+        assert.ok(
+          entry.body.includes("createCouponDraft(") ||
+            entry.body.includes("retireCouponDraft("),
         );
         continue;
       }
@@ -514,7 +534,7 @@ test("each Server Action has a guard or explicit access exception", () => {
     }
   }
 
-  assert.equal(Object.keys(nonClinicAccess).length, 21);
+  assert.equal(Object.keys(nonClinicAccess).length, 23);
   for (const exceptionKey of Object.keys(nonClinicAccess)) {
     assert.ok(
       actualActionKeys.has(exceptionKey),
