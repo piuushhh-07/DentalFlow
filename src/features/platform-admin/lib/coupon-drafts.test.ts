@@ -55,7 +55,10 @@ test("draft creation records canonical code, immutable policy and actor", async 
 });
 
 test("duplicate and retired codes cannot be reused; revoked operators cannot write", async () => {
-  for (const previous of [stored, { ...stored, state: "RETIRED", version: 2 }]) {
+  for (const previous of [
+    stored,
+    { ...stored, state: "RETIRED", version: 2 },
+  ]) {
     const h = harness(previous);
     assert.equal(
       await createCouponDraft(h.tx, actor, policy, now),

@@ -27,7 +27,11 @@ async function lockCouponCode(tx: DraftTransaction, code: string) {
 
 const retireInput = z
   .object({
-    code: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9-]{2,31}$/),
+    code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9][A-Z0-9-]{2,31}$/),
     expectedVersion: z.literal(1),
     confirmed: z.literal(true),
   })
