@@ -28,6 +28,7 @@ import {
   RazorpayRequestError,
   scheduleRazorpayPlanChange,
 } from "@/features/billing/lib/razorpay-client";
+import { redeemPlatformCoupon } from "@/features/platform-admin/lib/coupon-drafts";
 
 export class BillingPlanUnavailableError extends Error {}
 export class BillingSubscriptionAlreadyExistsError extends Error {}
@@ -247,6 +248,7 @@ export async function startClinicSubscriptionCheckout(
   clinicId: string,
   planVersionId: string,
   trial?: { ownerId: string; consent: TrialConsent },
+  coupon?: { code: string; ownerId: string },
 ): Promise<{ checkoutUrl: string }> {
   const now = new Date();
   if (trial && !isAutoPayTrialEnabled()) {
@@ -287,6 +289,29 @@ export async function startClinicSubscriptionCheckout(
       ))
   ) {
     throw new BillingTrialUnavailableError();
+  }
+
+  let couponOfferId: string | undefined;
+  if (coupon) {
+    if (
+      !isStagingBillingTarget(process.env) ||
+      !process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test_")
+    ) {
+      throw new BillingCheckoutUnavailableError();
+    }
+    const activeCoupon = await prisma.platformCoupon.findFirst({
+      where: {
+        code: coupon.code.trim().toUpperCase(),
+        state: "ACTIVE",
+        startsAt: { lte: now },
+        endsAt: { gt: now },
+      },
+      select: { providerOfferId: true, planCodes: true, percent: true },
+    });
+    if (!activeCoupon?.planCodes.includes(plan.code)) {
+      throw new BillingPlanUnavailableError();
+    }
+    couponOfferId = activeCoupon.providerOfferId;
   }
 
   let reservation: {
@@ -587,6 +612,7 @@ export async function startClinicSubscriptionCheckout(
           clinicId,
           planCode: plan.code,
           planVersion: plan.version,
+          offerId: couponOfferId,
         })
       : await findRazorpaySubscriptionByLocalId({
           localSubscriptionId: subscriptionId,
@@ -599,6 +625,31 @@ export async function startClinicSubscriptionCheckout(
       // A missing list result is not proof that a timed-out create failed.
       // Keep the reservation and attempt marker so a later retry can reconcile.
       throw new BillingCheckoutConflictError();
+    }
+
+    if (coupon) {
+      const redemption = await prisma.$transaction((transaction) =>
+        redeemPlatformCoupon(
+          transaction,
+          {
+            code: coupon.code,
+            clinicId,
+            ownerUserId: coupon.ownerId,
+            subscriptionId,
+            redemptionKey: `coupon:${clinicId}:${subscriptionId}:${coupon.code.trim().toUpperCase()}`,
+            planCode: plan.code,
+            originalMinor: plan.amountMinor,
+          },
+          now,
+        ),
+      );
+      if (
+        redemption !== "redeemed" &&
+        redemption !== "already-redeemed" &&
+        redemption !== "already-used"
+      ) {
+        throw new BillingCheckoutConflictError();
+      }
     }
 
     const updated = await prisma.clinicSubscription.updateMany({

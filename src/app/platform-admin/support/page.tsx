@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 
-import { updateSupportTicketStatus } from "@/features/platform-admin/support-actions";
+import {
+  addSupportTicketReply,
+  updateSupportTicketStatus,
+} from "@/features/platform-admin/support-actions";
 import { nextSupportStatus } from "@/features/platform-admin/lib/support-transition";
 import { loadSupportQueue } from "@/features/platform-admin/lib/support-queue-loader";
 
@@ -33,6 +36,7 @@ export default async function SupportQueuePage({
     denied: "Support access has been revoked.",
     invalid: "Invalid status transition.",
     unavailable: "Ticket update unavailable. Review the current status.",
+    "reply-added": "Support reply recorded.",
   };
   const result = values.result;
   const message =
@@ -153,6 +157,47 @@ export default async function SupportQueuePage({
                       </ol>
                     </details>
                   )}
+                  {row.replies.length > 0 && (
+                    <details>
+                      <summary className="cursor-pointer font-medium">
+                        Audited operator replies
+                      </summary>
+                      <ol className="mt-2 space-y-3 border-l pl-3 text-xs">
+                        {row.replies.map((reply) => (
+                          <li key={reply.id}>
+                            <p className="whitespace-pre-wrap break-words">
+                              {reply.body}
+                            </p>
+                            <p className="mt-1 text-slate-600">
+                              {dateFormat.format(reply.createdAt)} IST ·{" "}
+                              {reply.actorUserId}
+                            </p>
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  )}
+                  {canWrite && row.status !== "CLOSED" && (
+                    <form action={addSupportTicketReply} className="grid gap-2">
+                      <input type="hidden" name="ticketId" value={row.id} />
+                      <label className="grid gap-1">
+                        <span className="font-medium">Operator reply</span>
+                        <textarea
+                          name="body"
+                          required
+                          maxLength={4000}
+                          rows={3}
+                          className="rounded-md border border-slate-300 px-3 py-2"
+                        />
+                      </label>
+                      <button
+                        type="submit"
+                        className="min-h-11 rounded-md bg-slate-900 px-3 text-white"
+                      >
+                        Record audited reply
+                      </button>
+                    </form>
+                  )}
                   {canWrite && nextSupportStatus(row.status) && (
                     <form action={updateSupportTicketStatus}>
                       <input type="hidden" name="ticketId" value={row.id} />
@@ -181,8 +226,8 @@ export default async function SupportQueuePage({
           )}
           <p className="mt-4 text-sm text-slate-600">
             {canWrite
-              ? "Status changes are audited. Customer replies are not available."
-              : "Status changes are disabled. Customer replies are not available."}
+              ? "Status changes and operator replies are append-only and audited."
+              : "Status changes and replies are disabled."}
           </p>
         </section>
       </div>

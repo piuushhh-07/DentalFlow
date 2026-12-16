@@ -61,6 +61,16 @@ export async function readSupportQueue(
           createdAt: true,
         },
       },
+      replies: {
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: 20,
+        select: {
+          id: true,
+          actorUserId: true,
+          body: true,
+          createdAt: true,
+        },
+      },
     },
   });
 }

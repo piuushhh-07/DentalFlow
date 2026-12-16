@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "@/features/billing/lib/billing-commercial-plans";
 
 import {
+  activateCouponDraftAction,
   retireCouponDraftAction,
   saveCouponDraftAction,
 } from "../coupon-draft-actions";
@@ -52,6 +53,41 @@ function RetireDraft({ draft }: { draft: Draft }) {
   );
 }
 
+function ActivateDraft({ draft }: { draft: Draft }) {
+  const [state, action, pending] = useActionState(
+    activateCouponDraftAction,
+    initial,
+  );
+  return (
+    <form action={action} className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]">
+      <input type="hidden" name="code" value={draft.code} />
+      <label className="grid gap-1 text-sm">
+        Verified Razorpay Test offer ID
+        <input
+          className={field}
+          name="providerOfferId"
+          pattern="offer_[A-Za-z0-9]+"
+          placeholder="offer_xxxxxxxxx"
+          required
+        />
+      </label>
+      <label className="flex items-end gap-2 pb-2 text-sm">
+        <input type="checkbox" name="confirmed" value="true" required />
+        Confirm staging activation
+      </label>
+      <button
+        className="rounded-lg border border-teal-300 px-3 py-2 text-teal-900"
+        disabled={pending}
+      >
+        {pending ? "Verifying…" : "Activate in Test Mode"}
+      </button>
+      <p role="status" className="text-sm">
+        {state.message}
+      </p>
+    </form>
+  );
+}
+
 export function CouponDraftManager({
   drafts,
   today,
@@ -59,7 +95,10 @@ export function CouponDraftManager({
   drafts: Draft[];
   today: string;
 }) {
-  const [state, action, pending] = useActionState(saveCouponDraftAction, initial);
+  const [state, action, pending] = useActionState(
+    saveCouponDraftAction,
+    initial,
+  );
   return (
     <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
       <h2 className="text-lg font-semibold">Saved coupon drafts</h2>
@@ -164,13 +203,20 @@ export function CouponDraftManager({
             </p>
             <p className="text-sm">
               Limit: {draft.maxRedemptions} ·{" "}
-              {draft.firstSubscriptionOnly ? "First subscription" : "Any history"}
+              {draft.firstSubscriptionOnly
+                ? "First subscription"
+                : "Any history"}
             </p>
             {draft.state === "DRAFT" &&
               !drafts.some(
                 (entry) =>
                   entry.code === draft.code && entry.version > draft.version,
-              ) && <RetireDraft draft={draft} />}
+              ) && (
+                <>
+                  <ActivateDraft draft={draft} />
+                  <RetireDraft draft={draft} />
+                </>
+              )}
           </li>
         ))}
       </ul>

@@ -91,6 +91,34 @@ export async function fetchRazorpayTestPlan(planId: string) {
   return razorpayRequest("plans/" + planId, "GET");
 }
 
+export async function fetchRazorpayTestOffer(offerId: string) {
+  if (
+    !process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test_") ||
+    !/^offer_[A-Za-z0-9]+$/.test(offerId)
+  ) {
+    throw new Error("Invalid Test Mode offer reference.");
+  }
+  const result = await razorpayRequest("offers/" + offerId, "GET");
+  const parsed = z
+    .object({
+      id: z.string().min(1),
+      type: z.string().min(1),
+      status: z.string().min(1),
+      amount: z.number().int().nullable().optional(),
+      percentage: z.number().min(0).nullable().optional(),
+    })
+    .passthrough()
+    .safeParse(result);
+  if (
+    !parsed.success ||
+    parsed.data.id !== offerId ||
+    parsed.data.status !== "active"
+  ) {
+    throw new Error("The provider did not verify an active offer.");
+  }
+  return parsed.data;
+}
+
 export async function fetchRazorpayTestPayment(paymentId: string) {
   if (
     !process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test_") ||
@@ -158,6 +186,7 @@ export async function createRazorpaySubscription(input: {
   clinicId: string;
   planCode: string;
   planVersion: number;
+  offerId?: string;
 }) {
   const nowSeconds = Math.floor(Date.now() / 1000);
   const schedule = trialScheduleSeconds(input);
@@ -168,6 +197,7 @@ export async function createRazorpaySubscription(input: {
     plan_id: input.planId,
     total_count: input.totalBillingCycles,
     quantity: 1,
+    ...(input.offerId ? { offer_id: input.offerId } : {}),
     customer_notify: false,
     ...(schedule ?? { expire_by: nowSeconds + 24 * 60 * 60 }),
     notes: {

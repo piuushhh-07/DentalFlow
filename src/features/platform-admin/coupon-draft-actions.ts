@@ -3,9 +3,14 @@
 import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/db/prisma";
+import { fetchRazorpayTestOffer } from "@/features/billing/lib/razorpay-client";
 
 import { couponDraftOperatorIds } from "./lib/coupon-draft-authorization";
-import { createCouponDraft, retireCouponDraft } from "./lib/coupon-drafts";
+import {
+  activateCouponDraft,
+  createCouponDraft,
+  retireCouponDraft,
+} from "./lib/coupon-drafts";
 import { requirePlatformAdmin } from "./lib/server-auth";
 
 export type CouponDraftActionState = { message: string; ok: boolean };
@@ -37,7 +42,10 @@ export async function saveCouponDraftAction(
     operatorIds,
   );
   if (formData.get("confirmed") !== "true") {
-    return { ok: false, message: "Confirm that this is a non-redeemable draft." };
+    return {
+      ok: false,
+      message: "Confirm that this is a non-redeemable draft.",
+    };
   }
   try {
     const result = await prisma.$transaction((transaction) =>
@@ -63,7 +71,10 @@ export async function saveCouponDraftAction(
           : "Draft rejected. Check the rules and your operator access.",
     };
   } catch {
-    return { ok: false, message: "Could not save the draft. Refresh and retry." };
+    return {
+      ok: false,
+      message: "Could not save the draft. Refresh and retry.",
+    };
   }
 }
 
@@ -91,6 +102,77 @@ export async function retireCouponDraftAction(
     }
     return { ok: false, message: "Retirement rejected. Refresh and confirm." };
   } catch {
-    return { ok: false, message: "Could not retire the draft. Refresh and retry." };
+    return {
+      ok: false,
+      message: "Could not retire the draft. Refresh and retry.",
+    };
+  }
+}
+
+export async function activateCouponDraftAction(
+  _previous: CouponDraftActionState,
+  formData: FormData,
+): Promise<CouponDraftActionState> {
+  void _previous;
+  const operatorIds = couponDraftOperatorIds(process.env);
+  const actor = await requirePlatformAdmin(
+    "MANAGE_PLATFORM_CAMPAIGNS",
+    operatorIds,
+  );
+  const code = formData.get("code");
+  const providerOfferId =
+    typeof formData.get("providerOfferId") === "string"
+      ? String(formData.get("providerOfferId")).trim()
+      : "";
+  if (
+    formData.get("confirmed") !== "true" ||
+    typeof code !== "string" ||
+    !/^offer_[A-Za-z0-9]+$/.test(providerOfferId)
+  ) {
+    return {
+      ok: false,
+      message: "Confirm activation and provide a Test Mode offer ID.",
+    };
+  }
+
+  try {
+    const draft = await prisma.platformCouponDraft.findFirst({
+      where: { code: code.trim().toUpperCase(), state: "DRAFT" },
+      orderBy: { version: "desc" },
+      select: { percent: true, endsAt: true },
+    });
+    if (!draft || draft.endsAt <= new Date()) {
+      return { ok: false, message: "The draft is missing or expired." };
+    }
+    const providerOffer = await fetchRazorpayTestOffer(providerOfferId);
+    if (
+      providerOffer.percentage == null ||
+      Number(providerOffer.percentage) !== draft.percent
+    ) {
+      return {
+        ok: false,
+        message: "The provider offer does not match the draft discount.",
+      };
+    }
+    const result = await prisma.$transaction((transaction) =>
+      activateCouponDraft(transaction, actor.userId, {
+        code,
+        providerOfferId,
+        confirmed: true,
+      }),
+    );
+    if (result === "activated") {
+      revalidatePath("/platform-admin/campaigns");
+      return {
+        ok: true,
+        message: "Test coupon activated; live checkout remains disabled.",
+      };
+    }
+    return { ok: false, message: "Activation rejected. Refresh and retry." };
+  } catch {
+    return {
+      ok: false,
+      message: "Could not verify the provider offer. No coupon was activated.",
+    };
   }
 }

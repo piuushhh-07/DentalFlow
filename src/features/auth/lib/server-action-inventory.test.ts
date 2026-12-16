@@ -138,6 +138,7 @@ const actionInventory = {
     "changeClinicFeatureFlag",
   ],
   "src/features/platform-admin/coupon-draft-actions.ts": [
+    "activateCouponDraftAction",
     "saveCouponDraftAction",
     "retireCouponDraftAction",
   ],
@@ -147,6 +148,7 @@ const actionInventory = {
   ],
   "src/features/platform-admin/support-actions.ts": [
     "updateSupportTicketStatus",
+    "addSupportTicketReply",
   ],
   "src/features/support/actions.ts": ["submitSupportTicket"],
   "src/features/team/actions.ts": [
@@ -203,6 +205,10 @@ const nonClinicAccess = {
     "operator-logout",
   "src/features/platform-admin/support-actions.ts:updateSupportTicketStatus":
     "platform-support",
+  "src/features/platform-admin/support-actions.ts:addSupportTicketReply":
+    "platform-support",
+  "src/features/platform-admin/coupon-draft-actions.ts:activateCouponDraftAction":
+    "platform-coupon-drafts",
   "src/features/platform-admin/clinic-access-actions.ts:changeClinicAccess":
     "platform-clinic-access",
   "src/features/platform-admin/clinic-feature-flag-actions.ts:changeClinicFeatureFlag":
@@ -317,7 +323,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
     actionCount += actualNames.length;
   }
 
-  assert.equal(actionCount, 124);
+  assert.equal(actionCount, 126);
 });
 
 test("each Server Action has a guard or explicit access exception", () => {
@@ -371,7 +377,7 @@ test("each Server Action has a guard or explicit access exception", () => {
         assert.ok(
           entry.body.includes(
             "transitionSupportTicket(tx, actor.userId, parsed.data)",
-          ),
+          ) || entry.body.includes("supportTicketReply.create"),
         );
         continue;
       }
@@ -410,7 +416,8 @@ test("each Server Action has a guard or explicit access exception", () => {
         assert.ok(entry.body.includes("prisma.$transaction("));
         assert.ok(
           entry.body.includes("createCouponDraft(") ||
-            entry.body.includes("retireCouponDraft("),
+            entry.body.includes("retireCouponDraft(") ||
+            entry.body.includes("activateCouponDraft("),
         );
         continue;
       }
@@ -534,7 +541,7 @@ test("each Server Action has a guard or explicit access exception", () => {
     }
   }
 
-  assert.equal(Object.keys(nonClinicAccess).length, 23);
+  assert.equal(Object.keys(nonClinicAccess).length, 25);
   for (const exceptionKey of Object.keys(nonClinicAccess)) {
     assert.ok(
       actualActionKeys.has(exceptionKey),

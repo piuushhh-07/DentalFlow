@@ -412,6 +412,7 @@ export function BillingPortal({
   const [confirmCancellation, setConfirmCancellation] = useState(false);
   const [trialConsent, setTrialConsent] = useState<TrialConsent | null>(null);
   const [accepted, setAccepted] = useState(false);
+  const [couponCode, setCouponCode] = useState("");
 
   const [interval, setInterval] = useState<BillingPlan["interval"]>(
     subscription?.planVersion.interval ?? "MONTH",
@@ -503,7 +504,11 @@ export function BillingPortal({
     setError(null);
     setNotice(null);
     try {
-      const result = await startBillingTrialAction(clinicId, consent);
+      const result = await startBillingTrialAction(
+        clinicId,
+        consent,
+        couponCode.trim() || undefined,
+      );
       if (result.error) setError(result.error);
       else {
         setTrialConsent(null);
@@ -524,7 +529,11 @@ export function BillingPortal({
     setNotice(null);
     setError(null);
     try {
-      const result = await startBillingCheckoutAction(clinicId, planVersionId);
+      const result = await startBillingCheckoutAction(
+        clinicId,
+        planVersionId,
+        couponCode.trim() || undefined,
+      );
       if (!result.error) router.refresh();
       setError(result.error ?? null);
       setNotice(result.success ?? null);
@@ -996,6 +1005,21 @@ export function BillingPortal({
                   </button>
                 ))}
               </div>
+            )}
+            {canStart && checkoutAvailable && (
+              <label className="grid min-w-52 gap-1 text-sm text-slate-700">
+                Promotion or coupon code
+                <input
+                  className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-slate-900"
+                  value={couponCode}
+                  onChange={(event) =>
+                    setCouponCode(event.target.value.toUpperCase())
+                  }
+                  maxLength={32}
+                  autoComplete="off"
+                  placeholder="Optional"
+                />
+              </label>
             )}
           </div>
           {cards.length === 0 ? (

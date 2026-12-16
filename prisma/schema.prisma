@@ -2422,6 +2422,48 @@ model PlatformCouponDraft {
   @@map("platform_coupon_drafts")
 }
 
+model PlatformCoupon {
+  id                    String   @id @default(uuid()) @db.Uuid
+  code                  String   @db.VarChar(32)
+  version               Int
+  actorUserId           String   @db.Uuid
+  planCodes             String[]
+  percent               Int
+  startsAt              DateTime @db.Timestamptz(6)
+  endsAt                DateTime @db.Timestamptz(6)
+  maxRedemptions        Int
+  firstSubscriptionOnly Boolean
+  providerOfferId       String   @db.VarChar(64)
+  state                 String   @db.VarChar(16)
+  createdAt             DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([code, version], map: "platform_coupon_version_key")
+  @@index([state, startsAt, endsAt], map: "platform_coupon_visibility_idx")
+  @@map("platform_coupons")
+}
+
+model PlatformCouponRedemption {
+  id              String   @id @default(uuid()) @db.Uuid
+  couponCode      String   @db.VarChar(32)
+  clinicId        String   @db.Uuid
+  ownerUserId     String   @db.Uuid
+  subscriptionId  String?  @db.Uuid
+  redemptionKey   String   @db.VarChar(64)
+  planCode        String   @db.VarChar(64)
+  originalMinor   Int
+  discountMinor   Int
+  providerOfferId String   @db.VarChar(64)
+  status          String   @db.VarChar(16)
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  redeemedAt      DateTime? @db.Timestamptz(6)
+
+  @@unique([couponCode, clinicId], map: "platform_coupon_clinic_once_key")
+  @@unique([redemptionKey], map: "platform_coupon_redemption_key")
+  @@index([couponCode, status, createdAt], map: "platform_coupon_redemption_coupon_idx")
+  @@index([clinicId, createdAt], map: "platform_coupon_redemption_clinic_idx")
+  @@map("platform_coupon_redemptions")
+}
+
 enum SupportTicketCategory {
   ACCOUNT
   SUBSCRIPTION
@@ -2453,6 +2495,7 @@ model SupportTicket {
   requester       ClinicMembership      @relation(fields: [requesterUserId, clinicId], references: [userId, clinicId], onDelete: Restrict, map: "support_ticket_requester_fk")
 
   transitions SupportTicketTransition[]
+  replies SupportTicketReply[]
 
   @@index([clinicId, createdAt, id], map: "support_ticket_clinic_time_idx")
   @@index([requesterUserId, clinicId], map: "support_ticket_requester_idx")
@@ -2472,6 +2515,19 @@ model SupportTicketTransition {
 
   @@index([ticketId, createdAt], map: "support_transition_ticket_time_idx")
   @@map("support_ticket_transitions")
+}
+
+model SupportTicketReply {
+  id          String       @id @default(uuid()) @db.Uuid
+  ticketId    String       @db.Uuid
+  clinicId    String       @db.Uuid
+  actorUserId String       @db.Uuid
+  body        String       @db.VarChar(4000)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, createdAt], map: "support_reply_ticket_time_idx")
+  @@map("support_ticket_replies")
 }
 
 

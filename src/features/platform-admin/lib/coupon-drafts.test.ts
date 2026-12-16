@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createCouponDraft, retireCouponDraft } from "./coupon-drafts";
+import {
+  activateCouponDraft,
+  createCouponDraft,
+  redeemPlatformCoupon,
+  retireCouponDraft,
+} from "./coupon-drafts";
 
 const actor = "10000000-0000-4000-8000-000000000001";
 const now = new Date("2026-12-16T00:00:00Z");
@@ -98,4 +103,77 @@ test("retirement is confirmed, versioned and append-only", async () => {
   const denied = harness(stored, false);
   assert.equal(await retireCouponDraft(denied.tx, actor, input), "denied");
   assert.equal(denied.writes.length, 0);
+});
+
+test("provider-backed coupon activation creates one active test coupon", async () => {
+  const writes: unknown[] = [];
+  const tx = {
+    $queryRaw: async (strings: TemplateStringsArray) =>
+      strings.join("").includes("platform_operator_grants")
+        ? [{ userId: actor }]
+        : [],
+    platformCouponDraft: {
+      findFirst: async () => stored,
+    },
+    platformCoupon: {
+      findFirst: async () => null,
+      create: async (input: unknown) => {
+        writes.push(input);
+        return { id: "coupon" };
+      },
+    },
+  } as unknown as Parameters<typeof activateCouponDraft>[0];
+
+  assert.equal(
+    await activateCouponDraft(
+      tx,
+      actor,
+      { code: stored.code, providerOfferId: "offer_test123", confirmed: true },
+      now,
+    ),
+    "activated",
+  );
+  assert.equal(writes.length, 1);
+});
+
+test("coupon redemption is transactional, duplicate-safe and percentage bounded", async () => {
+  const writes: unknown[] = [];
+  const tx = {
+    $queryRaw: async () => [],
+    platformCoupon: {
+      findFirst: async () => ({
+        code: "LAUNCH-10",
+        state: "ACTIVE",
+        planCodes: ["STARTER_MONTHLY"],
+        percent: 10,
+        startsAt: now,
+        endsAt: new Date(+now + 86400000),
+        maxRedemptions: 100,
+        firstSubscriptionOnly: false,
+        providerOfferId: "offer_test123",
+      }),
+    },
+    platformCouponRedemption: {
+      findUnique: async () => null,
+      count: async () => 0,
+      create: async (input: unknown) => {
+        writes.push(input);
+        return { id: "redemption" };
+      },
+    },
+  } as unknown as Parameters<typeof redeemPlatformCoupon>[0];
+
+  assert.equal(
+    await redeemPlatformCoupon(tx, {
+      code: "LAUNCH-10",
+      clinicId: "20000000-0000-4000-8000-000000000001",
+      ownerUserId: actor,
+      subscriptionId: "30000000-0000-4000-8000-000000000001",
+      redemptionKey: "coupon-fixture",
+      planCode: "STARTER_MONTHLY",
+      originalMinor: 49900,
+    }),
+    "redeemed",
+  );
+  assert.equal(writes.length, 1);
 });
