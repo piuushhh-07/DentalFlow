@@ -4,7 +4,7 @@ import { DENTALFLOW_COMMERCIAL_PLANS } from "./billing-commercial-plans";
 
 const planCodes = DENTALFLOW_COMMERCIAL_PLANS.map((plan) => plan.code);
 
-const policySchema = z
+export const couponPolicySchema = z
   .object({
     code: z
       .string()
@@ -40,7 +40,7 @@ const contextSchema = z
 // A future redemption service must derive counts and history transactionally,
 // bind a provider-confirmed price, and preserve existing mandate terms.
 export function previewCoupon(policyInput: unknown, contextInput: unknown) {
-  const policy = policySchema.safeParse(policyInput);
+  const policy = couponPolicySchema.safeParse(policyInput);
   const context = contextSchema.safeParse(contextInput);
   if (!policy.success || !context.success)
     return { status: "invalid" } as const;
