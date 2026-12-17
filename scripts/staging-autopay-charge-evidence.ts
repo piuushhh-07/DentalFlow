@@ -6,6 +6,7 @@ import { isStagingWebhookTarget } from "../src/features/billing/lib/staging-webh
 import {
   matchesCapturedCharge,
   verifyChargePeriod,
+  verifyProviderCapturedCharge,
 } from "./staging-charge-evidence";
 
 function required(key: string) {
@@ -98,11 +99,7 @@ async function main() {
       const captured = await provider(
         "payments/" + encodeURIComponent(payment.providerPaymentId),
       );
-      assert.equal(captured.id, payment.providerPaymentId);
-      assert.equal(captured.status, "captured");
-      assert.equal(captured.amount, payment.amountMinor);
-      assert.equal(captured.currency, payment.currency);
-      assert.equal(captured.captured, true);
+      verifyProviderCapturedCharge(payment, captured);
       const events = await db.billingWebhookEvent.findMany({
         where: {
           status: "PROCESSED",
