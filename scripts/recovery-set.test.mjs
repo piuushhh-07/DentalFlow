@@ -130,3 +130,16 @@ test("refuses symbolic links and shared file inodes", async (t) => {
   await symlink(join(root, "other"), dump);
   rejected(run());
 });
+
+test("recovery bundle rejects untracked root files and directories", async (t) => {
+  const { run, root, receipt } = await fixture(t);
+  const extra = join(root, "untracked.txt");
+  await writeFile(extra, "synthetic extra data");
+  rejected(run());
+  rejected(run(undefined, receipt));
+  await rm(extra);
+  await mkdir(extra);
+  rejected(run());
+  await rm(extra, { recursive: true });
+  assert.equal(run(undefined, receipt).status, 0);
+});
