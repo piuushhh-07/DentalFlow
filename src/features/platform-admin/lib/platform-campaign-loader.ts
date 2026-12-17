@@ -12,9 +12,14 @@ import { requirePlatformAdmin } from "./server-auth";
 export async function loadPlatformCampaigns() {
   const operatorIds = platformCampaignOperatorIds(process.env);
   if (operatorIds.length === 0) notFound();
-  const actor = await requirePlatformAdmin("VIEW_PLATFORM_CAMPAIGNS", operatorIds);
+  const actor = await requirePlatformAdmin(
+    "VIEW_PLATFORM_CAMPAIGNS",
+    operatorIds,
+  );
   const campaigns = await readPlatformCampaignHistory(prisma);
-  const couponDrafts = couponDraftOperatorIds(process.env).includes(actor.userId)
+  const couponDrafts = couponDraftOperatorIds(process.env).includes(
+    actor.userId,
+  )
     ? (
         await prisma.platformCouponDraft.findMany({
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
