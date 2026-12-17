@@ -768,6 +768,19 @@ export async function startClinicSubscriptionCheckout(
           clinicId,
           status: BillingSubscriptionStatus.CHECKOUT_PENDING,
           providerCheckoutAttemptedAt: { not: null },
+          // Concurrent recovery may have linked the provider first. Never
+          // replace a different provider identity or its accepted checkout.
+          OR: [
+            { providerSubscriptionId: null },
+            {
+              providerSubscriptionId:
+                providerSubscription.providerSubscriptionId,
+              OR: [
+                { checkoutUrl: null },
+                { checkoutUrl: providerSubscription.checkoutUrl },
+              ],
+            },
+          ],
         },
         data: {
           providerSubscriptionId: providerSubscription.providerSubscriptionId,
