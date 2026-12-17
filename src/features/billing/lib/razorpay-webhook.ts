@@ -352,6 +352,12 @@ async function claimWebhookEvent(eventId: string): Promise<Date | null> {
           status: BillingWebhookStatus.PROCESSING,
           processingStartedAt: { lte: staleBefore },
         },
+        // A missing lease cannot finalize through the timestamp fence.
+        // Reclaim it atomically instead of leaving it stuck forever.
+        {
+          status: BillingWebhookStatus.PROCESSING,
+          processingStartedAt: null,
+        },
       ],
     },
     data: {

@@ -77,6 +77,27 @@ test("accepts only HTTPS Razorpay-hosted checkout links", () => {
   assert.equal(isRazorpayCheckoutUrl("https://example.com/checkout"), false);
 });
 
+test("a processing webhook missing its lease can be reclaimed", () => {
+  assert.equal(
+    isWebhookClaimAvailable(
+      BillingWebhookStatus.PROCESSING,
+      null,
+      baseTime,
+      60_000,
+    ),
+    true,
+  );
+  assert.equal(
+    isWebhookClaimAvailable(
+      BillingWebhookStatus.PROCESSED,
+      null,
+      baseTime,
+      60_000,
+    ),
+    false,
+  );
+});
+
 test("rejects duplicate processed webhook claims and reclaims stale failures", () => {
   assert.equal(
     isWebhookClaimAvailable(
