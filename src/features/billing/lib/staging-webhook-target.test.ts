@@ -9,6 +9,7 @@ const url =
   "postgresql://postgres.zlloccntplmjtmqpntiy@example-region.pooler.supabase.com:6543/postgres?pgbouncer=true";
 test("receiver requires an isolated staging pool and a Razorpay test key", () => {
   assert.ok(isStagingWebhookTarget(url, "rzp_test_fixture"));
+  assert.ok(isStagingWebhookTarget(url + "&schema=public", "rzp_test_fixture"));
   for (const other of [
     undefined,
     "bad",
@@ -17,6 +18,9 @@ test("receiver requires an isolated staging pool and a Razorpay test key", () =>
     url + "&host=localhost",
     url + "&dbname=other",
     url + "&HOST=localhost",
+    url + "&pgbouncer=false",
+    url + "&schema=private",
+    url + "#fragment",
     url.replace("/postgres?", "/other?"),
   ]) {
     assert.equal(isStagingWebhookTarget(other, "rzp_test_fixture"), false);

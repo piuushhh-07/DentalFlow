@@ -7,13 +7,18 @@ export function isStagingWebhookTarget(databaseUrl?: string, keyId?: string) {
   if (!databaseUrl || !keyId?.startsWith("rzp_test_")) return false;
   try {
     const url = new URL(databaseUrl);
+    const parameters = Array.from(url.searchParams.keys());
     return (
       url.protocol === "postgresql:" &&
       /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname) &&
       url.username.split(".").at(-1) === stagingProject &&
       (url.port === "6543" || url.port === "5432") &&
       url.pathname === "/postgres" &&
-      Array.from(url.searchParams.keys()).every((key) =>
+      url.hash === "" &&
+      new Set(parameters).size === parameters.length &&
+      (!url.searchParams.has("schema") ||
+        url.searchParams.get("schema") === "public") &&
+      parameters.every((key) =>
         [
           "pgbouncer",
           "connection_limit",
