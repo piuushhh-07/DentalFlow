@@ -1,0 +1,176 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { performance } from "node:perf_hooks";
+import { Pool } from "pg";
+
+// Fixed disposable target. Never read DATABASE_URL or hosted credentials.
+const pool = new Pool({
+  host: "127.0.0.1",
+  port: 5432,
+  database: "dentalflow_capacity_fixture",
+  user: "capacity_fixture",
+  password: "capacity_fixture_only",
+  ssl: false,
+  max: 4,
+  connectionTimeoutMillis: 5000,
+  statement_timeout: 5000,
+});
+const stages = [10, 100, 1000, 10000];
+const p95 = (values) =>
+  [...values].sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1];
+const rounded = (value) => Math.round(value * 100) / 100;
+
+async function seed(from, to) {
+  await pool.query(
+    `
+    INSERT INTO clinics (id, name, "publicBookingSlug", "updatedAt")
+    SELECT gen_random_uuid(), 'Capacity fixture ' || n,
+           'capacity-fixture-' || n, now()
+    FROM generate_series($1::int, $2::int) n
+    `,
+    [from, to],
+  );
+  await pool.query(
+    `
+    INSERT INTO patients
+      (id, "clinicId", "fullName", "phoneNumber", "normalizedPhone", "updatedAt")
+    SELECT gen_random_uuid(), c.id, 'Synthetic patient ' || n,
+           lpad(n::text, 10, '0'), '+91' || lpad(n::text, 10, '0'), now()
+    FROM clinics c CROSS JOIN generate_series(1, 20) n
+    WHERE c."publicBookingSlug" IN (
+      SELECT 'capacity-fixture-' || n FROM generate_series($1::int, $2::int) n
+    )
+    `,
+    [from, to],
+  );
+  await pool.query(
+    `
+    INSERT INTO appointments
+      (id, "clinicId", "patientId", "scheduledAt", "durationMinutes",
+       "dentistName", "chairLabel", type, "updatedAt")
+    SELECT gen_random_uuid(), p."clinicId", p.id,
+           '2026-12-17T03:30:00Z'::timestamptz, 30,
+           'Synthetic dentist', 'Synthetic chair', 'Fixture', now()
+    FROM patients p JOIN clinics c ON c.id = p."clinicId"
+    WHERE p."normalizedPhone" <= '+910000000010'
+      AND c."publicBookingSlug" IN (
+        SELECT 'capacity-fixture-' || n FROM generate_series($1::int, $2::int) n
+      )
+    `,
+    [from, to],
+  );
+  await pool.query("ANALYZE clinics; ANALYZE patients; ANALYZE appointments");
+}
+
+async function benchmark(clinicCount) {
+  const clinics = (
+    await pool.query("SELECT id FROM clinics ORDER BY id")
+  ).rows;
+  assert.equal(clinics.length, clinicCount);
+  const latencies = [];
+  const waits = [];
+  const errors = [];
+  let next = 0;
+  async function worker() {
+    for (;;) {
+      const index = next++;
+      if (index >= 128) return;
+      const clinic = clinics[(index * 7919) % clinicCount];
+      const other = clinics[((index * 7919) % clinicCount + 1) % clinicCount];
+      const started = performance.now();
+      let client;
+      try {
+        client = await pool.connect();
+        waits.push(performance.now() - started);
+        const patients = await client.query(
+          `SELECT id, "clinicId" FROM patients
+           WHERE "clinicId" = $1 AND "archivedAt" IS NULL
+           ORDER BY "fullName", id LIMIT 25`,
+          [clinic.id],
+        );
+        const appointments = await client.query(
+          `SELECT id, "clinicId" FROM appointments
+           WHERE "clinicId" = $1
+             AND "scheduledAt" >= '2026-12-16T18:30:00Z'
+             AND "scheduledAt" < '2026-12-17T18:30:00Z'
+           ORDER BY "scheduledAt", id LIMIT 25`,
+          [clinic.id],
+        );
+        assert.equal(patients.rowCount, 20);
+        assert.equal(appointments.rowCount, 10);
+        for (const row of [...patients.rows, ...appointments.rows]) {
+          assert.equal(row.clinicId, clinic.id);
+        }
+        const foreign = await client.query(
+          'SELECT id FROM patients WHERE id = $1 AND "clinicId" = $2',
+          [patients.rows[0].id, other.id],
+        );
+        assert.equal(foreign.rowCount, 0);
+        latencies.push(performance.now() - started);
+      } catch {
+        errors.push(index);
+      } finally {
+        client?.release();
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 8 }, () => worker()));
+  const report = {
+    clinics: clinicCount,
+    concurrency: 8,
+    poolMax: 4,
+    completed: latencies.length,
+    errors: errors.length,
+    p95OperationMs: latencies.length ? rounded(p95(latencies)) : null,
+    p95PoolWaitMs: waits.length ? rounded(p95(waits)) : null,
+  };
+  console.log(JSON.stringify(report));
+  assert.equal(errors.length, 0, "Synthetic query or isolation failure");
+  assert.equal(latencies.length, 128);
+  assert.ok(p95(latencies) <= 2000, "Operation latency stop threshold");
+  assert.ok(p95(waits) <= 1000, "Pool wait stop threshold");
+}
+
+try {
+  const identity = await pool.query(
+    "SELECT current_database() AS db, current_user AS role",
+  );
+  assert.deepEqual(identity.rows, [
+    { db: "dentalflow_capacity_fixture", role: "capacity_fixture" },
+  ]);
+  const existing = await pool.query(
+    "SELECT count(*)::int AS count FROM pg_tables WHERE schemaname = 'public'",
+  );
+  assert.equal(existing.rows[0].count, 0, "Refusing nonempty database");
+  const schema = execFileSync(
+    "./node_modules/.bin/prisma",
+    [
+      "migrate",
+      "diff",
+      "--from-empty",
+      "--to-schema",
+      "prisma/schema.prisma",
+      "--script",
+    ],
+    {
+      encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
+      env: {
+        ...process.env,
+        DATABASE_URL:
+          "postgresql://capacity_fixture:capacity_fixture_only@127.0.0.1:5432/dentalflow_capacity_fixture",
+        DIRECT_URL:
+          "postgresql://capacity_fixture:capacity_fixture_only@127.0.0.1:5432/dentalflow_capacity_fixture",
+      },
+    },
+  );
+  await pool.query(schema);
+  let previous = 0;
+  for (const count of stages) {
+    await seed(previous + 1, count);
+    await benchmark(count);
+    previous = count;
+  }
+} finally {
+  await pool.end();
+}

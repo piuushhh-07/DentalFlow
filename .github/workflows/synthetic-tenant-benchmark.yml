@@ -1,0 +1,43 @@
+name: Synthetic tenant benchmark
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - "scripts/benchmark-tenant-queries.mjs"
+      - "prisma/schema.prisma"
+      - "package-lock.json"
+      - ".github/workflows/synthetic-tenant-benchmark.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: dentalflow_capacity_fixture
+          POSTGRES_USER: capacity_fixture
+          POSTGRES_PASSWORD: capacity_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node scripts/benchmark-tenant-queries.mjs
