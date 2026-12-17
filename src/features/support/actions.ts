@@ -9,6 +9,7 @@ import {
   supportTicketsEnabled,
 } from "@/features/support/lib/ticket-repository";
 import { supportTicketInput } from "@/features/support/lib/ticket-validation";
+import { matchesSupportReply } from "@/features/support/lib/reply-idempotency";
 import { prisma } from "@/lib/db/prisma";
 
 export async function submitSupportTicket(
@@ -51,6 +52,8 @@ export async function submitSupportTicketReply(
     allowSuspended: true,
   });
   const base = `/clinic/${membership.clinicId}/support`;
+  if (!supportTicketsEnabled(process.env)) redirect(base);
+
   const parsed = z
     .object({
       ticketId: z.string().uuid(),
@@ -67,6 +70,14 @@ export async function submitSupportTicketReply(
   let result: string;
   try {
     result = await prisma.$transaction(async (tx) => {
+      const member = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM public.clinic_memberships
+        WHERE "clinicId" = ${membership.clinicId}::uuid
+          AND "userId" = ${membership.userId}::uuid
+          AND active = true AND "revokedAt" IS NULL
+        FOR UPDATE
+      `;
+      if (member.length !== 1) return "denied";
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT "id" FROM public.support_tickets
         WHERE "id" = ${parsed.data.ticketId}::uuid
@@ -93,9 +104,17 @@ export async function submitSupportTicketReply(
             idempotencyKey: parsed.data.idempotencyKey,
           },
         },
-        select: { id: true },
+        select: { actorUserId: true, senderRole: true, body: true },
       });
-      if (duplicate) return "reply-added";
+      if (duplicate) {
+        return matchesSupportReply(duplicate, {
+          actorUserId: membership.userId,
+          senderRole: "CUSTOMER",
+          body: parsed.data.body,
+        })
+          ? "reply-added"
+          : "invalid";
+      }
       await tx.supportTicketReply.create({
         data: {
           ticketId: ticket.id,

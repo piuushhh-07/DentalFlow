@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
 import { prisma } from "@/lib/db/prisma";
+import { matchesSupportReply } from "@/features/support/lib/reply-idempotency";
 
 import { requirePlatformAdmin } from "./lib/server-auth";
 import { supportOperatorIds } from "./lib/support-queue";
@@ -92,9 +93,17 @@ export async function addSupportTicketReply(formData: FormData) {
             idempotencyKey: parsed.data.idempotencyKey,
           },
         },
-        select: { id: true },
+        select: { actorUserId: true, senderRole: true, body: true },
       });
-      if (duplicate) return "reply-added";
+      if (duplicate) {
+        return matchesSupportReply(duplicate, {
+          actorUserId: actor.userId,
+          senderRole: "OPERATOR",
+          body: parsed.data.body,
+        })
+          ? "reply-added"
+          : "invalid";
+      }
       await tx.supportTicketReply.create({
         data: {
           ticketId: ticket.id,
