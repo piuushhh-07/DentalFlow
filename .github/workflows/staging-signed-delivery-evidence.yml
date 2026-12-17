@@ -1,0 +1,45 @@
+name: Guarded Staging Signed Delivery Evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_staging_read_only:
+        description: "Confirm read-only evidence for an approved synthetic Test Mode mandate"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+      provider_event_id:
+        description: "Exact authorization event ID from the Razorpay Test Mode delivery dashboard"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  evidence:
+    if: ${{ github.ref == 'refs/heads/master' && inputs.confirm_staging_read_only == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: billing-staging-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verify exact processed authorization and provider mandate
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          SUPABASE_CA_CERT: ${{ secrets.SUPABASE_CA_CERT }}
+          RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+          RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+          RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
+          BILLING_TEST_OWNER_ID: ${{ secrets.BILLING_TEST_OWNER_ID }}
+          BILLING_TEST_EVENT_ID: ${{ inputs.provider_event_id }}
+        run: node --import tsx scripts/staging-signed-delivery-evidence.ts
