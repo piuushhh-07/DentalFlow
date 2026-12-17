@@ -63,9 +63,7 @@ async function seed(from, to) {
 }
 
 async function benchmark(clinicCount) {
-  const clinics = (
-    await pool.query("SELECT id FROM clinics ORDER BY id")
-  ).rows;
+  const clinics = (await pool.query("SELECT id FROM clinics ORDER BY id")).rows;
   assert.equal(clinics.length, clinicCount);
   const latencies = [];
   const waits = [];
@@ -76,7 +74,7 @@ async function benchmark(clinicCount) {
       const index = next++;
       if (index >= 128) return;
       const clinic = clinics[(index * 7919) % clinicCount];
-      const other = clinics[((index * 7919) % clinicCount + 1) % clinicCount];
+      const other = clinics[(((index * 7919) % clinicCount) + 1) % clinicCount];
       const started = performance.now();
       let client;
       try {
