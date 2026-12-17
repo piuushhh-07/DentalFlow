@@ -11,8 +11,8 @@ import {
   type PatientInput,
 } from "@/features/patients/lib/patient-validation";
 import {
-  resolvePatientEnabledAtTimestamp,
   resolvePatientPortalAccess,
+  resolvePatientWhatsAppConsent,
 } from "@/features/patients/lib/patient-consent-timestamps";
 
 export async function listClinicPatients(
@@ -160,6 +160,7 @@ export async function updateClinicPatient(
       where: { id: patientId, clinicId, archivedAt: null },
       select: {
         normalizedEmail: true,
+        normalizedPhone: true,
         updatedAt: true,
         portalAccessEnabled: true,
         portalAccessEnabledAt: true,
@@ -183,13 +184,7 @@ export async function updateClinicPatient(
         email: input.email,
         normalizedEmail: input.email,
         ...resolvePatientPortalAccess(existing, input),
-        whatsappOptIn: input.whatsappOptIn,
-        whatsappOptedInAt: resolvePatientEnabledAtTimestamp(
-          input.whatsappOptIn,
-          existing.whatsappOptIn,
-          existing.whatsappOptedInAt,
-          input.whatsappOptedInAt ?? new Date(),
-        ),
+        ...resolvePatientWhatsAppConsent(existing, input),
         notes: input.notes,
       },
     });
