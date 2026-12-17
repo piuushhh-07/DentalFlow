@@ -172,7 +172,9 @@ if (
       mode === "--production-migration-postflight"
     ) {
       const phase =
-        mode === "--production-migration-preflight" ? "preflight" : "postflight";
+        mode === "--production-migration-preflight"
+          ? "preflight"
+          : "postflight";
       const result = await runProductionMigrationGate({ phase });
       console.log(
         `Production migration ${phase}: ${result.status}; pending: ${result.pending}.`,

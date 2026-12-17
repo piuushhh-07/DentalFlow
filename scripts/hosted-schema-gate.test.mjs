@@ -128,7 +128,10 @@ test("production postflight requires all migrations and security objects", async
     { ...ready, available: false },
     { ...ready, rows: [{ ...row, checksum: "b".repeat(64) }] },
   ]) {
-    await assert.rejects(run(state), /blocked an inconsistent schema or ledger/);
+    await assert.rejects(
+      run(state),
+      /blocked an inconsistent schema or ledger/,
+    );
   }
 });
 
