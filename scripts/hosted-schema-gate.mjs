@@ -70,6 +70,20 @@ async function readHostedSchemaState(environment, { ledgerOnly = false } = {}) {
           )
           AND EXISTS (
             SELECT 1 FROM pg_catalog.pg_trigger
+            WHERE tgrelid = to_regclass('public.platform_coupon_redemptions')
+              AND tgname = 'platform_coupon_redemption_terms_immutable'
+              AND NOT tgisinternal
+              AND tgenabled IN ('O', 'A')
+          )
+          AND EXISTS (
+            SELECT 1 FROM pg_catalog.pg_trigger
+            WHERE tgrelid = to_regclass('public.platform_coupon_redemptions')
+              AND tgname = 'platform_coupon_redemption_no_removal'
+              AND NOT tgisinternal
+              AND tgenabled IN ('O', 'A')
+          )
+          AND EXISTS (
+            SELECT 1 FROM pg_catalog.pg_trigger
             WHERE tgrelid = to_regclass('public.platform_coupon_redemption_transitions')
               AND tgname = 'platform_coupon_redemption_transition_append_only'
               AND NOT tgisinternal

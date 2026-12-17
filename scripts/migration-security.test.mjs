@@ -660,3 +660,33 @@ test("coupon activation and support replies are private and append-only", () => 
   assert.match(followupSql, /manual snapshot reconciliation/);
   assert.match(followupSql, /sender\/idempotency reconciliation/);
 });
+
+test("coupon redemption history prevents removal and terminal state changes", () => {
+  const sql = normalizeSql(
+    readFileSync(
+      new URL(
+        "../prisma/migrations/20261217120000_coupon_redemption_history_guard/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  assert.match(sql, /platform_coupon_redemption_timestamp_check/);
+  assert.match(sql, /old.status <> 'reserved'/);
+  assert.match(sql, /new.status not in \('redeemed', 'released'\)/);
+  assert.match(sql, /coupon redemption must begin reserved/);
+  assert.match(sql, /coupon redemption terms are immutable/);
+  assert.match(
+    sql,
+    /create trigger platform_coupon_redemption_terms_immutable before insert or update/,
+  );
+  assert.match(
+    sql,
+    /create trigger platform_coupon_redemption_no_removal before delete or truncate/,
+  );
+  assert.match(
+    sql,
+    /revoke all on function private\.reject_coupon_redemption_terms_mutation/,
+  );
+  assert.doesNotMatch(sql, /\bgrant\b|\bcreate policy\b/);
+});
