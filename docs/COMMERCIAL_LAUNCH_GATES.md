@@ -55,6 +55,25 @@ This is the working list for [roadmap #387](https://github.com/piuushhh-07/Denta
 16. **Workspace quality.** Audit dashboard, navigation, search, billing, settings and each clinic workflow across mobile, tablet and desktop. Verify loading, empty, error and success states, keyboard focus, accessible forms and tables, and contrast in supported themes.
 17. **Capacity.** Profile isolated synthetic workloads at 10, 100, 1,000 and 10,000 clinics in stages. At each step record concurrency, tenant isolation, p95 latency, errors, pool waits, query plans, costs and stop thresholds before scaling up. Tune indexes, pagination and caching only against measured bottlenecks.
 
+### Measured disposable SQL capacity — 18 December 2026 IST
+
+[Benchmark run 50143993295](https://github.com/piuushhh-07/DentalFlow/actions/runs/50143993295)
+passed on PR #587 (head `de7752b`, merged as `82d5d89`).
+
+| Clinics | Completed operations | Unique clinics | Errors | p95 operation (ms) | p95 pool wait (ms) |
+| ------- | -------------------- | -------------- | ------ | ------------------ | ------------------ |
+| 10      | 128                  | 10             | 0      | 7.67               | 5.36               |
+| 100     | 128                  | 100            | 0      | 4.50               | 2.70               |
+| 1,000   | 1,000                | 1,000          | 0      | 2.95               | 1.54               |
+| 10,000  | 10,000               | 10,000         | 0      | 2.33               | 1.18               |
+
+The disposable PostgreSQL fixture used eight workers, four pooled
+connections, 20 patients and 10 appointments per clinic. Each operation
+checked scoped patient and appointment queries and denied a foreign patient
+lookup. These are measured SQL results, not hosted application latency,
+simultaneous clinic usage, production cost or proof of supported capacity.
+Gate 17 stays open pending hosted workloads and cost evidence.
+
 ### Evidence at the reviewed revision
 
 - **Repository and disposable tests.** [Master CI for #510](https://github.com/piuushhh-07/DentalFlow/actions/runs/49318448999) passed 540 unit, 17 routing, three billing browser and seven public-site checks. [Disposable integration](https://github.com/piuushhh-07/DentalFlow/actions/runs/49318448990) passed 49 integration tests and one browser journey with no skips. It covered sign-in, one clinic, six displayed prices, unpaid access, staff denial on subscription records and immediate revocation in the same session.
