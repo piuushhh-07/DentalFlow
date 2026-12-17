@@ -34,6 +34,9 @@ export async function readNotificationCentre(
     },
   };
   const since = new Date(+options.now - 30 * 86_400_000);
+  if (!Number.isFinite(+options.now) || !Number.isFinite(+since)) {
+    throw new Error("Invalid notification reporting window.");
+  }
   const subscription =
     role === "OWNER"
       ? await db.clinicSubscription.findFirst({
