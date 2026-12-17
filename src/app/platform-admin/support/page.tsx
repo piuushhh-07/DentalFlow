@@ -117,7 +117,10 @@ export default async function SupportQueuePage({
           </button>
         </form>
         <section className="rounded-xl border bg-white p-5">
-          <h2 className="font-semibold">Oldest 50 matching tickets</h2>
+          <h2 className="font-semibold">First 50 matching tickets</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            High priority first, then oldest tickets within each priority.
+          </p>
           {message && (
             <p role="status" className="mt-3 text-sm">
               {message}

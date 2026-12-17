@@ -42,7 +42,7 @@ export async function readSupportQueue(
       ...(filters.clinicId ? { clinicId: filters.clinicId } : {}),
       ...(filters.ticketId ? { id: filters.ticketId } : {}),
     },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    orderBy: [{ priority: "desc" }, { createdAt: "asc" }, { id: "asc" }],
     take: 50,
     select: {
       id: true,
