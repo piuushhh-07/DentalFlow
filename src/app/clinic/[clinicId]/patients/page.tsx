@@ -350,10 +350,7 @@ export default async function PatientListPage({
                 {pagination.page} / {pagination.totalPages}
               </span>
               {pagination.hasNextPage ? (
-                <PageLink
-                  href={viewHref(pagination.page + 1)}
-                  label="Next"
-                />
+                <PageLink href={viewHref(pagination.page + 1)} label="Next" />
               ) : (
                 <span className="rounded-md border border-slate-200 px-3 py-2 text-slate-400">
                   Next
