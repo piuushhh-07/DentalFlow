@@ -164,7 +164,8 @@ export function layoutCalendarLanes(
       return {
         id: appointment.id,
         start,
-        end: start + Math.max(appointment.durationMinutes, minimumVisualMinutes),
+        end:
+          start + Math.max(appointment.durationMinutes, minimumVisualMinutes),
       };
     })
     .sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
