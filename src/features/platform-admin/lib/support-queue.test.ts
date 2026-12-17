@@ -28,3 +28,10 @@ test("support filters default to open and reject malformed clinic identifiers", 
   assert.throws(() => supportQueueFilters({ clinicId: "invalid" }));
   assert.throws(() => supportQueueFilters({ ticketId: "invalid" }));
 });
+
+test("latest reply windows keep recent messages in chronological order", async () => {
+  const { latestReplies } = await import("../../support/lib/latest-replies");
+  const newestFirst = [5, 4, 3, 2, 1];
+  assert.deepEqual(latestReplies(newestFirst, 3), [3, 4, 5]);
+  assert.deepEqual(newestFirst, [5, 4, 3, 2, 1]);
+});
