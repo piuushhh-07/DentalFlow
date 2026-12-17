@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   matchesCapturedCharge,
+  selectEvidencePlan,
   verifyActiveAutoPayEvidence,
+  verifyEvidenceCaptureCount,
   verifyChargePeriod,
   verifyProviderCapturedCharge,
   verifyTrialCancellation,
@@ -202,4 +204,31 @@ test("captured AutoPay evidence requires active access and the matching clinic m
       ),
     );
   }
+});
+
+test("evidence selects exactly one of the six commercial plan variants", () => {
+  for (const [code, amount] of [
+    ["STARTER_MONTHLY", 49900],
+    ["STARTER_ANNUAL", 499900],
+    ["PROFESSIONAL_MONTHLY", 99900],
+    ["PROFESSIONAL_ANNUAL", 999900],
+    ["CLINIC_PLUS_MONTHLY", 149900],
+    ["CLINIC_PLUS_ANNUAL", 1499900],
+  ] as const) {
+    assert.equal(selectEvidencePlan(code, code).amountMinor, amount);
+  }
+  assert.throws(() => selectEvidencePlan("STARTER_MONTHLY", "STARTER_ANNUAL"));
+  assert.throws(() => selectEvidencePlan("unknown", "unknown"));
+});
+
+test("cancellation, first capture and renewal evidence are distinct", () => {
+  verifyEvidenceCaptureCount("cancellation", [], 0);
+  verifyEvidenceCaptureCount("first", ["pay_1"], 1);
+  verifyEvidenceCaptureCount("renewal", ["pay_1", "pay_2"], 2);
+  assert.throws(() => verifyEvidenceCaptureCount("cancellation", ["pay_1"], 1));
+  assert.throws(() => verifyEvidenceCaptureCount("first", [], 0));
+  assert.throws(() => verifyEvidenceCaptureCount("first", ["a", "b"], 2));
+  assert.throws(() => verifyEvidenceCaptureCount("renewal", ["a"], 1));
+  assert.throws(() => verifyEvidenceCaptureCount("renewal", ["a", "a"], 2));
+  assert.throws(() => verifyEvidenceCaptureCount("renewal", ["a", "b"], 1));
 });

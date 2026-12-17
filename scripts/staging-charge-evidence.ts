@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
+import { DENTALFLOW_COMMERCIAL_PLANS } from "../src/features/billing/lib/billing-commercial-plans";
 import { compareProviderPayment } from "../src/features/platform-admin/lib/provider-payment-check";
 
 export function verifyTrialCancellation(
@@ -125,4 +126,25 @@ export function verifyActiveAutoPayEvidence(
     })
     .safeParse(remote);
   assert.ok(parsed.success, "Provider mandate is not active for this clinic");
+}
+
+export function selectEvidencePlan(expectedCode: string, actualCode: string) {
+  const plan = DENTALFLOW_COMMERCIAL_PLANS.find(
+    (entry) => entry.code === expectedCode,
+  );
+  assert.ok(plan, "Unknown commercial evidence plan");
+  assert.equal(actualCode, expectedCode, "Wrong plan for this evidence run");
+  return plan;
+}
+
+export function verifyEvidenceCaptureCount(
+  phase: "cancellation" | "first" | "renewal",
+  paymentIds: readonly string[],
+  remotePaidCount: unknown,
+) {
+  assert.equal(remotePaidCount, paymentIds.length);
+  assert.equal(new Set(paymentIds).size, paymentIds.length);
+  if (phase === "cancellation") assert.equal(paymentIds.length, 0);
+  else if (phase === "first") assert.equal(paymentIds.length, 1);
+  else assert.ok(paymentIds.length >= 2, "Distinct renewal capture required");
 }

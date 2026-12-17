@@ -15,8 +15,20 @@ on:
         required: true
         type: choice
         options:
+          - cancellation
           - first
           - renewal
+      plan_code:
+        description: "Exact commercial plan variant for the synthetic owner"
+        required: true
+        type: choice
+        options:
+          - STARTER_MONTHLY
+          - STARTER_ANNUAL
+          - PROFESSIONAL_MONTHLY
+          - PROFESSIONAL_ANNUAL
+          - CLINIC_PLUS_MONTHLY
+          - CLINIC_PLUS_ANNUAL
 
 permissions:
   contents: read
@@ -54,6 +66,7 @@ jobs:
           RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
           BILLING_TEST_OWNER_ID: ${{ secrets.BILLING_TEST_OWNER_ID }}
           BILLING_TEST_CHARGE_PHASE: ${{ inputs.phase }}
+          BILLING_TEST_PLAN_CODE: ${{ inputs.plan_code }}
         run: |
           node --input-type=module <<'NODE'
           for (const name of [
@@ -73,7 +86,7 @@ jobs:
           if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(process.env.BILLING_TEST_OWNER_ID)) {
             throw new Error("Synthetic owner ID must be a UUID.");
           }
-          if (!["first", "renewal"].includes(process.env.BILLING_TEST_CHARGE_PHASE)) {
+          if (!["cancellation", "first", "renewal"].includes(process.env.BILLING_TEST_CHARGE_PHASE)) {
             throw new Error("Invalid evidence phase.");
           }
           console.log("Evidence configuration present. Verifier will independently check the isolated staging target.");
