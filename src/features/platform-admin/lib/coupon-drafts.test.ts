@@ -276,3 +276,30 @@ test("coupon finalization rejects missing, released and foreign reservations", a
     );
   }
 });
+
+test("coupon reservations reject unrelated keys and invalid amounts before SQL", async () => {
+  const clinicId = "20000000-0000-4000-8000-000000000001";
+  const subscriptionId = "30000000-0000-4000-8000-000000000001";
+  const input = {
+    code: "LAUNCH-10",
+    clinicId,
+    ownerUserId: actor,
+    subscriptionId,
+    redemptionKey: couponRedemptionKey(clinicId, subscriptionId, "LAUNCH-10"),
+    planCode: "STARTER_MONTHLY",
+    originalMinor: 49900,
+  };
+  const tx = {} as Parameters<typeof reservePlatformCoupon>[0];
+  for (const invalid of [
+    { ...input, redemptionKey: "a".repeat(64) },
+    { ...input, originalMinor: -1 },
+    { ...input, originalMinor: 49900.5 },
+    { ...input, originalMinor: 100_000_001 },
+  ]) {
+    assert.equal(await reservePlatformCoupon(tx, invalid, now), "invalid");
+  }
+  assert.equal(
+    await reservePlatformCoupon(tx, input, new Date("invalid")),
+    "invalid",
+  );
+});

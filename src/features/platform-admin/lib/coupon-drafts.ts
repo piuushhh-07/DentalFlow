@@ -216,7 +216,16 @@ export async function reservePlatformCoupon(
 ) {
   const code = input.code.trim().toUpperCase();
   if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(code)) return "invalid";
-  if (!/^[a-f0-9]{64}$/.test(input.redemptionKey)) return "invalid";
+  if (
+    input.redemptionKey !==
+      couponRedemptionKey(input.clinicId, input.subscriptionId, code) ||
+    !Number.isSafeInteger(input.originalMinor) ||
+    input.originalMinor < 1 ||
+    input.originalMinor > 100_000_000 ||
+    !Number.isFinite(+now)
+  ) {
+    return "invalid";
+  }
   await tx.$queryRaw`
     SELECT pg_advisory_xact_lock(
       hashtextextended(${"coupon-redemption:" + code}, 0)
