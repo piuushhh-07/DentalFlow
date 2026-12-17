@@ -80,6 +80,8 @@ export function runNpmAudit({ omitDev = false, execute = spawnSync } = {}) {
     encoding: "utf8",
     maxBuffer: 20 * 1024 * 1024,
     windowsHide: true,
+    timeout: 120_000,
+    killSignal: "SIGKILL",
   });
 
   if (result.error) {

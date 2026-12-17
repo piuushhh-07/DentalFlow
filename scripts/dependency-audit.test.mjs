@@ -201,3 +201,24 @@ test("workflow invokes the policy evaluator and does not upload raw reports", ()
     /upload-artifact|npm-audit-(all|production)\.json/,
   );
 });
+
+test("audit timeout fails closed without exposing transport details", () => {
+  const previous = process.env.npm_execpath;
+  process.env.npm_execpath = "synthetic-npm-cli.js";
+  try {
+    assert.throws(
+      () =>
+        runNpmAudit({
+          execute: (_command, _args, options) => {
+            assert.equal(options.timeout, 120_000);
+            assert.equal(options.killSignal, "SIGKILL");
+            return { error: new Error("private timeout detail") };
+          },
+        }),
+      { message: "npm audit could not be started." },
+    );
+  } finally {
+    if (previous === undefined) delete process.env.npm_execpath;
+    else process.env.npm_execpath = previous;
+  }
+});
