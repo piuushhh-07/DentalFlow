@@ -3,10 +3,14 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { requirePlatformAdmin } from "@/features/platform-admin/lib/server-auth";
 import { csvCell } from "@/features/platform-admin/lib/csv-export";
+import {
+  clinicDirectoryExportFilters,
+  readClinicDirectoryExport,
+} from "@/features/platform-admin/lib/clinic-directory";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   if (process.env.DENTALFLOW_PLATFORM_CLINIC_DIRECTORY_ENABLED !== "true") {
     return NextResponse.json({ error: "Export unavailable" }, { status: 404 });
   }
@@ -20,24 +24,17 @@ export async function GET() {
     );
   }
 
-  const clinics = await prisma.clinic.findMany({
-    orderBy: [{ name: "asc" }, { id: "asc" }],
-    take: 1001,
-    select: {
-      id: true,
-      name: true,
-      accessTransitions: {
-        orderBy: [{ version: "desc" }, { id: "desc" }],
-        take: 1,
-        select: { toSuspended: true },
-      },
-      billingSubscriptions: {
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        take: 1,
-        select: { status: true, planVersion: { select: { code: true } } },
-      },
-    },
-  });
+  const filters = clinicDirectoryExportFilters(
+    new URL(request.url).searchParams,
+  );
+  if (!filters) {
+    return NextResponse.json(
+      { error: "Invalid export filters." },
+      { status: 400 },
+    );
+  }
+
+  const clinics = await readClinicDirectoryExport(prisma, filters);
   if (clinics.length > 1000) {
     return NextResponse.json(
       { error: "Export exceeds the 1,000-clinic limit." },
@@ -55,9 +52,9 @@ export async function GET() {
     ...clinics.map((clinic) => [
       clinic.id,
       clinic.name,
-      clinic.accessTransitions[0]?.toSuspended ? "SUSPENDED" : "ACTIVE",
-      clinic.billingSubscriptions[0]?.status ?? "NO_SUBSCRIPTION",
-      clinic.billingSubscriptions[0]?.planVersion.code ?? "",
+      clinic.suspended ? "SUSPENDED" : "ACTIVE",
+      clinic.status,
+      clinic.planCode,
     ]),
   ];
   const body = rows

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  clinicDirectoryExportFilters,
+  clinicDirectoryExportHref,
   clinicDirectoryFilters,
   clinicDirectoryHref,
 } from "./clinic-directory";
@@ -41,4 +43,39 @@ test("registration window is allowlisted and retained in pagination", () => {
     ),
     "/platform-admin/clinics?status=TRIALING&registered=30&page=2",
   );
+});
+
+test("clinic exports preserve filters without including pagination", () => {
+  const filters = clinicDirectoryFilters({
+    q: "A&B",
+    status: "TRIALING",
+    registered: "30",
+    page: "2",
+  });
+  const href = clinicDirectoryExportHref(filters);
+  assert.equal(
+    href,
+    "/api/platform-admin/exports/clinics?q=A%26B&status=TRIALING&registered=30",
+  );
+  assert.deepEqual(
+    clinicDirectoryExportFilters(
+      new URL(href, "https://example.invalid").searchParams,
+    ),
+    { ...filters, page: 1 },
+  );
+});
+
+test("invalid or repeated export filters cannot broaden the result", () => {
+  for (const query of [
+    "status=UNKNOWN",
+    "registered=365",
+    "q=" + "x".repeat(81),
+    "q=a&q=b",
+    "page=2",
+  ]) {
+    assert.equal(
+      clinicDirectoryExportFilters(new URLSearchParams(query)),
+      null,
+    );
+  }
 });

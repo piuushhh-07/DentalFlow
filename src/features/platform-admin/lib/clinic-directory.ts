@@ -43,6 +43,88 @@ export function clinicDirectoryHref(
   return `/platform-admin/clinics?${params.toString()}`;
 }
 
+export function clinicDirectoryExportHref(
+  filters: ReturnType<typeof clinicDirectoryFilters>,
+) {
+  const params = new URLSearchParams();
+  if (filters.q) params.set("q", filters.q);
+  if (filters.status) params.set("status", filters.status);
+  if (filters.registered) params.set("registered", filters.registered);
+  const query = params.toString();
+  return "/api/platform-admin/exports/clinics" + (query ? "?" + query : "");
+}
+
+export function clinicDirectoryExportFilters(params: URLSearchParams) {
+  const allowed = ["q", "status", "registered"] as const;
+  if (
+    Array.from(params.keys()).some(
+      (key) => !allowed.some((field) => field === key),
+    ) ||
+    allowed.some((key) => params.getAll(key).length > 1)
+  ) {
+    return null;
+  }
+  const raw = {
+    q: params.get("q") ?? "",
+    status: params.get("status") ?? "",
+    registered: params.get("registered") ?? "",
+  };
+  const filters = clinicDirectoryFilters(raw);
+  if (
+    filters.q !== raw.q.trim() ||
+    filters.status !== raw.status ||
+    filters.registered !== raw.registered
+  ) {
+    return null;
+  }
+  return filters;
+}
+
+type ExportRow = {
+  id: string;
+  name: string;
+  status: string;
+  suspended: boolean;
+  planCode: string;
+};
+
+export async function readClinicDirectoryExport(
+  db: Pick<PrismaClient, "$queryRaw">,
+  filters: ReturnType<typeof clinicDirectoryFilters>,
+  now = new Date(),
+) {
+  const { q, status, registered } = filters;
+  const cutoff = new Date(now.getTime() - Number(registered) * 86_400_000);
+  return db.$queryRaw<ExportRow[]>`
+    SELECT clinic.id, clinic.name,
+           COALESCE(latest.status::text, 'NO_SUBSCRIPTION') AS status,
+           COALESCE(access."toSuspended", false) AS suspended,
+           COALESCE(latest."planCode", '') AS "planCode"
+    FROM public.clinics clinic
+    LEFT JOIN LATERAL (
+      SELECT subscription.status, plan.code AS "planCode"
+      FROM public.clinic_subscriptions subscription
+      LEFT JOIN public.billing_plan_versions plan
+        ON plan.id = subscription."planVersionId"
+      WHERE subscription."clinicId" = clinic.id
+      ORDER BY subscription."createdAt" DESC, subscription.id DESC
+      LIMIT 1
+    ) latest ON true
+    LEFT JOIN LATERAL (
+      SELECT transition."toSuspended"
+      FROM public.clinic_access_transitions transition
+      WHERE transition."clinicId" = clinic.id
+      ORDER BY transition.version DESC
+      LIMIT 1
+    ) access ON true
+    WHERE strpos(lower(clinic.name), lower(${q})) > 0
+      AND (${status} = '' OR COALESCE(latest.status::text, 'NO_SUBSCRIPTION') = ${status})
+      AND (${registered} = '' OR clinic."createdAt" >= ${cutoff})
+    ORDER BY clinic."createdAt" DESC, clinic.id DESC
+    LIMIT 1001
+  `;
+}
+
 type DirectoryRow = {
   id: string;
   name: string;
