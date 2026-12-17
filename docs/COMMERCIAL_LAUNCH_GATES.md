@@ -67,6 +67,45 @@ This is the working list for [roadmap #387](https://github.com/piuushhh-07/Denta
 - **Billing transition consistency — local checkout.** A definitive Razorpay rejection of a scheduled plan change now releases only the still-matching local reservation; ambiguous provider/network outcomes retain it for reconciliation. Cycle-end cancellation now requires Razorpay to confirm `has_scheduled_changes`, `schedule_change_at=cycle_end`, and matching scheduled/current period-end timestamps before the local cancellation is persisted. A premature `cancelled` response or missing/mismatched schedule confirmation fails closed, preserving paid access. This follows the documented [Razorpay cancellation response](https://razorpay.com/docs/api/payments/subscriptions/cancel-subscription/) and its rule that cycle-end cancellation does not change status until the period ends. Regression tests cover definitive rejection, ambiguous failure, missing or premature provider confirmation, conflicting local writes and failed persistence. Local verification passed 580/580 tests, Prisma validation, TypeScript, changed-file formatting, lint (eight pre-existing warnings, no errors) and production build. These checks do not replace provider-backed lifecycle or hosted acceptance; signed delivery, real Test Mode cycle-end response semantics, and hosted acceptance remain open.
 - **Branch capacity — local checkout.** Adding a clinic to a group now checks the acting clinic's subscription inside the existing serializable transaction, requiring `multiBranchManagement` and enforcing `maxBranches`; plan-limit and unavailable-feature outcomes are shown explicitly. This uses the acting clinic's plan because `ClinicGroup` has no designated billing clinic. Existing group membership, reporting, removal and dissolution are unchanged, and no plan version or production data was modified. Current commercial configurations all set `multiBranchManagement=false` and `maxBranches=1`, so additional branch additions are intentionally denied under those configured entitlements; existing groups remain intact. Three focused entitlement tests and the full 583-test suite, Prisma validation, TypeScript, full lint (eight pre-existing warnings), production build and Prettier checks for the new helper/test, page copy and tracker passed. The pre-existing formatting in `clinic-groups/actions.ts` was preserved to avoid unrelated reformatting. Hosted acceptance remains open.
 
+## Repository evidence update — 17 December 2026 IST
+
+The earlier observations below are historical. Master at `fcdac864`
+contains 79 migration files. The last observed hosted ledgers (53 production,
+70 staging) have not been rechecked; if unchanged, 26 and 9 migrations
+respectively remain unapplied. These counts do not authorize migration.
+
+- [#544](https://github.com/piuushhh-07/DentalFlow/pull/544) passed measured
+  synthetic query tests at 10, 100, 1,000 and 10,000 clinics. This was a bounded
+  local SQL workload, not hosted throughput or a supported clinic count.
+- [#545](https://github.com/piuushhh-07/DentalFlow/pull/545) passed disposable
+  integration and restore checks for coupon history protections.
+- [#547](https://github.com/piuushhh-07/DentalFlow/pull/547) added the
+  secret-matching probe; its hosted dispatch and provider delivery are unverified.
+- [#548](https://github.com/piuushhh-07/DentalFlow/pull/548) strengthened invoice
+  and refund evidence; [#549](https://github.com/piuushhh-07/DentalFlow/pull/549)
+  passed integration for reconciliation window boundaries.
+- [#550](https://github.com/piuushhh-07/DentalFlow/pull/550) passed checkout
+  recovery checks. [#551](https://github.com/piuushhh-07/DentalFlow/pull/551)
+  strengthens the active mandate and paid-access evidence requirements.
+- [#552](https://github.com/piuushhh-07/DentalFlow/pull/552) passed staging target
+  validation and receiver verification.
+- [#553](https://github.com/piuushhh-07/DentalFlow/pull/553) and
+  [#554](https://github.com/piuushhh-07/DentalFlow/pull/554) improve support
+  conversation visibility and optional onboarding progress.
+- [#555](https://github.com/piuushhh-07/DentalFlow/pull/555) detects stalled
+  scheduled monitoring runs; independent alert delivery and rollback remain open.
+
+All five PRs #551–#555 passed their applicable PR checks and merged. Combined
+master validation and cadence checks were still pending at this review.
+None of these changes closes a hosted acceptance package by itself.
+
+**Next owner-dependent decisions:** run the guarded signing-secret diagnostic
+with the reviewed Test Mode secret; approve a retained synthetic mandate
+for actual first-charge and renewal evidence; approve isolated encrypted
+recovery destination and cost; separately approve migration reconciliation
+and deployment only after recovery evidence; review legal policies and
+production infrastructure. Keep registration closed and live payments off.
+
 ## P0 — Hosted billing
 
 ### Signing-secret diagnostic
