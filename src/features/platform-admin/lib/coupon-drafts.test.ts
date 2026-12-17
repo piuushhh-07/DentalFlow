@@ -159,6 +159,9 @@ test("coupon redemption is transactional, duplicate-safe and percentage bounded"
         providerOfferId: "offer_test123",
       }),
     },
+    clinicSubscription: {
+      findFirst: async () => ({ id: "subscription" }),
+    },
     platformCouponRedemption: {
       findUnique: async () => null,
       count: async () => 0,
@@ -403,4 +406,71 @@ test("a retired active revision cannot be reactivated or reserved", async () => 
     "ineligible",
   );
   assert.equal(h.writes.length, 0);
+});
+
+test("coupon reservations require the matching tenant and plan and preserve replay terms", async () => {
+  const clinicId = "20000000-0000-4000-8000-000000000001";
+  const subscriptionId = "30000000-0000-4000-8000-000000000001";
+  const input = {
+    code: stored.code,
+    clinicId,
+    ownerUserId: actor,
+    subscriptionId,
+    redemptionKey: couponRedemptionKey(clinicId, subscriptionId, stored.code),
+    planCode: "STARTER_MONTHLY",
+    originalMinor: 49900,
+  };
+  let subscriptionMatches = false;
+  let existing: Record<string, unknown> | null = null;
+  let writes = 0;
+  const tx = {
+    $queryRaw: async () => [],
+    platformCoupon: {
+      findFirst: async () => ({
+        ...stored,
+        state: "ACTIVE",
+        firstSubscriptionOnly: false,
+        providerOfferId: "offer_test123",
+      }),
+    },
+    clinicSubscription: {
+      findFirst: async ({ where }: { where: unknown }) => {
+        assert.deepEqual(where, {
+          id: subscriptionId,
+          clinicId,
+          status: "CHECKOUT_PENDING",
+          planVersion: { code: input.planCode, amountMinor: input.originalMinor },
+        });
+        return subscriptionMatches ? { id: subscriptionId } : null;
+      },
+    },
+    platformCouponRedemption: {
+      findUnique: async () => existing,
+      count: async () => 0,
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        writes += 1;
+        existing = { ...data, id: "redemption" };
+        return existing;
+      },
+    },
+    platformCouponRedemptionTransition: { create: async () => ({}) },
+  } as unknown as Parameters<typeof reservePlatformCoupon>[0];
+
+  assert.equal(await reservePlatformCoupon(tx, input, now), "invalid");
+  assert.equal(writes, 0);
+  subscriptionMatches = true;
+  assert.equal(await reservePlatformCoupon(tx, input, now), "reserved");
+  assert.equal(await reservePlatformCoupon(tx, input, now), "reserved");
+  assert.ok(existing);
+  const original = { ...(existing as Record<string, unknown>) };
+  for (const changed of [
+    { clinicId: "other-clinic" },
+    { ownerUserId: "other-owner" },
+    { termHash: "b".repeat(64) },
+    { status: "RELEASED" },
+  ]) {
+    existing = { ...original, ...changed };
+    assert.equal(await reservePlatformCoupon(tx, input, now), "invalid");
+  }
+  assert.equal(writes, 1);
 });

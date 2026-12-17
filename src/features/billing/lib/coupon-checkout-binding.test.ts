@@ -4,6 +4,7 @@ import test from "node:test";
 import { matchesCouponCheckoutBinding } from "./coupon-checkout-binding";
 
 const expected = {
+  clinicId: "clinic",
   couponCode: "LAUNCH-10",
   ownerUserId: "owner",
   planCode: "STARTER_MONTHLY",
@@ -26,6 +27,7 @@ test("checkout retries must preserve the original coupon and owner", () => {
     false,
   );
   for (const changed of [
+    { clinicId: "other-clinic" },
     { couponCode: "OTHER" },
     { ownerUserId: "another-owner" },
     { planCode: "PROFESSIONAL_MONTHLY" },
