@@ -25,9 +25,16 @@ import {
   cancelRazorpaySubscription,
   createRazorpaySubscription,
   findRazorpaySubscriptionByLocalId,
+  fetchRazorpayTestOffer,
   RazorpayRequestError,
   scheduleRazorpayPlanChange,
 } from "@/features/billing/lib/razorpay-client";
+import {
+  couponRedemptionKey,
+  finalizePlatformCoupon,
+  releasePlatformCoupon,
+  reservePlatformCoupon,
+} from "@/features/platform-admin/lib/coupon-drafts";
 
 export class BillingPlanUnavailableError extends Error {}
 export class BillingSubscriptionAlreadyExistsError extends Error {}
@@ -247,6 +254,7 @@ export async function startClinicSubscriptionCheckout(
   clinicId: string,
   planVersionId: string,
   trial?: { ownerId: string; consent: TrialConsent },
+  coupon?: { code: string; ownerId: string },
 ): Promise<{ checkoutUrl: string }> {
   const now = new Date();
   if (trial && !isAutoPayTrialEnabled()) {
@@ -287,6 +295,51 @@ export async function startClinicSubscriptionCheckout(
       ))
   ) {
     throw new BillingTrialUnavailableError();
+  }
+
+  let couponOfferId: string | undefined;
+  if (coupon) {
+    if (trial) {
+      throw new BillingTrialUnavailableError();
+    }
+    if (
+      !isStagingBillingTarget(process.env) ||
+      !process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test_")
+    ) {
+      throw new BillingCheckoutUnavailableError();
+    }
+    const activeCoupon = await prisma.platformCoupon.findFirst({
+      where: { code: coupon.code.trim().toUpperCase() },
+      orderBy: { version: "desc" },
+      select: {
+        providerOfferId: true,
+        planCodes: true,
+        percent: true,
+        state: true,
+        startsAt: true,
+        endsAt: true,
+      },
+    });
+    if (
+      !activeCoupon ||
+      activeCoupon.state !== "ACTIVE" ||
+      activeCoupon.startsAt > now ||
+      activeCoupon.endsAt <= now ||
+      activeCoupon.providerOfferId === "" ||
+      !activeCoupon.planCodes.includes(plan.code)
+    ) {
+      throw new BillingPlanUnavailableError();
+    }
+    const providerOffer = await fetchRazorpayTestOffer(
+      activeCoupon.providerOfferId,
+    );
+    if (
+      providerOffer.percentage == null ||
+      Number(providerOffer.percentage) !== activeCoupon.percent
+    ) {
+      throw new BillingCheckoutUnavailableError();
+    }
+    couponOfferId = activeCoupon.providerOfferId;
   }
 
   let reservation: {
@@ -559,6 +612,32 @@ export async function startClinicSubscriptionCheckout(
   const schedule = trialEndsAt
     ? { trialEndsAt, checkoutExpiresAt: reservation.checkoutExpiresAt }
     : {};
+  let redemptionKey: string | null = null;
+  if (coupon) {
+    const key = couponRedemptionKey(clinicId, subscriptionId, coupon.code);
+    redemptionKey = key;
+    const reservationResult = await prisma.$transaction((transaction) =>
+      reservePlatformCoupon(
+        transaction,
+        {
+          code: coupon.code,
+          clinicId,
+          ownerUserId: coupon.ownerId,
+          subscriptionId,
+          redemptionKey: key,
+          planCode: plan.code,
+          originalMinor: plan.amountMinor,
+        },
+        now,
+      ),
+    );
+    if (
+      reservationResult !== "reserved" &&
+      reservationResult !== "already-redeemed"
+    ) {
+      throw new BillingCheckoutConflictError();
+    }
+  }
 
   let ownsProviderAttempt = false;
   if (!reservation.providerAttempted) {
@@ -587,11 +666,13 @@ export async function startClinicSubscriptionCheckout(
           clinicId,
           planCode: plan.code,
           planVersion: plan.version,
+          offerId: couponOfferId,
         })
       : await findRazorpaySubscriptionByLocalId({
           localSubscriptionId: subscriptionId,
           planId: plan.providerPlanId,
           createdAt: reservation.createdAt,
+          offerId: couponOfferId,
           ...schedule,
         });
 
@@ -599,6 +680,15 @@ export async function startClinicSubscriptionCheckout(
       // A missing list result is not proof that a timed-out create failed.
       // Keep the reservation and attempt marker so a later retry can reconcile.
       throw new BillingCheckoutConflictError();
+    }
+
+    if (coupon && redemptionKey) {
+      const finalized = await prisma.$transaction((transaction) =>
+        finalizePlatformCoupon(transaction, redemptionKey, subscriptionId, now),
+      );
+      if (finalized !== "redeemed" && finalized !== "already-redeemed") {
+        throw new BillingCheckoutConflictError();
+      }
     }
 
     const updated = await prisma.clinicSubscription.updateMany({
@@ -641,6 +731,11 @@ export async function startClinicSubscriptionCheckout(
         },
         data: { status: BillingSubscriptionStatus.FAILED },
       });
+      if (coupon && redemptionKey) {
+        await prisma.$transaction((transaction) =>
+          releasePlatformCoupon(transaction, redemptionKey),
+        );
+      }
     }
     throw error;
   }

@@ -49,10 +49,35 @@ async function readHostedSchemaState(environment) {
           AND to_regclass('public.platform_feature_flag_transitions') IS NOT NULL
           AND to_regclass('public.platform_campaign_revisions') IS NOT NULL
           AND to_regclass('public.platform_coupon_drafts') IS NOT NULL
+            AND to_regclass('public.platform_coupons') IS NOT NULL
+            AND to_regclass('public.platform_coupon_redemptions') IS NOT NULL
+            AND to_regclass('public.platform_coupon_redemption_transitions') IS NOT NULL
+            AND to_regclass('public.support_ticket_replies') IS NOT NULL
           AND EXISTS (
             SELECT 1 FROM pg_catalog.pg_trigger
             WHERE tgrelid = to_regclass('public.clinic_access_transitions')
               AND tgname = 'clinic_access_transition_append_only'
+              AND NOT tgisinternal
+              AND tgenabled IN ('O', 'A')
+          )
+          AND EXISTS (
+            SELECT 1 FROM pg_catalog.pg_trigger
+            WHERE tgrelid = to_regclass('public.platform_coupons')
+              AND tgname = 'platform_coupon_append_only'
+              AND NOT tgisinternal
+              AND tgenabled IN ('O', 'A')
+          )
+          AND EXISTS (
+            SELECT 1 FROM pg_catalog.pg_trigger
+            WHERE tgrelid = to_regclass('public.platform_coupon_redemption_transitions')
+              AND tgname = 'platform_coupon_redemption_transition_append_only'
+              AND NOT tgisinternal
+              AND tgenabled IN ('O', 'A')
+          )
+          AND EXISTS (
+            SELECT 1 FROM pg_catalog.pg_trigger
+            WHERE tgrelid = to_regclass('public.support_ticket_replies')
+              AND tgname = 'support_ticket_reply_append_only'
               AND NOT tgisinternal
               AND tgenabled IN ('O', 'A')
           ) AS available

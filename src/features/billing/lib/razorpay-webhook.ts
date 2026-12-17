@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import {
   BillingPaymentStatus,
   BillingSubscriptionStatus,
@@ -44,6 +46,7 @@ type SanitizedPayment = Readonly<{
   id: string;
   amount: number;
   currency: string;
+  offerIds: readonly string[];
   status: string | null;
   errorCode: string | null;
   invoiceId: string | null;
@@ -60,6 +63,7 @@ type ParsedRazorpayEvent = Readonly<{
     status: string;
     planId: string | null;
     customerId: string | null;
+    offerId: string | null;
     currentStart: Date | null;
     currentEnd: Date | null;
   }> | null;
@@ -130,11 +134,31 @@ function parsePayment(value: unknown): SanitizedPayment | null {
       "The provider payment entity is incomplete.",
     );
   }
+  const offers = asRecord(entity.offers);
+  const offerRows = Array.isArray(offers?.items)
+    ? offers.items
+    : Array.isArray(entity.offers)
+      ? entity.offers
+      : [];
+  const offerIds = offerRows.flatMap((item) => {
+    const record = asRecord(item);
+    const offerId = record ? readString(record, "id") : null;
+    return offerId && /^offer_[A-Za-z0-9]+$/.test(offerId) ? [offerId] : [];
+  });
+  const directOfferId = readString(entity, "offer_id");
+  if (
+    directOfferId &&
+    /^offer_[A-Za-z0-9]+$/.test(directOfferId) &&
+    !offerIds.includes(directOfferId)
+  ) {
+    offerIds.push(directOfferId);
+  }
 
   return {
     id,
     amount,
     currency,
+    offerIds,
     status: readString(entity, "status"),
     errorCode: readString(entity, "error_code"),
     invoiceId: readString(entity, "invoice_id"),
@@ -208,6 +232,7 @@ export function parseRazorpaySubscriptionEvent(
     status: providerStatus,
     planId: readString(subscriptionEntity, "plan_id"),
     customerId: readString(subscriptionEntity, "customer_id"),
+    offerId: readString(subscriptionEntity, "offer_id"),
     currentStart: readEpochDate(subscriptionEntity, "current_start"),
     currentEnd: readEpochDate(subscriptionEntity, "current_end"),
   };
@@ -228,6 +253,7 @@ export function parseRazorpaySubscriptionEvent(
       status: sanitizedSubscription.status,
       planId: sanitizedSubscription.planId,
       customerId: sanitizedSubscription.customerId,
+      offerId: sanitizedSubscription.offerId,
       currentStart: sanitizedSubscription.currentStart?.toISOString() ?? null,
       currentEnd: sanitizedSubscription.currentEnd?.toISOString() ?? null,
     },
@@ -236,6 +262,7 @@ export function parseRazorpaySubscriptionEvent(
           id: payment.id,
           amount: payment.amount,
           currency: payment.currency,
+          offerIds: [...payment.offerIds],
           status: payment.status,
           errorCode: payment.errorCode,
           invoiceId: payment.invoiceId,
@@ -356,6 +383,7 @@ async function persistPayment(
       providerPlanId: string | null;
       amountMinor: number;
       currency: string;
+      code: string;
     };
   },
 ): Promise<boolean> {
@@ -424,8 +452,91 @@ async function persistPayment(
     );
   }
 
+  const couponRedemption =
+    paymentStatus === BillingPaymentStatus.SUCCEEDED
+      ? await transaction.platformCouponRedemption.findFirst({
+          where: {
+            subscriptionId: subscription.id,
+            status: { in: ["RESERVED", "REDEEMED"] },
+          },
+          orderBy: [{ redeemedAt: "desc" }, { createdAt: "desc" }],
+          select: {
+            couponCode: true,
+            couponVersion: true,
+            planCode: true,
+            percent: true,
+            discountDurationCycles: true,
+            startsAt: true,
+            endsAt: true,
+            originalMinor: true,
+            discountMinor: true,
+            expectedMinor: true,
+            providerOfferId: true,
+            termHash: true,
+          },
+        })
+      : null;
+  if (couponRedemption) {
+    const recomputedHash = createHash("sha256")
+      .update(
+        JSON.stringify({
+          code: couponRedemption.couponCode,
+          version: couponRedemption.couponVersion,
+          planCode: couponRedemption.planCode,
+          percent: couponRedemption.percent,
+          startsAt: couponRedemption.startsAt.toISOString(),
+          endsAt: couponRedemption.endsAt.toISOString(),
+          duration: couponRedemption.discountDurationCycles,
+          providerOfferId: couponRedemption.providerOfferId,
+          originalMinor: couponRedemption.originalMinor,
+          discountMinor: couponRedemption.discountMinor,
+          expectedMinor: couponRedemption.expectedMinor,
+        }),
+      )
+      .digest("hex");
+    if (
+      couponRedemption.planCode !== subscription.planVersion.code ||
+      couponRedemption.originalMinor !== subscription.planVersion.amountMinor ||
+      couponRedemption.expectedMinor !==
+        subscription.planVersion.amountMinor - couponRedemption.discountMinor ||
+      couponRedemption.discountDurationCycles !== 1 ||
+      recomputedHash !== couponRedemption.termHash
+    ) {
+      throw new InvalidRazorpayPaymentError(
+        "The provider discount does not match the immutable checkout terms.",
+      );
+    }
+  }
+
+  const priorSuccessfulPayments =
+    paymentStatus === BillingPaymentStatus.SUCCEEDED
+      ? await transaction.billingPayment.count({
+          where: {
+            subscriptionId: subscription.id,
+            status: BillingPaymentStatus.SUCCEEDED,
+          },
+        })
+      : 0;
   if (
-    payment.amount !== subscription.planVersion.amountMinor ||
+    couponRedemption &&
+    (event.subscription?.offerId !== couponRedemption.providerOfferId ||
+      (priorSuccessfulPayments === 0 &&
+        !payment.offerIds.includes(couponRedemption.providerOfferId)) ||
+      (payment.offerIds.length > 0 &&
+        payment.offerIds.some(
+          (offerId) => offerId !== couponRedemption.providerOfferId,
+        )))
+  ) {
+    throw new InvalidRazorpayPaymentError(
+      "The provider payment offer does not match the immutable checkout terms.",
+    );
+  }
+  const expectedAmount =
+    couponRedemption && priorSuccessfulPayments === 0
+      ? couponRedemption.expectedMinor
+      : subscription.planVersion.amountMinor;
+  if (
+    payment.amount !== expectedAmount ||
     payment.currency !== subscription.planVersion.currency
   ) {
     throw new InvalidRazorpayPaymentError(
@@ -499,6 +610,7 @@ async function applySubscriptionEvent(
       },
       planVersion: {
         select: {
+          code: true,
           graceDays: true,
           amountMinor: true,
           currency: true,
@@ -508,6 +620,7 @@ async function applySubscriptionEvent(
       pendingPlanChangeAt: true,
       pendingPlanVersion: {
         select: {
+          code: true,
           providerPlanId: true,
           currency: true,
           amountMinor: true,

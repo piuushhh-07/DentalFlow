@@ -35,6 +35,7 @@ export type BillingActionResult = Readonly<{
 export async function startBillingCheckoutAction(
   clinicIdInput: string,
   planVersionIdInput: string,
+  couponCodeInput?: string,
 ): Promise<BillingActionResult> {
   const clinicId = uuidSchema.safeParse(clinicIdInput);
   const planVersionId = uuidSchema.safeParse(planVersionIdInput);
@@ -52,6 +53,10 @@ export async function startBillingCheckoutAction(
     await startClinicSubscriptionCheckout(
       membership.clinicId,
       planVersionId.data,
+      undefined,
+      couponCodeInput
+        ? { code: couponCodeInput, ownerId: membership.userId }
+        : undefined,
     );
     revalidatePath(`/clinic/${membership.clinicId}/billing`);
     return {};
@@ -174,6 +179,7 @@ export async function scheduleBillingPlanChangeAction(
 export async function startBillingTrialAction(
   clinicIdInput: string,
   consentInput: unknown,
+  couponCodeInput?: string,
 ): Promise<BillingActionResult> {
   const clinicId = uuidSchema.safeParse(clinicIdInput);
   const consent = trialConsentSchema.safeParse(consentInput);
@@ -189,6 +195,9 @@ export async function startBillingTrialAction(
       membership.clinicId,
       consent.data.planVersionId,
       { ownerId: membership.userId, consent: consent.data },
+      couponCodeInput
+        ? { code: couponCodeInput, ownerId: membership.userId }
+        : undefined,
     );
     revalidatePath(`/clinic/${membership.clinicId}/billing`);
     return {};

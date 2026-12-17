@@ -83,6 +83,16 @@ export async function listOwnSupportTickets(
         take: 3,
         select: { fromStatus: true, toStatus: true, createdAt: true },
       },
+      replies: {
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: 50,
+        select: {
+          id: true,
+          senderRole: true,
+          body: true,
+          createdAt: true,
+        },
+      },
     },
   });
 }
