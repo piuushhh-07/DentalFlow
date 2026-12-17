@@ -66,8 +66,11 @@ export async function readProviderPaymentCheck(
     ORDER BY "paidAt" DESC, id DESC
     LIMIT ${limit + 1}
   `;
+  const seen = new Set<string>();
   const outcomes = await Promise.all(
     rows.slice(0, limit).map(async (row) => {
+      if (seen.has(row.providerPaymentId)) return "discrepancy";
+      seen.add(row.providerPaymentId);
       if (!/^pay_[A-Za-z0-9]+$/.test(row.providerPaymentId)) {
         return "unavailable";
       }

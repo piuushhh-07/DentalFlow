@@ -102,3 +102,17 @@ test("provider sample bounds reads and exposes only aggregate outcomes", async (
     truncated: true,
   });
 });
+
+test("duplicate local payment IDs cannot count as independent matches", async () => {
+  const db = {
+    $queryRaw: async () => [row, row],
+  } as unknown as Pick<PrismaClient, "$queryRaw">;
+  let calls = 0;
+  const result = await readProviderPaymentCheck(db, async () => {
+    calls++;
+    return provider;
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.matched, 1);
+  assert.equal(result.discrepancies, 1);
+});
