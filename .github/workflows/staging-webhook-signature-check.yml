@@ -1,0 +1,35 @@
+name: Staging webhook signing-secret check
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_no_event_probe:
+        description: "Confirm the staging-only signature probe (no event or payment)"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+
+permissions:
+  contents: read
+
+jobs:
+  signature-check:
+    if: ${{ github.ref == 'refs/heads/master' && inputs.confirm_no_event_probe == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: billing-staging-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Compare signing-secret behavior without an event ID
+        env:
+          RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
+        run: node --import tsx scripts/staging-webhook-signature-check.ts
