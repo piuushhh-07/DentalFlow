@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db/prisma";
+import { hasConfiguredWorkingHours } from "@/features/clinic-settings/lib/working-hours-validation";
 
 // The guide needs existence only. Avoid counting a clinic's full history
 // or loading patient identifiers and appointment details.
@@ -25,8 +26,7 @@ export async function readSetupActivity(clinicId: string) {
   return {
     hasPatient: Boolean(patient),
     hasAppointment: Boolean(appointment),
-    hasWorkingHours:
-      Array.isArray(clinic?.workingHours) && clinic.workingHours.length > 0,
+    hasWorkingHours: hasConfiguredWorkingHours(clinic?.workingHours),
     staff,
   };
 }

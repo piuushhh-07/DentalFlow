@@ -48,12 +48,23 @@ export default async function ClinicWorkingHoursPage({
   return (
     <AppShell clinicId={owner.clinicId}>
       <div className="mx-auto max-w-5xl">
-        <Link
-          className="text-sm font-medium text-teal-800 hover:underline"
-          href={`/clinic/${owner.clinicId}/settings/profile`}
+        <nav
+          aria-label="Working hours navigation"
+          className="flex flex-wrap gap-4"
         >
-          ← Back to clinic profile
-        </Link>
+          <Link
+            className="text-sm font-medium text-teal-800 hover:underline"
+            href={`/clinic/${owner.clinicId}/settings/profile`}
+          >
+            ← Back to clinic profile
+          </Link>
+          <Link
+            className="text-sm font-medium text-teal-800 hover:underline"
+            href={`/clinic/${owner.clinicId}/setup?step=hours`}
+          >
+            Return to guided setup
+          </Link>
+        </nav>
         <header className="mb-6 mt-4">
           <p className="text-sm font-medium text-teal-700">Clinic settings</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">
