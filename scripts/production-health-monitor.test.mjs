@@ -387,3 +387,28 @@ test("cadence transport uses a fixed read-only endpoint and fails closed", async
     "unavailable",
   );
 });
+
+test("cadence detects a stalled newer run despite a recent successful result", () => {
+  const now = Date.parse("2026-12-17T10:00:00Z");
+  const success = {
+    event: "schedule",
+    head_branch: "master",
+    status: "completed",
+    conclusion: "success",
+    created_at: "2026-12-17T09:30:00Z",
+  };
+  const pending = {
+    ...success,
+    status: "in_progress",
+    conclusion: null,
+    created_at: "2026-12-17T09:44:00Z",
+  };
+  assert.equal(evaluateMonitorCadence([success, pending], now), "stale");
+  assert.equal(
+    evaluateMonitorCadence(
+      [success, { ...pending, created_at: "2026-12-17T09:58:00Z" }],
+      now,
+    ),
+    "healthy",
+  );
+});
