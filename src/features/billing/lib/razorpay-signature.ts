@@ -5,7 +5,9 @@ export function verifyRazorpayWebhookSignature(
   signature: string,
   webhookSecret: string,
 ): boolean {
-  if (!signature || !/^[a-f0-9]{64}$/i.test(signature)) return false;
+  if (!webhookSecret.trim() || !/^[a-f0-9]{64}$/i.test(signature)) {
+    return false;
+  }
 
   const hmac = createHmac("sha256", webhookSecret);
   if (typeof rawBody === "string") hmac.update(rawBody, "utf8");
@@ -21,7 +23,14 @@ export function verifyRazorpayWebhookSignature(
 export function isRazorpayCheckoutUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && url.hostname === "rzp.io";
+    return (
+      url.protocol === "https:" &&
+      url.hostname === "rzp.io" &&
+      url.username === "" &&
+      url.password === "" &&
+      url.port === "" &&
+      url.pathname !== "/"
+    );
   } catch {
     return false;
   }
