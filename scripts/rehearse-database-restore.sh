@@ -115,6 +115,17 @@ ALTER TABLE patients ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON patients TO rehearsal_api;
 CREATE POLICY rehearsal_clinic_read ON patients FOR SELECT TO rehearsal_api
   USING ("clinicId" = '10000000-0000-4000-8000-000000000001'::uuid);
+CREATE SCHEMA private;
+CREATE FUNCTION private.rehearsal_reject_patient_delete()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $guard$
+BEGIN
+  RAISE EXCEPTION 'Synthetic delete guard' USING ERRCODE = '55000';
+END;
+$guard$;
+REVOKE ALL ON FUNCTION private.rehearsal_reject_patient_delete() FROM PUBLIC;
+CREATE TRIGGER rehearsal_patient_delete_guard
+BEFORE DELETE ON public.patients
+FOR EACH ROW EXECUTE FUNCTION private.rehearsal_reject_patient_delete();
 COMMIT;
 SQL
 
@@ -191,8 +202,27 @@ ORDER BY tbl.relname;
 SELECT jsonb_build_array('policy', schemaname, tablename, policyname,
                          permissive, roles, cmd, qual, with_check)::text
 FROM pg_policies
-WHERE schemaname = 'public'
-ORDER BY tablename, policyname;
+WHERE schemaname IN ('public', 'storage')
+ORDER BY schemaname, tablename, policyname;
+
+SELECT jsonb_build_array('trigger', ns.nspname, tbl.relname, g.tgname,
+                         pg_get_triggerdef(g.oid), g.tgenabled)::text
+FROM pg_trigger g
+JOIN pg_class tbl ON tbl.oid = g.tgrelid
+JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+WHERE ns.nspname IN ('public', 'storage') AND NOT g.tgisinternal
+ORDER BY ns.nspname, tbl.relname, g.tgname;
+
+SELECT jsonb_build_array('routine', ns.nspname, p.proname,
+                         pg_get_function_identity_arguments(p.oid),
+                         pg_get_functiondef(p.oid), p.prosecdef,
+                         pg_get_userbyid(p.proowner), p.proconfig,
+                         ARRAY(SELECT unnest(coalesce(p.proacl, acldefault('f', p.proowner)))::text ORDER BY 1))::text
+FROM pg_proc p
+JOIN pg_namespace ns ON ns.oid = p.pronamespace
+WHERE ns.nspname IN ('public', 'private', 'auth', 'storage')
+  AND p.prokind IN ('f', 'p', 'w')
+ORDER BY ns.nspname, p.proname, pg_get_function_identity_arguments(p.oid);
 SQL
 }
 
@@ -230,6 +260,19 @@ SQL
   expect_permission_denied "$1" 'SET ROLE rehearsal_api; UPDATE patients SET "fullName" = "fullName" WHERE false;'
   expect_permission_denied "$1" 'SET ROLE rehearsal_ungranted; SELECT id FROM patients;'
 
+}
+
+check_delete_guard() {
+  local output
+  if output=$(psql_in "$1" -v VERBOSITY=verbose -c 'DELETE FROM public.patients;' 2>&1); then
+    echo 'Synthetic deletion guard unexpectedly allowed a delete.' >&2
+    return 1
+  fi
+  if ! grep -q 'ERROR:  55000: Synthetic delete guard' <<< "$output"; then
+    echo 'Synthetic deletion guard failed for an unexpected reason.' >&2
+    return 1
+  fi
+  [[ "$(psql_in "$1" -Atc 'SELECT count(*) FROM public.patients')" == 2 ]]
 }
 
 check_fixture_counts() {
@@ -275,6 +318,7 @@ drill_gpg() {
 }
 
 check_role_access source_clinic
+check_delete_guard source_clinic
 check_fixture_counts source_clinic
 expected=$(snapshot source_clinic)
 [[ $(wc -l <<< "$expected") -eq 2 ]]
@@ -283,6 +327,8 @@ grep -q '^\["column",' <<< "$expected_catalog"
 grep -q '^\["enum",' <<< "$expected_catalog"
 grep -q '^\["constraint",' <<< "$expected_catalog"
 grep -q '^\["index",' <<< "$expected_catalog"
+grep -q '^\["trigger",' <<< "$expected_catalog"
+grep -q '^\["routine",' <<< "$expected_catalog"
 dump_start=$(now_ms)
 docker exec "$container" pg_dump -U postgres -Fc -f /tmp/synthetic-clinics.dump source_clinic
 checksum=$(docker exec "$container" sha256sum /tmp/synthetic-clinics.dump)
@@ -358,13 +404,14 @@ docker exec "$container" pg_restore --list /tmp/synthetic-clinics.dump >/dev/nul
 restore_start=$(now_ms)
 docker exec "$container" pg_restore -U postgres --exit-on-error --single-transaction -d restored_clinic /tmp/synthetic-clinics.dump
 check_role_access restored_clinic
+check_delete_guard restored_clinic
 check_fixture_counts restored_clinic
 document_references restored_clinic | node scripts/recovery-set.mjs verify "$bundle" "$receipt"
 actual=$(snapshot restored_clinic)
 [[ "$actual" == "$expected" ]]
 actual_catalog=$(catalog_snapshot restored_clinic)
 if [[ "$actual_catalog" != "$expected_catalog" ]]; then
-  echo 'Restored columns, enums, constraints, indexes or access controls differ from the source.' >&2
+  echo 'Restored schema, routines, triggers or access controls differ from the source.' >&2
   exit 1
 fi
 [[ "$(psql_in restored_clinic -Atc "SELECT count(*) FROM clinics WHERE name = 'Synthetic post-backup write'")" == 0 ]]
