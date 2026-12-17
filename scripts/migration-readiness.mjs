@@ -66,7 +66,10 @@ export function classifyMigrationChecksums(expectedSql, rows) {
 }
 
 function validTimestamp(value) {
-  return value === null || typeof value === "string";
+  return (
+    value === null ||
+    (typeof value === "string" && Number.isFinite(Date.parse(value)))
+  );
 }
 
 export function assessMigrationLedger(expectedChecksums, rows) {
