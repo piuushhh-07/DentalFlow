@@ -124,6 +124,29 @@ A successful diagnostic confirms only agreement with the deployed receiver.
 Actual Razorpay signed delivery, event processing, scheduled charges and
 renewals remain separate launch requirements.
 
+### Exact delivery acceptance
+
+Fresh read-only catalog and aggregate checks after #565 found 53 completed
+production migrations, 70 staging migrations, no unfinished migration rows,
+and zero persisted staging billing webhook events. With 79 repository
+migrations, 26 production and 9 staging files remain unapplied. The master
+validation check passed; its scheduled-monitor cadence check reported stale.
+These observations do not authorize database changes.
+
+For the signed-delivery gate, record an actual Test Mode authorization
+delivery from the Razorpay dashboard to the dedicated staging receiver.
+After confirming the dashboard HTTP success, run **Guarded Staging Signed
+Delivery Evidence** on master with the exact authorization event ID and the
+approved synthetic owner configured in the existing protected evidence
+environment. The workflow checks unsigned and signing-secret controls without
+an event ID, a processed authorization row and the matching local trial start
+and provider mandate. It never creates a subscription or submits a valid event.
+Attach the dashboard delivery result separately; database evidence alone
+cannot establish provider provenance. Verify a provider retry preserves the
+same processed event and trial start. Do not paste keys, raw payloads or
+clinical data into the issue. Keep this gate open until the actual evidence
+is reviewed.
+
 ### Starter monthly · 14 December 2026 · Razorpay Test Mode
 
 The [protected Preview at #494](https://dental-flow-1l5evo9mi-piuushhh-07s-projects.vercel.app/staging/billing-walkthrough)

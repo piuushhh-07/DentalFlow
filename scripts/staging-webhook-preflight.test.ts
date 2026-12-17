@@ -5,6 +5,7 @@ import test from "node:test";
 import { POST } from "../staging-webhook/app/api/webhooks/razorpay/route";
 import { verifyStagingWebhookReceiver } from "./staging-webhook-preflight";
 import { checkStagingSigningSecret } from "./staging-webhook-signature-check";
+import { verifyProcessedAuthorization } from "./staging-signed-delivery-evidence";
 
 test("preflight sends only an unsigned request to the dedicated receiver", async () => {
   const request: typeof fetch = async (url, options) => {
@@ -168,6 +169,51 @@ test("signature preflight rejects an unverified negative control", async () => {
         Response.json({ error: "Unexpected response" }, { status }),
       ),
       /negative signature control failed/,
+    );
+  }
+});
+
+test("signed-delivery evidence correlates the exact processed event to the authorized trial", () => {
+  const authorizedAt = new Date("2026-12-17T10:00:00Z");
+  const expected = {
+    eventId: "evt_fixture",
+    providerId: "sub_fixture",
+    planId: "plan_fixture",
+    authorizedAt,
+    checkoutExpiresAt: +authorizedAt + 60_000,
+  };
+  const event = {
+    providerEventId: expected.eventId,
+    eventType: "subscription.authenticated",
+    status: "PROCESSED",
+    attemptCount: 1,
+    eventCreatedAt: authorizedAt,
+    processedAt: new Date(+authorizedAt + 2_000),
+    receivedAt: new Date(+authorizedAt + 1_000),
+    processingStartedAt: null,
+    payload: {
+      eventType: "subscription.authenticated",
+      subscription: {
+        id: expected.providerId,
+        planId: expected.planId,
+        status: "authenticated",
+      },
+    },
+  };
+  verifyProcessedAuthorization(event, expected);
+  for (const change of [
+    { providerEventId: "evt_other" },
+    { eventType: "subscription.charged" },
+    { status: "FAILED" },
+    { attemptCount: 0 },
+    { processedAt: null },
+    { processedAt: new Date(+authorizedAt - 1) },
+    { processingStartedAt: authorizedAt },
+    { eventCreatedAt: new Date(+authorizedAt + 1) },
+    { payload: { ...event.payload, subscription: { id: "sub_other" } } },
+  ]) {
+    assert.throws(() =>
+      verifyProcessedAuthorization({ ...event, ...change }, expected),
     );
   }
 });
