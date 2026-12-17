@@ -54,7 +54,10 @@ test("rejects a mismatched secret and malformed signature encodings", () => {
 test("empty or whitespace-only webhook secrets cannot authenticate events", () => {
   for (const secret of ["", " "]) {
     const signed = createHmac("sha256", secret).update(rawBody).digest("hex");
-    assert.equal(verifyRazorpayWebhookSignature(rawBody, signed, secret), false);
+    assert.equal(
+      verifyRazorpayWebhookSignature(rawBody, signed, secret),
+      false,
+    );
   }
 });
 
