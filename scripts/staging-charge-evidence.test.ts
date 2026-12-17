@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   matchesCapturedCharge,
+  verifyActiveAutoPayEvidence,
   verifyChargePeriod,
   verifyProviderCapturedCharge,
   verifyTrialCancellation,
@@ -157,6 +158,48 @@ test("AutoPay evidence rejects refunded, mismatched and incomplete provider capt
     assert.throws(
       () => verifyProviderCapturedCharge(receipt, { ...remote, ...change }),
       /does not match the unrefunded receipt/,
+    );
+  }
+});
+
+test("captured AutoPay evidence requires active access and the matching clinic mandate", () => {
+  const now = Date.parse("2026-12-21T00:00:00Z");
+  const local = {
+    status: "ACTIVE",
+    currentPeriodEnd: new Date(now + 86_400_000),
+  };
+  const expected = { clinicId: "clinic", subscriptionId: "subscription" };
+  const remote = {
+    status: "active",
+    notes: { clinic_id: "clinic", local_subscription_id: "subscription" },
+  };
+  verifyActiveAutoPayEvidence(local, remote, expected, now);
+  for (const change of [
+    { status: "PAST_DUE" },
+    { currentPeriodEnd: null },
+    { currentPeriodEnd: new Date(now) },
+  ]) {
+    assert.throws(() =>
+      verifyActiveAutoPayEvidence(
+        { ...local, ...change },
+        remote,
+        expected,
+        now,
+      ),
+    );
+  }
+  for (const change of [
+    { status: "cancelled" },
+    { notes: { ...remote.notes, clinic_id: "other" } },
+    { notes: { ...remote.notes, local_subscription_id: "other" } },
+  ]) {
+    assert.throws(() =>
+      verifyActiveAutoPayEvidence(
+        local,
+        { ...remote, ...change },
+        expected,
+        now,
+      ),
     );
   }
 });

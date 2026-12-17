@@ -103,3 +103,26 @@ export function verifyChargePeriod(payload: unknown, expectedStart: number) {
   assert.ok(end > start, "Charge period must end after it starts");
   return { start, end };
 }
+
+export function verifyActiveAutoPayEvidence(
+  local: { status: string; currentPeriodEnd: Date | null },
+  remote: unknown,
+  expected: { clinicId: string; subscriptionId: string },
+  now = Date.now(),
+) {
+  assert.equal(local.status, "ACTIVE");
+  assert.ok(
+    local.currentPeriodEnd && +local.currentPeriodEnd > now,
+    "The captured period does not currently grant access",
+  );
+  const parsed = z
+    .object({
+      status: z.literal("active"),
+      notes: z.object({
+        clinic_id: z.literal(expected.clinicId),
+        local_subscription_id: z.literal(expected.subscriptionId),
+      }),
+    })
+    .safeParse(remote);
+  assert.ok(parsed.success, "Provider mandate is not active for this clinic");
+}
