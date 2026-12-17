@@ -151,8 +151,8 @@ export default async function PlatformAdminPage() {
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 className="text-lg font-semibold">Subscription mix</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Latest stored status for each clinic. Not verified paid
-                  access or revenue; demonstration clinics may be included.
+                  Latest stored status for each clinic. Not verified paid access
+                  or revenue; demonstration clinics may be included.
                 </p>
                 <dl className="mt-4 space-y-3">
                   {Object.entries(counts).map(([status, count]) => (
