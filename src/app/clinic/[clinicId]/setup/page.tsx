@@ -11,6 +11,8 @@ import {
   ClinicRoleDeniedError,
 } from "@/features/auth/lib/authorization";
 import { requireClinicRole } from "@/features/auth/lib/server-auth";
+import { SetupStepGuidance } from "@/features/onboarding/components/setup-step-guidance";
+import { setupStepNavigation } from "@/features/onboarding/lib/setup-guidance";
 import { SetupProgress } from "@/features/onboarding/components/setup-progress";
 import { readSetupActivity } from "@/features/onboarding/lib/setup-activity";
 import { setupWizard } from "@/features/onboarding/lib/setup-wizard";
@@ -70,8 +72,12 @@ export default async function ClinicSetupPage({
     appointment: "Open calendar",
     team: "Manage staff access",
   };
-  const index = wizard.steps.findIndex((step) => step.id === wizard.current.id);
-  const next = wizard.steps[index + 1];
+  const navigation = setupStepNavigation(
+    clinicId,
+    wizard.steps,
+    wizard.current.id,
+  );
+  const recommendation = wizard.recommendation;
 
   return (
     <AppShell clinicId={clinicId}>
@@ -94,6 +100,26 @@ export default async function ClinicSetupPage({
         </header>
         <div className="space-y-4">
           <SetupProgress progress={wizard} />
+          {recommendation && recommendation.id !== wizard.current.id && (
+            <aside className="flex flex-col gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase text-teal-800">
+                  {recommendation.optional
+                    ? "Suggested optional step"
+                    : "Recommended next step"}
+                </p>
+                <h2 className="mt-1 font-semibold text-slate-900">
+                  {recommendation.title}
+                </h2>
+              </div>
+              <Link
+                href={`${base}/setup?step=${recommendation.id}`}
+                className="inline-flex min-h-11 items-center self-start rounded-lg border border-teal-700 bg-white px-4 text-sm font-semibold text-teal-800"
+              >
+                View step
+              </Link>
+            </aside>
+          )}
           <nav aria-label="Clinic setup steps">
             <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {wizard.steps.map((step) => (
@@ -123,6 +149,7 @@ export default async function ClinicSetupPage({
           <p className="text-sm leading-6 text-slate-600">
             {wizard.current.description}
           </p>
+          <SetupStepGuidance step={wizard.current.id} />
           {wizard.current.id === "resources" && (
             <ScheduleResourceForm
               clinicId={clinicId}
@@ -148,12 +175,20 @@ export default async function ClinicSetupPage({
             >
               {labels[wizard.current.id]}
             </Link>
-            {next && (
+            {navigation.previous && (
               <Link
-                href={`${base}/setup?step=${next.id}`}
+                href={navigation.previous}
                 className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700"
               >
-                {wizard.current.done ? "Next optional step" : "Skip for now"}
+                Previous step
+              </Link>
+            )}
+            {navigation.next && (
+              <Link
+                href={navigation.next.href}
+                className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700"
+              >
+                {navigation.next.label}
               </Link>
             )}
             <Link
