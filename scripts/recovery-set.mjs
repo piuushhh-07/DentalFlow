@@ -96,6 +96,12 @@ async function main() {
   requireValid(
     (await lstat(root)).isDirectory() && (await lstat(files)).isDirectory(),
   );
+  const rootEntries = (await readdir(root)).sort();
+  requireValid(
+    rootEntries.length === 2 &&
+      rootEntries[0] === "database.dump" &&
+      rootEntries[1] === bucket,
+  );
   const refs = await readReferences();
   const missing = new Set(refs);
   await checkInventory(files, missing);
