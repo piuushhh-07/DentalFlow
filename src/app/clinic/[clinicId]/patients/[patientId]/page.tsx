@@ -99,73 +99,9 @@ export default async function PatientDetailPage({
     throw error;
   }
 
-  const [
-    patient,
-    insurancePolicies,
-    odontogramEntries,
-    odontogramTreatmentPlans,
-    treatmentPlans,
-    clinicalRecords,
-    prescriptions,
-    medicineCatalogue,
-    treatmentEstimates,
-    patientAppointments,
-    recalls,
-    financialEntries,
-    insuranceClaimsResult,
-    preAuthorizations,
-    messageHistory,
-  ] = await Promise.all([
-    measureServerOperation("patient360.patient", () =>
-      getClinicPatient(membership.clinicId, patientId.data),
-    ),
-    measureServerOperation("patient360.insurance_policies", () =>
-      listInsurancePolicies(membership.clinicId, "", patientId.data),
-    ),
-    measureServerOperation("patient360.odontogram_entries", () =>
-      listPatientOdontogramEntries(membership.clinicId, patientId.data),
-    ),
-    measureServerOperation("patient360.odontogram_treatment_plans", () =>
-      listPatientOdontogramTreatmentPlans(membership.clinicId, patientId.data),
-    ),
-    measureServerOperation("patient360.treatment_plans", () =>
-      listPatientTreatmentPlans(membership.clinicId, patientId.data),
-    ),
-    measureServerOperation("patient360.clinical_records", () =>
-      listPatientDentalClinicalRecords(membership.clinicId, patientId.data),
-    ),
-    measureServerOperation("patient360.prescriptions", () =>
-      listPatientPrescriptions(membership.clinicId, patientId.data),
-    ),
-    measureServerOperation("patient360.medicine_catalogue", () =>
-      listClinicPrescriptionMedicineCatalogue(membership.clinicId),
-    ),
-    measureServerOperation("patient360.estimates", () =>
-      listPatientTreatmentEstimates(membership.clinicId, patientId.data),
-    ),
-    measureServerOperation("patient360.appointments", () =>
-      listPatientAppointments(membership.clinicId, patientId.data),
-    ),
-    measureServerOperation("patient360.recalls", () =>
-      listPatientRecalls(membership.clinicId, patientId.data),
-    ),
-    measureServerOperation("patient360.financial_entries", () =>
-      listPatientTreatmentFinancialEntries(membership.clinicId, patientId.data),
-    ),
-    measureServerOperation("patient360.insurance_claims", () =>
-      listInsuranceClaims(membership.clinicId, {
-        query: "",
-        patientId: patientId.data,
-        page: 1,
-      }),
-    ),
-    measureServerOperation("patient360.pre_authorizations", () =>
-      listInsurancePreAuthorizations(membership.clinicId, "", patientId.data),
-    ),
-    measureServerOperation("patient360.message_history", () =>
-      listPatientMessageHistory(membership.clinicId, patientId.data),
-    ),
-  ]);
+  const patient = await measureServerOperation("patient360.patient", () =>
+    getClinicPatient(membership.clinicId, patientId.data),
+  );
 
   if (!patient) {
     notFound();
@@ -263,6 +199,70 @@ export default async function PatientDetailPage({
       </AppShell>
     );
   }
+  const [
+    insurancePolicies,
+    odontogramEntries,
+    odontogramTreatmentPlans,
+    treatmentPlans,
+    clinicalRecords,
+    prescriptions,
+    medicineCatalogue,
+    treatmentEstimates,
+    patientAppointments,
+    recalls,
+    financialEntries,
+    insuranceClaimsResult,
+    preAuthorizations,
+    messageHistory,
+  ] = await Promise.all([
+    measureServerOperation("patient360.insurance_policies", () =>
+      listInsurancePolicies(membership.clinicId, "", patientId.data),
+    ),
+    measureServerOperation("patient360.odontogram_entries", () =>
+      listPatientOdontogramEntries(membership.clinicId, patientId.data),
+    ),
+    measureServerOperation("patient360.odontogram_treatment_plans", () =>
+      listPatientOdontogramTreatmentPlans(membership.clinicId, patientId.data),
+    ),
+    measureServerOperation("patient360.treatment_plans", () =>
+      listPatientTreatmentPlans(membership.clinicId, patientId.data),
+    ),
+    measureServerOperation("patient360.clinical_records", () =>
+      listPatientDentalClinicalRecords(membership.clinicId, patientId.data),
+    ),
+    measureServerOperation("patient360.prescriptions", () =>
+      listPatientPrescriptions(membership.clinicId, patientId.data),
+    ),
+    measureServerOperation("patient360.medicine_catalogue", () =>
+      listClinicPrescriptionMedicineCatalogue(membership.clinicId),
+    ),
+    measureServerOperation("patient360.estimates", () =>
+      listPatientTreatmentEstimates(membership.clinicId, patientId.data),
+    ),
+    measureServerOperation("patient360.appointments", () =>
+      listPatientAppointments(membership.clinicId, patientId.data),
+    ),
+    measureServerOperation("patient360.recalls", () =>
+      listPatientRecalls(membership.clinicId, patientId.data),
+    ),
+    measureServerOperation("patient360.financial_entries", () =>
+      listPatientTreatmentFinancialEntries(membership.clinicId, patientId.data),
+    ),
+    measureServerOperation("patient360.insurance_claims", () =>
+      listInsuranceClaims(membership.clinicId, {
+        query: "",
+        patientId: patientId.data,
+        page: 1,
+      }),
+    ),
+    measureServerOperation("patient360.pre_authorizations", () =>
+      listInsurancePreAuthorizations(membership.clinicId, "", patientId.data),
+    ),
+    measureServerOperation("patient360.message_history", () =>
+      listPatientMessageHistory(membership.clinicId, patientId.data),
+    ),
+  ]);
+
   const correctionSource = prescriptions.find(
     (prescription) =>
       prescription.id === resolvedSearchParams?.amendsPrescriptionId,
@@ -418,16 +418,16 @@ export default async function PatientDetailPage({
           Back to patients
         </Link>
 
-        <header className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex items-start gap-4">
+        <header className="mt-5 flex flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-start sm:justify-between sm:p-6">
+          <div className="flex min-w-0 items-start gap-4">
             <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-teal-50 text-teal-800">
               <UserRound aria-hidden="true" className="size-6" />
             </span>
             <div>
               <p className="text-sm font-medium text-teal-700">
-                Patient record
+                Patient record · Patient360
               </p>
-              <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">
+              <h1 className="mt-1 break-words text-3xl font-semibold tracking-tight text-slate-900">
                 {patient.fullName}
               </h1>
               <p className="mt-1 text-sm text-slate-600">
@@ -517,6 +517,34 @@ export default async function PatientDetailPage({
           >
             Activity
           </Link>
+        </nav>
+
+        <nav
+          aria-label="Jump to patient sections"
+          className="mt-4 rounded-xl border border-slate-200 bg-white p-4"
+        >
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Jump to section
+          </p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {[
+              ["odontogram", "Dental chart"],
+              ["clinical-records", "Clinical notes"],
+              ["prescriptions", "Medication records"],
+              ["estimates", "Treatment estimates"],
+              ["patient-financial-history", "Payment history"],
+              ["patient-insurance", "Claims and approvals"],
+              ["patient-policies", "Policy records"],
+            ].map(([id, label]) => (
+              <Link
+                className="inline-flex min-h-9 items-center rounded text-sm font-medium text-teal-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                href={`#${id}`}
+                key={id}
+              >
+                {label}
+              </Link>
+            ))}
+          </div>
         </nav>
 
         <Patient360Overview
