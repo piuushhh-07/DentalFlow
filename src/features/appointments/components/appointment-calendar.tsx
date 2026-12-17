@@ -15,6 +15,7 @@ import {
   getAppointmentPosition,
   getAppointmentTimeAtCalendarPosition,
   navigateAppointmentCalendar,
+  layoutCalendarLanes,
   type AppointmentCalendarView,
 } from "@/features/appointments/lib/appointment-calendar";
 
@@ -287,7 +288,11 @@ export function AppointmentCalendar({
     };
   }
 
-  function renderAppointmentCard(appointment: Appointment) {
+  function renderAppointmentCard(
+    appointment: Appointment,
+    lane: number,
+    lanes: number,
+  ) {
     const { time } = appointmentDateTime(appointment.scheduledAt);
     const position = getAppointmentPosition(
       time,
@@ -296,7 +301,7 @@ export function AppointmentCalendar({
     );
     return (
       <button
-        className={`absolute left-1 right-1 z-10 overflow-hidden rounded-md border-l-4 px-1.5 py-0.5 text-left text-[10px] leading-3 shadow-sm hover:brightness-[0.98] sm:px-2 ${statusClass[appointment.status]}`}
+        className={`absolute z-10 overflow-hidden rounded-md border-l-4 px-1.5 py-0.5 text-left text-[10px] leading-3 shadow-sm hover:brightness-[0.98] sm:px-2 ${statusClass[appointment.status]}`}
         key={appointment.id}
         onClick={(event) => {
           event.stopPropagation();
@@ -306,6 +311,8 @@ export function AppointmentCalendar({
         style={{
           top: `${position.topPercent}%`,
           height: `${Math.max(position.heightPercent, (40 / GRID_HEIGHT) * 100)}%`,
+          left: `calc(${(lane / lanes) * 100}% + 2px)`,
+          width: `calc(${100 / lanes}% - 4px)`,
         }}
         type="button"
       >
@@ -324,6 +331,18 @@ export function AppointmentCalendar({
   }
 
   function renderTimeGrid(days: readonly string[]) {
+    const layouts = new Map(
+      days.map((day) => [
+        day,
+        layoutCalendarLanes(
+          (appointmentsByDate.get(day) ?? []).map((appointment) => ({
+            id: appointment.id,
+            time: appointmentDateTime(appointment.scheduledAt).time,
+            durationMinutes: appointment.durationMinutes,
+          })),
+        ),
+      ]),
+    );
     return (
       <div className="overflow-x-auto">
         <div
@@ -388,9 +407,14 @@ export function AppointmentCalendar({
                   }}
                 />
               ))}
-              {appointmentsByDate
-                .get(day)
-                ?.map((appointment) => renderAppointmentCard(appointment))}
+              {appointmentsByDate.get(day)?.map((appointment) => {
+                const layout = layouts.get(day)?.get(appointment.id);
+                return renderAppointmentCard(
+                  appointment,
+                  layout?.lane ?? 0,
+                  layout?.lanes ?? 1,
+                );
+              })}
             </div>
           ))}
         </div>
@@ -540,6 +564,7 @@ export function AppointmentCalendar({
               {(["day", "week", "month"] as const).map((calendarView) => (
                 <button
                   className={`rounded-md px-2 py-1.5 text-xs font-medium capitalize sm:px-3 sm:text-sm ${view === calendarView ? "bg-white text-teal-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                  aria-pressed={view === calendarView}
                   key={calendarView}
                   onClick={() => navigate(date, calendarView)}
                   type="button"

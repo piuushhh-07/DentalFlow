@@ -173,7 +173,39 @@ export default async function ClinicAppointmentsPage({
           </a>
         </header>
 
-        <div className="mt-6">
+        <nav
+          aria-label="Appointment workspace sections"
+          className="mt-5 flex flex-wrap gap-3 rounded-xl border border-slate-200 bg-white p-3"
+        >
+          <Link
+            className="inline-flex min-h-9 items-center px-2 text-sm font-medium text-teal-800 hover:underline"
+            href="#appointment-calendar"
+          >
+            Calendar
+          </Link>
+          <Link
+            className="inline-flex min-h-9 items-center px-2 text-sm font-medium text-teal-800 hover:underline"
+            href="#online-booking"
+          >
+            Online booking requests
+          </Link>
+          <Link
+            className="inline-flex min-h-9 items-center px-2 text-sm font-medium text-teal-800 hover:underline"
+            href="#cancellation-requests"
+          >
+            Cancellation requests
+          </Link>
+          {membership.role === ClinicRole.OWNER && (
+            <Link
+              className="inline-flex min-h-9 items-center px-2 text-sm font-medium text-teal-800 hover:underline"
+              href="#schedule-resources"
+            >
+              Schedule resources
+            </Link>
+          )}
+        </nav>
+
+        <div className="mt-6 scroll-mt-4" id="appointment-calendar">
           <AppointmentCalendar
             appointments={appointments.map((appointment) => ({
               id: appointment.id,
@@ -211,7 +243,10 @@ export default async function ClinicAppointmentsPage({
           />
         </div>
 
-        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <section
+          className="mt-6 scroll-mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+          id="online-booking"
+        >
           <h2 className="mb-4 text-lg font-semibold text-slate-900">
             Online booking
           </h2>
@@ -236,7 +271,10 @@ export default async function ClinicAppointmentsPage({
           </div>
         </section>
 
-        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <section
+          className="mt-6 scroll-mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+          id="cancellation-requests"
+        >
           <h2 className="mb-3 text-lg font-semibold text-slate-900">
             Patient cancellation requests
           </h2>
