@@ -115,6 +115,35 @@ export async function retireCouponDraft(
   if (!latest) return "not-found";
   if (latest.version !== expectedVersion || latest.state !== "DRAFT")
     return "stale";
+  const active = await tx.platformCoupon.findFirst({
+    where: { code },
+    orderBy: { version: "desc" },
+  });
+  if (active?.state === "ACTIVE") {
+    // A reservation may already be creating a provider subscription. Do not
+    // invalidate it mid-flight or silently change its accepted terms.
+    const outstanding = await tx.platformCouponRedemption.count({
+      where: { couponCode: code, status: "RESERVED" },
+    });
+    if (outstanding > 0) return "pending-redemptions";
+
+    await tx.platformCoupon.create({
+      data: {
+        code,
+        version: active.version + 1,
+        actorUserId,
+        planCodes: active.planCodes,
+        percent: active.percent,
+        startsAt: active.startsAt,
+        endsAt: active.endsAt,
+        maxRedemptions: active.maxRedemptions,
+        firstSubscriptionOnly: active.firstSubscriptionOnly,
+        providerOfferId: active.providerOfferId,
+        discountDurationCycles: active.discountDurationCycles,
+        state: "RETIRED",
+      },
+    });
+  }
   await tx.platformCouponDraft.create({
     data: {
       ...latest,
@@ -169,7 +198,9 @@ export async function activateCouponDraft(
     orderBy: { version: "desc" },
     select: { id: true, state: true },
   });
-  if (active?.state === "ACTIVE") return "already-active";
+  if (active) {
+    return active.state === "ACTIVE" ? "already-active" : "stale";
+  }
 
   await tx.platformCoupon.create({
     data: {
@@ -226,11 +257,8 @@ export async function reservePlatformCoupon(
   ) {
     return "invalid";
   }
-  await tx.$queryRaw`
-    SELECT pg_advisory_xact_lock(
-      hashtextextended(${"coupon-redemption:" + code}, 0)
-    ) IS NULL
-  `;
+  // Retirement, activation and new reservations serialize by coupon code.
+  await lockCouponCode(tx, code);
 
   const coupon = await tx.platformCoupon.findFirst({
     where: { code },
