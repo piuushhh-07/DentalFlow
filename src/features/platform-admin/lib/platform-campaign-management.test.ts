@@ -160,3 +160,25 @@ test("campaign cancellation appends a revision and rejects stale versions", asyn
     "stale",
   );
 });
+
+test("campaign changes stop before writes when the operator grant is absent", async () => {
+  const creation = transactionHarness({ grants: [] });
+  assert.equal(
+    await createPlatformCampaign(creation.tx, actorId, campaignId, input),
+    "denied",
+  );
+  assert.equal(creation.calls.length, 1);
+
+  const parsed = parsePlatformCampaignCancellationInput({
+    campaignId,
+    expectedVersion: 1,
+    confirmed: true,
+  });
+  assert.ok(parsed.success);
+  const cancellation = transactionHarness({ grants: [] });
+  assert.equal(
+    await cancelPlatformCampaign(cancellation.tx, actorId, parsed.data),
+    "denied",
+  );
+  assert.equal(cancellation.calls.length, 1);
+});
