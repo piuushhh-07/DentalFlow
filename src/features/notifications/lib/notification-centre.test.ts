@@ -29,3 +29,17 @@ test("staff never query billing or disabled support data", async () => {
     supportAvailable: false,
   });
 });
+
+test("invalid notification windows fail before database reads", async () => {
+  const db = {} as Parameters<typeof readNotificationCentre>[0];
+  for (const now of [new Date(Number.NaN), new Date(-8640000000000000)]) {
+    await assert.rejects(
+      readNotificationCentre(
+        db,
+        { clinicId: "clinic", userId: "owner", role: "OWNER" },
+        { supportEnabled: true, now },
+      ),
+      /Invalid notification reporting window/,
+    );
+  }
+});
