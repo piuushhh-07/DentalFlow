@@ -70,8 +70,9 @@ export function canApplyRazorpayEvent(
   eventCreatedAt: Date,
 ): boolean {
   return (
-    lastProviderEventCreatedAt === null ||
-    eventCreatedAt.getTime() > lastProviderEventCreatedAt.getTime()
+    Number.isFinite(eventCreatedAt.getTime()) &&
+    (lastProviderEventCreatedAt === null ||
+      eventCreatedAt.getTime() > lastProviderEventCreatedAt.getTime())
   );
 }
 
@@ -364,6 +365,8 @@ export function effectiveRenewalPlan<
     pending?.providerPlanId !== providerPlanId ||
     !effectiveAt ||
     !periodStart ||
+    !Number.isFinite(effectiveAt.getTime()) ||
+    !Number.isFinite(periodStart.getTime()) ||
     periodStart < effectiveAt
   )
     return null;
