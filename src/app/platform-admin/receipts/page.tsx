@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { PaymentTrends } from "@/features/platform-admin/components/payment-trends";
 import { formatRecordedRupees } from "@/features/platform-admin/lib/recorded-receipts";
 import { loadRecordedReceipts } from "@/features/platform-admin/lib/recorded-receipts-loader";
 
@@ -47,6 +48,7 @@ export default async function PlatformReceiptsPage() {
             </p>
           </article>
         </section>
+        <PaymentTrends report={report.trends} />
         <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
           <h2 className="text-xl font-semibold">
             Stored webhook and payment reconciliation

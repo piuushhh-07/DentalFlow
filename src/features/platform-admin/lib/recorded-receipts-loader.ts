@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db/prisma";
 import { fetchRazorpayTestPayment } from "@/features/billing/lib/razorpay-client";
 
+import { readPaymentTrends } from "./payment-trends";
 import { readLifecycleAnalytics } from "./lifecycle-analytics";
 import {
   providerCheckEnabled,
@@ -20,17 +21,19 @@ export async function loadRecordedReceipts() {
   if (allowed.length === 0) notFound();
   await requirePlatformAdmin("VIEW_RECORDED_RECEIPTS", allowed);
   const asOf = new Date();
-  const [receipts, estimates, lifecycle, reconciliation] = await Promise.all([
-    readRecordedReceipts(prisma, asOf),
-    readRecurringEstimates(prisma, asOf),
-    readLifecycleAnalytics(prisma, asOf),
-    readBillingReconciliation(prisma, asOf).catch((error: unknown) => {
-      console.error("Platform billing reconciliation unavailable.", {
-        errorName: error instanceof Error ? error.name : "UnknownError",
-      });
-      return null;
-    }),
-  ]);
+  const [receipts, estimates, lifecycle, reconciliation, trends] =
+    await Promise.all([
+      readRecordedReceipts(prisma, asOf),
+      readRecurringEstimates(prisma, asOf),
+      readLifecycleAnalytics(prisma, asOf),
+      readBillingReconciliation(prisma, asOf).catch((error: unknown) => {
+        console.error("Platform billing reconciliation unavailable.", {
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+        return null;
+      }),
+      readPaymentTrends(prisma, asOf).catch(() => null),
+    ]);
   const providerCheck = providerCheckEnabled(process.env)
     ? await readProviderPaymentCheck(
         prisma,
@@ -38,5 +41,12 @@ export async function loadRecordedReceipts() {
         asOf,
       ).catch(() => null)
     : null;
-  return { ...receipts, estimates, lifecycle, reconciliation, providerCheck };
+  return {
+    ...receipts,
+    estimates,
+    lifecycle,
+    reconciliation,
+    providerCheck,
+    trends,
+  };
 }
