@@ -55,7 +55,10 @@ export const patientIdSchema = z.string().uuid();
 
 export const patientSearchSchema = z.object({
   query: z.string().trim().max(100).default(""),
-  page: z.coerce.number().int().min(1).default(1),
+  page: z
+    .union([z.number(), z.string().regex(/^[1-9]\d*$/)])
+    .pipe(z.coerce.number().int().min(1).max(Number.MAX_SAFE_INTEGER))
+    .default(1),
 });
 
 export const PATIENT_PAGE_SIZE = 10;
