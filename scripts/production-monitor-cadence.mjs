@@ -8,6 +8,16 @@ export function describeMonitorCadence(runs, now = Date.now()) {
   if (!Array.isArray(runs) || !Number.isFinite(now)) {
     return { status: "unavailable", reason: "invalid_inventory" };
   }
+  if (
+    runs.some(
+      (run) =>
+        !run ||
+        typeof run.event !== "string" ||
+        typeof run.head_branch !== "string",
+    )
+  ) {
+    return { status: "unavailable", reason: "invalid_inventory" };
+  }
   const scheduled = runs
     .filter((run) => run?.event === "schedule" && run.head_branch === "master")
     .map((run) => ({ run, createdAt: Date.parse(run.created_at) }));
