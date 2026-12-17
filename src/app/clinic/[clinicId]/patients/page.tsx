@@ -9,6 +9,7 @@ import {
   formatIndianPhoneNumber,
   patientSearchSchema,
 } from "@/features/patients/lib/patient-validation";
+import { patientDirectoryHref } from "@/features/patients/lib/patient-directory-navigation";
 import { measureServerOperation } from "@/lib/performance/server-timing";
 
 type PatientListPageProps = Readonly<{
@@ -82,11 +83,13 @@ export default async function PatientListPage({
       ),
   );
   const basePath = `/clinic/${membership.clinicId}/patients`;
+  const viewHref = (page?: number) =>
+    patientDirectoryHref(basePath, { query, archived: showingArchived, page });
 
   return (
     <AppShell activeSection="patients" clinicId={membership.clinicId}>
       <div className="mx-auto max-w-6xl">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <header className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-end sm:justify-between sm:p-7">
           <div>
             <p className="text-sm font-medium text-teal-700">
               Clinic workspace
@@ -99,6 +102,16 @@ export default async function PatientListPage({
                 ? "Archived records are retained for reference and can be restored by a clinic owner."
                 : "A clinic-scoped directory for ongoing care and follow-ups."}
             </p>
+            <p className="mt-4 text-sm text-slate-600">
+              <span className="text-xl font-semibold tabular-nums text-slate-900">
+                {new Intl.NumberFormat("en-IN").format(pagination.totalCount)}
+              </span>{" "}
+              {query
+                ? "matching records"
+                : showingArchived
+                  ? "archived records"
+                  : "active records"}
+            </p>
           </div>
           <Link
             className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -107,36 +120,44 @@ export default async function PatientListPage({
             <Plus aria-hidden="true" className="size-4" />
             Add patient
           </Link>
-        </div>
+        </header>
 
-        <div className="mt-5 flex flex-wrap gap-2">
+        <nav
+          aria-label="Patient directory views"
+          className="mt-5 flex flex-wrap gap-2"
+        >
           <Link
+            aria-current={showingArchived ? undefined : "page"}
             className={
               showingArchived
                 ? "rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
                 : "rounded-md bg-teal-50 px-3 py-2 text-sm font-medium text-teal-800"
             }
-            href={basePath}
+            href={patientDirectoryHref(basePath, { query })}
           >
             Active patients
           </Link>
           <Link
+            aria-current={showingArchived ? "page" : undefined}
             className={
               showingArchived
                 ? "rounded-md bg-teal-50 px-3 py-2 text-sm font-medium text-teal-800"
                 : "rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
             }
-            href={`${basePath}?view=archived`}
+            href={patientDirectoryHref(basePath, { query, archived: true })}
           >
             Archived patients
           </Link>
-        </div>
+        </nav>
 
         <form
           action={basePath}
           className="my-6 flex flex-col gap-2 sm:flex-row"
           role="search"
         >
+          {showingArchived && (
+            <input name="view" type="hidden" value="archived" />
+          )}
           <label className="sr-only" htmlFor="patient-search">
             Search patients by name or phone
           </label>
@@ -158,6 +179,16 @@ export default async function PatientListPage({
           <Button variant="outline" type="submit">
             Search
           </Button>
+          {query && (
+            <Link
+              className="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-medium text-teal-800 hover:bg-teal-50"
+              href={patientDirectoryHref(basePath, {
+                archived: showingArchived,
+              })}
+            >
+              Clear search
+            </Link>
+          )}
         </form>
 
         <section
@@ -179,14 +210,25 @@ export default async function PatientListPage({
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">
                 {query
                   ? "Try another name or phone number, or clear your search."
-                  : "Add your first patient to start keeping treatment follow-ups and preventive care organized."}
+                  : showingArchived
+                    ? "Archived patient records will appear here when available."
+                    : "Add your first patient to start keeping treatment follow-ups and preventive care organized."}
               </p>
               {query ? (
                 <Link
                   className="mt-5 inline-flex min-h-10 items-center rounded-md px-3 text-sm font-medium text-teal-800 hover:bg-teal-50"
-                  href={basePath}
+                  href={patientDirectoryHref(basePath, {
+                    archived: showingArchived,
+                  })}
                 >
                   Clear search
+                </Link>
+              ) : showingArchived ? (
+                <Link
+                  className="mt-5 inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-teal-800 hover:bg-teal-50"
+                  href={basePath}
+                >
+                  View active patients
                 </Link>
               ) : (
                 <Link
@@ -293,7 +335,7 @@ export default async function PatientListPage({
             <nav aria-label="Patient list pages" className="flex gap-2">
               {pagination.hasPreviousPage ? (
                 <PageLink
-                  href={pageHref(basePath, query, pagination.page - 1)}
+                  href={viewHref(pagination.page - 1)}
                   label="Previous"
                 />
               ) : (
@@ -308,10 +350,7 @@ export default async function PatientListPage({
                 {pagination.page} / {pagination.totalPages}
               </span>
               {pagination.hasNextPage ? (
-                <PageLink
-                  href={pageHref(basePath, query, pagination.page + 1)}
-                  label="Next"
-                />
+                <PageLink href={viewHref(pagination.page + 1)} label="Next" />
               ) : (
                 <span className="rounded-md border border-slate-200 px-3 py-2 text-slate-400">
                   Next
@@ -348,15 +387,4 @@ function PageLink({ href, label }: Readonly<{ href: string; label: string }>) {
       {label}
     </Link>
   );
-}
-
-function pageHref(basePath: string, query: string, page: number): string {
-  const params = new URLSearchParams();
-
-  if (query) {
-    params.set("q", query);
-  }
-
-  params.set("page", String(page));
-  return `${basePath}?${params.toString()}`;
 }
