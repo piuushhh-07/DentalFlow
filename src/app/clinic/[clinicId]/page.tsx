@@ -111,7 +111,11 @@ export default async function ClinicDashboardPage({
   });
   if (!clinic) notFound();
 
-  const parsed = followUpSearchSchema.safeParse(resolvedSearchParams);
+  const parsed = followUpSearchSchema.safeParse({
+    tab: resolvedSearchParams.tab,
+    query: resolvedSearchParams.q,
+    page: resolvedSearchParams.page,
+  });
   const tab = parsed.success ? parsed.data.tab : "due-today";
   const query = parsed.success ? parsed.data.query : "";
   const page = parsed.success ? parsed.data.page : 1;
@@ -169,43 +173,77 @@ export default async function ClinicDashboardPage({
   return (
     <AppShell clinicId={membership.clinicId}>
       <div className="mx-auto max-w-6xl">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-sm font-medium text-teal-700">
-              {membership.role === "OWNER" ? "Clinic owner" : "Clinic staff"}
-            </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-[34px]">
-              {clinic.name}
-            </h1>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              Today&apos;s follow-up queue ·{" "}
-              {dateFormatter.format(new Date(`${clinicToday}T00:00:00.000Z`))}
-            </p>
+        <header className="rounded-2xl bg-slate-950 p-5 text-white sm:p-7">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-teal-300">
+                {membership.role === "OWNER" ? "Clinic owner" : "Clinic staff"}
+              </p>
+              <h1 className="mt-2 break-words text-3xl font-semibold tracking-tight sm:text-[34px]">
+                {clinic.name}
+              </h1>
+              <p className="mt-2 text-sm leading-6 text-slate-300">
+                Today&apos;s follow-up queue ·{" "}
+                {dateFormatter.format(new Date(`${clinicToday}T00:00:00.000Z`))}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-600 px-4 text-sm font-medium text-white hover:bg-slate-800 focus-visible:ring-2"
+                href={`/clinic/${membership.clinicId}/patients`}
+              >
+                Patient directory
+              </Link>
+              {membership.role === "OWNER" && (
+                <>
+                  <Link
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-600 px-4 text-sm font-semibold text-white hover:bg-slate-800 focus-visible:ring-2"
+                    href={`/clinic/${membership.clinicId}/settings/team`}
+                  >
+                    Manage team
+                  </Link>
+                  <Link
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-teal-300 px-4 text-sm font-semibold text-slate-950 hover:bg-teal-200 focus-visible:ring-2"
+                    href={`/clinic/${membership.clinicId}/billing`}
+                  >
+                    <CreditCard aria-hidden="true" className="size-4" />
+                    Billing
+                  </Link>
+                </>
+              )}
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              className="inline-flex h-10 items-center justify-center rounded-md border border-input bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              href={`/clinic/${membership.clinicId}/patients`}
-            >
-              Patient directory
-            </Link>
-            {membership.role === "OWNER" && (
-              <>
-                <Link
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                  href={`/clinic/${membership.clinicId}/settings/team`}
-                >
-                  Manage team
-                </Link>
-                <Link
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
-                  href={`/clinic/${membership.clinicId}/billing`}
-                >
-                  <CreditCard aria-hidden="true" className="size-4" />
-                  Billing
-                </Link>
-              </>
-            )}
+          <div className="mt-6 grid grid-cols-1 gap-2 border-t border-slate-700 pt-5 sm:grid-cols-3">
+            {[
+              {
+                label: "Appointments today",
+                value: appointmentsToday,
+                href: `${basePath}/appointments`,
+              },
+              {
+                label: "Follow-ups due today",
+                value: summary["due-today"],
+                href: `${basePath}#follow-up-queue`,
+              },
+              {
+                label: "Overdue follow-ups",
+                value: summary.overdue,
+                href: `${basePath}?tab=overdue#follow-up-queue`,
+              },
+            ].map((metric) => (
+              <Link
+                key={metric.label}
+                href={metric.href}
+                className="rounded-xl border border-slate-700 bg-slate-900 p-4 hover:border-teal-300 focus-visible:ring-2"
+              >
+                <span className="block text-sm text-slate-300">
+                  {metric.label}
+                </span>
+                <span className="mt-2 block text-3xl font-semibold tabular-nums">
+                  {metric.value}
+                </span>
+              </Link>
+            ))}
           </div>
         </header>
 
@@ -269,8 +307,9 @@ export default async function ClinicDashboardPage({
             const Icon = tabIcons[summaryTab];
             return (
               <Link
-                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-teal-200 hover:shadow"
-                href={tabHref(summaryTab)}
+                aria-current={tab === summaryTab ? "page" : undefined}
+                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-teal-200 hover:shadow focus-visible:ring-2 aria-[current=page]:border-teal-700 aria-[current=page]:bg-teal-50"
+                href={`${tabHref(summaryTab)}#follow-up-queue`}
                 key={summaryTab}
               >
                 <span className="flex items-center justify-between gap-2 text-slate-500">
@@ -289,23 +328,6 @@ export default async function ClinicDashboardPage({
             );
           })}
         </section>
-
-        <Link
-          className="mt-4 flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-teal-200"
-          href={`/clinic/${membership.clinicId}/appointments`}
-        >
-          <span>
-            <span className="block text-xs font-medium uppercase tracking-wide text-slate-500">
-              Appointments today
-            </span>
-            <span className="mt-1 block text-2xl font-semibold text-slate-900">
-              {appointmentsToday}
-            </span>
-          </span>
-          <span className="text-sm font-medium text-teal-800">
-            Open schedule →
-          </span>
-        </Link>
 
         <section
           aria-label="Treatment finance summary"
