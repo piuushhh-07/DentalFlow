@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   matchesCapturedCharge,
   verifyChargePeriod,
+  verifyProviderCapturedCharge,
   verifyTrialCancellation,
 } from "./staging-charge-evidence";
 
@@ -57,9 +58,11 @@ test("a captured charge must match the subscription, plan, receipt, amount and c
     status: "captured",
     amount: 49900,
     currency: "INR",
+    invoiceId: "inv_fixture",
   };
   const receipt = {
     providerPaymentId: payment.id,
+    providerInvoiceId: payment.invoiceId,
     amountMinor: payment.amount,
     currency: payment.currency,
   };
@@ -78,6 +81,9 @@ test("a captured charge must match the subscription, plan, receipt, amount and c
       { status: "authorized" },
       { amount: 99900 },
       { currency: "USD" },
+      { invoiceId: "inv_other" },
+      { invoiceId: null },
+      { invoiceId: undefined },
     ].map((change) => ({ subscription, payment: { ...payment, ...change } })),
   ])
     assert.equal(matches(payload), false);
@@ -116,4 +122,41 @@ test("a charge must cover a valid period starting at the scheduled boundary", ()
       ),
     /end after/,
   );
+});
+
+test("AutoPay evidence rejects refunded, mismatched and incomplete provider captures", () => {
+  const receipt = {
+    providerPaymentId: "pay_fixture",
+    providerInvoiceId: "inv_fixture",
+    amountMinor: 49900,
+    currency: "INR",
+  };
+  const remote = {
+    id: receipt.providerPaymentId,
+    entity: "payment",
+    amount: receipt.amountMinor,
+    currency: receipt.currency,
+    invoice_id: receipt.providerInvoiceId,
+    status: "captured",
+    captured: true,
+    amount_refunded: 0,
+  };
+  verifyProviderCapturedCharge(receipt, remote);
+  for (const change of [
+    { invoice_id: "inv_other" },
+    { invoice_id: null },
+    { invoice_id: undefined },
+    { amount_refunded: 1 },
+    { amount_refunded: undefined },
+    { status: "refunded" },
+    { captured: false },
+    { amount: 1 },
+    { currency: "USD" },
+    { id: "pay_other" },
+  ]) {
+    assert.throws(
+      () => verifyProviderCapturedCharge(receipt, { ...remote, ...change }),
+      /does not match the unrefunded receipt/,
+    );
+  }
 });

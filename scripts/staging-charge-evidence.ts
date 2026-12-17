@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
+import { compareProviderPayment } from "../src/features/platform-admin/lib/provider-payment-check";
 
 export function verifyTrialCancellation(
   expected: {
@@ -41,13 +42,21 @@ const chargePayload = z.object({
     status: z.literal("captured"),
     amount: z.number().int(),
     currency: z.string(),
+    invoiceId: z.string().nullable(),
   }),
 });
+
+type ChargeReceipt = {
+  providerPaymentId: string;
+  providerInvoiceId: string | null;
+  amountMinor: number;
+  currency: string;
+};
 
 export function matchesCapturedCharge(
   payload: unknown,
   expected: { id: string; planId: string },
-  receipt: { providerPaymentId: string; amountMinor: number; currency: string },
+  receipt: ChargeReceipt,
 ) {
   const charge = chargePayload.safeParse(payload);
   if (!charge.success) return false;
@@ -57,7 +66,20 @@ export function matchesCapturedCharge(
     subscription.planId === expected.planId &&
     payment.id === receipt.providerPaymentId &&
     payment.amount === receipt.amountMinor &&
-    payment.currency === receipt.currency
+    payment.currency === receipt.currency &&
+    payment.invoiceId === receipt.providerInvoiceId
+  );
+}
+
+// Reuse the same provider comparison as the operator reconciliation report.
+export function verifyProviderCapturedCharge(
+  receipt: ChargeReceipt,
+  remote: unknown,
+) {
+  assert.equal(
+    compareProviderPayment(receipt, remote),
+    "matched",
+    "Provider capture or invoice does not match the unrefunded receipt",
   );
 }
 
