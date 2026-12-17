@@ -69,6 +69,22 @@ This is the working list for [roadmap #387](https://github.com/piuushhh-07/Denta
 
 ## P0 — Hosted billing
 
+### Signing-secret diagnostic
+
+The manually approved **Staging webhook signing-secret check** workflow uses
+the separately configured Test Mode webhook secret in the
+`billing-staging-evidence` environment. It first sends an invalid signature
+and then a matching HMAC over an empty JSON object. Neither request includes
+an event ID. The receiver must reject the first at signature verification and
+the second at event-ID validation, before processing or storing an event.
+
+A mismatch is a configuration finding, not proof of a provider delivery
+failure. Configure the same reviewed Test Mode webhook signing secret through
+the approved secret-management process; never copy it into logs or a PR.
+A successful diagnostic confirms only agreement with the deployed receiver.
+Actual Razorpay signed delivery, event processing, scheduled charges and
+renewals remain separate launch requirements.
+
 ### Starter monthly · 14 December 2026 · Razorpay Test Mode
 
 The [protected Preview at #494](https://dental-flow-1l5evo9mi-piuushhh-07s-projects.vercel.app/staging/billing-walkthrough)

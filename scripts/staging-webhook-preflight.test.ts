@@ -4,6 +4,7 @@ import test from "node:test";
 
 import { POST } from "../staging-webhook/app/api/webhooks/razorpay/route";
 import { verifyStagingWebhookReceiver } from "./staging-webhook-preflight";
+import { checkStagingSigningSecret } from "./staging-webhook-signature-check";
 
 test("preflight sends only an unsigned request to the dedicated receiver", async () => {
   const request: typeof fetch = async (url, options) => {
@@ -120,4 +121,53 @@ test("preflight rejects missing configuration, unexpected acceptance and wrong r
     ),
     /unexpected response/,
   );
+});
+
+test("signed preflight checks the deployed secret without supplying an event ID", async () => {
+  const key = "synthetic-signing-key";
+  const expected = createHmac("sha256", key).update("{}").digest("hex");
+  const signatures: string[] = [];
+  const request: typeof fetch = async (url, options) => {
+    assert.equal(
+      url,
+      "https://dentalflow-staging-webhook.vercel.app/api/webhooks/razorpay",
+    );
+    assert.equal(options?.method, "POST");
+    assert.equal(options?.body, "{}");
+    assert.equal(options?.redirect, "error");
+    assert.ok(options?.signal);
+    const headers = new Headers(options?.headers);
+    assert.equal(headers.has("x-razorpay-event-id"), false);
+    const signature = headers.get("x-razorpay-signature") ?? "";
+    signatures.push(signature);
+    return Response.json(
+      {
+        error:
+          signature === expected
+            ? "Invalid webhook event ID."
+            : "Invalid webhook signature.",
+      },
+      { status: 400 },
+    );
+  };
+
+  assert.equal(await checkStagingSigningSecret(key, request), "matched");
+  assert.equal(signatures.length, 2);
+  assert.notEqual(signatures[0], expected);
+  assert.equal(signatures[1], expected);
+  await assert.rejects(
+    checkStagingSigningSecret("different-secret", request),
+    /signing secret does not match/,
+  );
+});
+
+test("signature preflight rejects an unverified negative control", async () => {
+  for (const status of [200, 503, 400]) {
+    await assert.rejects(
+      checkStagingSigningSecret("fixture", async () =>
+        Response.json({ error: "Unexpected response" }, { status }),
+      ),
+      /negative signature control failed/,
+    );
+  }
 });
