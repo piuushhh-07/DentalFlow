@@ -1064,3 +1064,29 @@ test("Test Mode plan verification only reads one validated plan and rejects live
   await assert.rejects(fetchRazorpayTestPlan("plan_123"));
   assert.equal(count, 1);
 });
+
+test("standard checkout rejects an unexpected provider coupon on create or recovery", async (context) => {
+  installCheckoutMocks(context);
+  const { createRazorpaySubscription, findRazorpaySubscriptionByLocalId } =
+    await import("./razorpay-client");
+  const response = { ...providerSubscription, offer_id: "offer_unexpected" };
+  globalThis.fetch = async (_, init) =>
+    Response.json(init?.method === "POST" ? response : { items: [response] });
+  const input = {
+    planId: providerSubscription.plan_id,
+    totalBillingCycles: 12,
+    trialEndsAt: null,
+    localSubscriptionId,
+    clinicId,
+    planCode: "STARTER_MONTHLY",
+    planVersion: 1,
+  };
+  await assert.rejects(
+    createRazorpaySubscription(input),
+    /did not confirm the requested discount offer/,
+  );
+  await assert.rejects(
+    findRazorpaySubscriptionByLocalId({ ...input, createdAt: new Date() }),
+    /offer does not match/,
+  );
+});

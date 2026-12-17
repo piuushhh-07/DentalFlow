@@ -210,7 +210,7 @@ export async function createRazorpaySubscription(input: {
   if (!result.success) {
     throw new Error("The billing provider returned an invalid subscription.");
   }
-  if (input.offerId && result.data.offer_id !== input.offerId) {
+  if ((result.data.offer_id ?? undefined) !== input.offerId) {
     throw new Error(
       "The provider did not confirm the requested discount offer.",
     );
@@ -328,7 +328,7 @@ export async function findRazorpaySubscriptionByLocalId(input: {
       "The provider subscription plan does not match this checkout.",
     );
   }
-  if (input.offerId && match.offer_id !== input.offerId) {
+  if ((match.offer_id ?? undefined) !== input.offerId) {
     throw new Error(
       "The provider subscription offer does not match this checkout.",
     );
