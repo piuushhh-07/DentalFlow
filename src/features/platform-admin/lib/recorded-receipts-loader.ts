@@ -32,7 +32,7 @@ export async function loadRecordedReceipts() {
         });
         return null;
       }),
-    readPaymentTrends(prisma, asOf).catch(() => null),
+      readPaymentTrends(prisma, asOf).catch(() => null),
     ]);
   const providerCheck = providerCheckEnabled(process.env)
     ? await readProviderPaymentCheck(

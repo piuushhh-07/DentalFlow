@@ -12,10 +12,7 @@ const asOf = new Date("2026-12-17T06:00:00Z");
 test("trend windows contain sixty complete IST calendar days", () => {
   const window = paymentTrendWindow(asOf);
   assert.equal(window.end.toISOString(), "2026-12-16T18:30:00.000Z");
-  assert.equal(
-    window.currentStart.toISOString(),
-    "2026-11-16T18:30:00.000Z",
-  );
+  assert.equal(window.currentStart.toISOString(), "2026-11-16T18:30:00.000Z");
   assert.equal(window.start.toISOString(), "2026-10-17T18:30:00.000Z");
   assert.throws(() => paymentTrendWindow(new Date("invalid")));
 });
@@ -38,10 +35,7 @@ test("trend totals are exact and missing days are zero-filled", () => {
     count: BigInt(1),
     amountMinor: BigInt(49900),
   });
-  assert.equal(
-    summarizePaymentTrends([], asOf).current.amountMinor,
-    BigInt(0),
-  );
+  assert.equal(summarizePaymentTrends([], asOf).current.amountMinor, BigInt(0));
   assert.throws(() => summarizePaymentTrends([...rows, rows[0]], asOf));
   assert.throws(() =>
     summarizePaymentTrends([{ ...rows[0], day: "2026-12-17" }], asOf),

@@ -6,8 +6,7 @@ type Report = Awaited<ReturnType<typeof readPaymentTrends>>;
 export function PaymentTrends({ report }: { report: Report | null }) {
   const max =
     report?.daily.reduce(
-      (highest, day) =>
-        day.amountMinor > highest ? day.amountMinor : highest,
+      (highest, day) => (day.amountMinor > highest ? day.amountMinor : highest),
       BigInt(0),
     ) ?? BigInt(0);
 
@@ -15,9 +14,9 @@ export function PaymentTrends({ report }: { report: Report | null }) {
     <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
       <h2 className="text-xl font-semibold">Recorded payment trends</h2>
       <p className="mt-2 text-sm leading-6 text-slate-600">
-        Last 30 complete calendar days in India time, compared with the prior
-        30 days. Gross successful INR payment records only; test records may
-        be included. Not settled revenue or a provider-reconciled report.
+        Last 30 complete calendar days in India time, compared with the prior 30
+        days. Gross successful INR payment records only; test records may be
+        included. Not settled revenue or a provider-reconciled report.
       </p>
       {report ? (
         <>
