@@ -152,3 +152,18 @@ Before enabling support:
 
 These steps do not establish a staffed inbox, approved retention policy,
 response SLA, or completed hosted acceptance. No paid messaging is required.
+
+### Production migration checksum safeguard
+
+The manual production migration workflow requires a read-only exact checksum
+and contiguous-history preflight before invoking Prisma migrate deploy. A
+pending suffix is allowed; unfinished attempts, unknown entries, duplicate
+completions, historical checksum differences and applied-after-gap histories
+block the run. The postflight requires the complete ledger and the existing
+hosted security-object checks. The gate uses the reviewed production project,
+session/direct port 5432 and verified TLS; an optional configured CA certificate
+is passed from the environment. Unverified connections fail closed.
+
+Do not bypass a blocked gate or rewrite the migration ledger automatically.
+Resolve historical differences through the approved recovery and migration
+review process first. No production migration is authorized by this change.

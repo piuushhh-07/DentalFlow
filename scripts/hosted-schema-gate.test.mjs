@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { runHostedSchemaGate } from "./hosted-schema-gate.mjs";
+import {
+  runHostedSchemaGate,
+  runProductionMigrationGate,
+} from "./hosted-schema-gate.mjs";
 
 const checksum = "a".repeat(64);
 const readExpected = () => new Map([["001_initial", checksum]]);
@@ -74,4 +77,79 @@ test("connection and inventory failures block without leaking details", async ()
     }),
     { message: "Hosted schema gate could not verify migration readiness." },
   );
+});
+
+const fixtureUrl =
+  "postgresql://postgres.paelfcdieccydwvtcyeq:synthetic@aws-0-ap-south-1.pooler.supabase.com:5432/postgres";
+const productionEnvironment = {
+  DATABASE_URL: fixtureUrl,
+  DIRECT_URL: fixtureUrl,
+};
+
+test("production preflight permits only exact current or contiguous pending history", async () => {
+  const run = (rows) =>
+    runProductionMigrationGate({
+      phase: "preflight",
+      environment: productionEnvironment,
+      readState: async (_environment, options) => {
+        assert.equal(options.ledgerOnly, true);
+        return { rows };
+      },
+      readExpected,
+    });
+
+  assert.deepEqual(await run([]), { status: "pending", pending: 1 });
+  assert.deepEqual(await run([row]), { status: "current", pending: 0 });
+  for (const rows of [
+    [{ ...row, checksum: "b".repeat(64) }],
+    [{ ...row, finished_at: null }],
+    [row, row],
+    [{ ...row, migration_name: "unknown" }],
+  ]) {
+    await assert.rejects(run(rows), /blocked an inconsistent schema or ledger/);
+  }
+});
+
+test("production postflight requires all migrations and security objects", async () => {
+  const run = (state) =>
+    runProductionMigrationGate({
+      phase: "postflight",
+      environment: productionEnvironment,
+      readState: async (_environment, options) => {
+        assert.equal(options.ledgerOnly, false);
+        return state;
+      },
+      readExpected,
+    });
+
+  assert.deepEqual(await run(ready), { status: "current", pending: 0 });
+  for (const state of [
+    { rows: [], available: true },
+    { ...ready, available: false },
+    { ...ready, rows: [{ ...row, checksum: "b".repeat(64) }] },
+  ]) {
+    await assert.rejects(run(state), /blocked an inconsistent schema or ledger/);
+  }
+});
+
+test("production migration gate rejects incorrect targets before reading", async () => {
+  for (const environment of [
+    {},
+    { ...productionEnvironment, DIRECT_URL: "wrong" },
+    ...[
+      fixtureUrl.replace(":5432/", ":6543/"),
+      fixtureUrl.replace("/postgres", "/other"),
+      fixtureUrl.replace("paelfcdieccydwvtcyeq", "zlloccntplmjtmqpntiy"),
+    ].map((url) => ({ DATABASE_URL: url, DIRECT_URL: url })),
+  ]) {
+    await assert.rejects(
+      runProductionMigrationGate({
+        phase: "preflight",
+        environment,
+        readState: () => assert.fail("Unexpected connection"),
+        readExpected,
+      }),
+      /could not verify readiness/,
+    );
+  }
 });
