@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { couponPolicySchema } from "../../billing/lib/coupon-policy";
@@ -9,6 +10,7 @@ type DraftTransaction = Pick<
   | "platformCouponDraft"
   | "platformCoupon"
   | "platformCouponRedemption"
+  | "platformCouponRedemptionTransition"
   | "clinicSubscription"
 >;
 
@@ -152,16 +154,22 @@ export async function activateCouponDraft(
   await lockCouponCode(tx, parsed.data.code);
 
   const latestDraft = await tx.platformCouponDraft.findFirst({
-    where: { code: parsed.data.code, state: "DRAFT" },
+    where: { code: parsed.data.code },
     orderBy: { version: "desc" },
   });
-  if (!latestDraft || latestDraft.endsAt <= now) return "not-found";
+  if (
+    !latestDraft ||
+    latestDraft.state !== "DRAFT" ||
+    latestDraft.endsAt <= now
+  )
+    return "not-found";
 
   const active = await tx.platformCoupon.findFirst({
-    where: { code: parsed.data.code, state: "ACTIVE" },
-    select: { id: true },
+    where: { code: parsed.data.code },
+    orderBy: { version: "desc" },
+    select: { id: true, state: true },
   });
-  if (active) return "already-active";
+  if (active?.state === "ACTIVE") return "already-active";
 
   await tx.platformCoupon.create({
     data: {
@@ -181,7 +189,19 @@ export async function activateCouponDraft(
   return "activated";
 }
 
-export async function redeemPlatformCoupon(
+export function couponRedemptionKey(
+  clinicId: string,
+  subscriptionId: string,
+  code: string,
+) {
+  return createHash("sha256")
+    .update(
+      `coupon:${clinicId.trim()}:${subscriptionId.trim()}:${code.trim().toUpperCase()}`,
+    )
+    .digest("hex");
+}
+
+export async function reservePlatformCoupon(
   tx: DraftTransaction,
   input: {
     code: string;
@@ -196,18 +216,20 @@ export async function redeemPlatformCoupon(
 ) {
   const code = input.code.trim().toUpperCase();
   if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(code)) return "invalid";
+  if (!/^[a-f0-9]{64}$/.test(input.redemptionKey)) return "invalid";
   await tx.$queryRaw`
     SELECT pg_advisory_xact_lock(
-      hashtextextended(${"coupon-redemption:" + code + ":" + input.clinicId}, 0)
+      hashtextextended(${"coupon-redemption:" + code}, 0)
     ) IS NULL
   `;
 
   const coupon = await tx.platformCoupon.findFirst({
-    where: { code, state: "ACTIVE" },
+    where: { code },
     orderBy: { version: "desc" },
   });
   if (
     !coupon ||
+    coupon.state !== "ACTIVE" ||
     coupon.startsAt > now ||
     coupon.endsAt <= now ||
     !coupon.planCodes.includes(input.planCode)
@@ -217,9 +239,22 @@ export async function redeemPlatformCoupon(
 
   const existing = await tx.platformCouponRedemption.findUnique({
     where: { redemptionKey: input.redemptionKey },
-    select: { id: true },
+    select: {
+      id: true,
+      status: true,
+      subscriptionId: true,
+      couponCode: true,
+    },
   });
-  if (existing) return "already-redeemed";
+  if (
+    existing &&
+    existing.status !== "RELEASED" &&
+    existing.subscriptionId === input.subscriptionId &&
+    existing.couponCode === code
+  ) {
+    return existing.status === "REDEEMED" ? "already-redeemed" : "reserved";
+  }
+  if (existing) return "invalid";
 
   const clinicRedemption = await tx.platformCouponRedemption.findUnique({
     where: {
@@ -230,15 +265,18 @@ export async function redeemPlatformCoupon(
   if (clinicRedemption) return "already-used";
 
   const totalRedemptions = await tx.platformCouponRedemption.count({
-    where: { couponCode: code, status: "REDEEMED" },
+    where: { couponCode: code, status: { in: ["RESERVED", "REDEEMED"] } },
   });
   if (totalRedemptions >= coupon.maxRedemptions) return "limit-reached";
 
   if (coupon.firstSubscriptionOnly) {
     const subscriptionCount = await tx.clinicSubscription.count({
-      where: { clinicId: input.clinicId },
+      where: {
+        clinicId: input.clinicId,
+        id: { not: input.subscriptionId },
+      },
     });
-    if (subscriptionCount > 1) return "existing-clinic";
+    if (subscriptionCount > 0) return "existing-clinic";
   }
 
   const discountMinor = Math.floor(
@@ -247,7 +285,25 @@ export async function redeemPlatformCoupon(
   if (discountMinor < 1 || discountMinor >= input.originalMinor)
     return "ineligible";
 
-  await tx.platformCouponRedemption.create({
+  const termHash = createHash("sha256")
+    .update(
+      JSON.stringify({
+        code,
+        version: coupon.version,
+        planCode: input.planCode,
+        percent: coupon.percent,
+        startsAt: coupon.startsAt.toISOString(),
+        endsAt: coupon.endsAt.toISOString(),
+        duration: 1,
+        providerOfferId: coupon.providerOfferId,
+        originalMinor: input.originalMinor,
+        discountMinor,
+        expectedMinor: input.originalMinor - discountMinor,
+      }),
+    )
+    .digest("hex");
+
+  const redemption = await tx.platformCouponRedemption.create({
     data: {
       couponCode: code,
       clinicId: input.clinicId,
@@ -255,12 +311,83 @@ export async function redeemPlatformCoupon(
       subscriptionId: input.subscriptionId,
       redemptionKey: input.redemptionKey,
       planCode: input.planCode,
+      couponVersion: coupon.version,
+      percent: coupon.percent,
+      discountDurationCycles: 1,
+      startsAt: coupon.startsAt,
+      endsAt: coupon.endsAt,
       originalMinor: input.originalMinor,
       discountMinor,
+      expectedMinor: input.originalMinor - discountMinor,
       providerOfferId: coupon.providerOfferId,
-      status: "REDEEMED",
-      redeemedAt: now,
+      termHash,
+      status: "RESERVED",
+    },
+    select: { id: true },
+  });
+  await tx.platformCouponRedemptionTransition.create({
+    data: {
+      redemptionId: redemption.id,
+      status: "RESERVED",
+      source: "CHECKOUT_RESERVED",
     },
   });
-  return "redeemed";
+  return "reserved";
+}
+
+export async function finalizePlatformCoupon(
+  tx: DraftTransaction,
+  redemptionKey: string,
+  subscriptionId: string,
+  now = new Date(),
+) {
+  if (
+    !/^[a-f0-9]{64}$/.test(redemptionKey) ||
+    !/^[0-9a-f-]{36}$/i.test(subscriptionId)
+  ) {
+    return "invalid";
+  }
+  const updated = await tx.platformCouponRedemption.updateMany({
+    where: { redemptionKey, subscriptionId, status: "RESERVED" },
+    data: { status: "REDEEMED", redeemedAt: now },
+  });
+  if (updated.count === 1) {
+    const redemption = await tx.platformCouponRedemption.findUnique({
+      where: { redemptionKey },
+      select: { id: true },
+    });
+    if (!redemption) throw new Error("Coupon reservation disappeared.");
+    await tx.platformCouponRedemptionTransition.create({
+      data: {
+        redemptionId: redemption.id,
+        status: "REDEEMED",
+        source: "PROVIDER_CREATED",
+      },
+    });
+  }
+  return updated.count === 1 ? "redeemed" : "already-redeemed";
+}
+
+export async function releasePlatformCoupon(
+  tx: DraftTransaction,
+  redemptionKey: string,
+) {
+  const updated = await tx.platformCouponRedemption.updateMany({
+    where: { redemptionKey, status: "RESERVED" },
+    data: { status: "RELEASED" },
+  });
+  if (updated.count === 1) {
+    const redemption = await tx.platformCouponRedemption.findUnique({
+      where: { redemptionKey },
+      select: { id: true },
+    });
+    if (!redemption) throw new Error("Coupon reservation disappeared.");
+    await tx.platformCouponRedemptionTransition.create({
+      data: {
+        redemptionId: redemption.id,
+        status: "RELEASED",
+        source: "PROVIDER_REJECTED",
+      },
+    });
+  }
 }

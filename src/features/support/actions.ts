@@ -40,3 +40,76 @@ export async function submitSupportTicket(
   }
   redirect(base + "?result=" + result);
 }
+
+export async function submitSupportTicketReply(
+  requestedClinicId: string,
+  formData: FormData,
+): Promise<void> {
+  const clinicId = z.string().uuid().parse(requestedClinicId);
+  const membership = await requireClinicMembership(clinicId, {
+    allowUnpaid: true,
+    allowSuspended: true,
+  });
+  const base = `/clinic/${membership.clinicId}/support`;
+  const parsed = z
+    .object({
+      ticketId: z.string().uuid(),
+      body: z.string().trim().min(1).max(4000),
+      idempotencyKey: z.string().uuid(),
+    })
+    .safeParse({
+      ticketId: formData.get("ticketId"),
+      body: formData.get("body"),
+      idempotencyKey: formData.get("idempotencyKey"),
+    });
+  if (!parsed.success) redirect(base + "?result=invalid");
+
+  let result: string;
+  try {
+    result = await prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM public.support_tickets
+        WHERE "id" = ${parsed.data.ticketId}::uuid
+          AND "clinicId" = ${membership.clinicId}::uuid
+          AND "requesterUserId" = ${membership.userId}::uuid
+        FOR UPDATE
+      `;
+      if (locked.length !== 1) return "denied";
+      const ticket = await tx.supportTicket.findUnique({
+        where: { id: parsed.data.ticketId },
+        select: { id: true, clinicId: true, status: true },
+      });
+      if (
+        !ticket ||
+        ticket.clinicId !== membership.clinicId ||
+        ticket.status === "CLOSED"
+      ) {
+        return "denied";
+      }
+      const duplicate = await tx.supportTicketReply.findUnique({
+        where: {
+          ticketId_idempotencyKey: {
+            ticketId: ticket.id,
+            idempotencyKey: parsed.data.idempotencyKey,
+          },
+        },
+        select: { id: true },
+      });
+      if (duplicate) return "reply-added";
+      await tx.supportTicketReply.create({
+        data: {
+          ticketId: ticket.id,
+          clinicId: membership.clinicId,
+          actorUserId: membership.userId,
+          senderRole: "CUSTOMER",
+          idempotencyKey: parsed.data.idempotencyKey,
+          body: parsed.data.body,
+        },
+      });
+      return "reply-added";
+    });
+  } catch {
+    result = "unavailable";
+  }
+  redirect(base + "?result=" + result);
+}

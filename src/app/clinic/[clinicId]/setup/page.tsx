@@ -14,6 +14,7 @@ import { requireClinicRole } from "@/features/auth/lib/server-auth";
 import { SetupProgress } from "@/features/onboarding/components/setup-progress";
 import { readSetupActivity } from "@/features/onboarding/lib/setup-activity";
 import { setupWizard } from "@/features/onboarding/lib/setup-wizard";
+import { SetupHelp } from "@/components/onboarding/setup-help";
 
 export const dynamic = "force-dynamic";
 
@@ -165,6 +166,7 @@ export default async function ClinicSetupPage({
             </Link>
           </div>
         </section>
+        <SetupHelp />
       </div>
     </AppShell>
   );

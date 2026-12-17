@@ -52,6 +52,10 @@ test("clinic directory requires a matching unrevoked viewer grant", () => {
     false,
   );
   assert.equal(
+    permitsPlatformOperation("operator-a", grant, "EXPORT_CLINIC_DIRECTORY"),
+    true,
+  );
+  assert.equal(
     permitsPlatformOperation(
       "operator-a",
       { ...grant, revokedAt: new Date() },

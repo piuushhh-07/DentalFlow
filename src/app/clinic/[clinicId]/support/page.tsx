@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
 import { requireClinicMembership } from "@/features/auth/lib/server-auth";
-import { submitSupportTicket } from "@/features/support/actions";
+import {
+  submitSupportTicket,
+  submitSupportTicketReply,
+} from "@/features/support/actions";
 import {
   listOwnSupportTickets,
   supportTicketsEnabled,
@@ -83,6 +87,7 @@ export default async function ClinicSupportPage({
     denied: "Your clinic access is no longer active.",
     invalid: "Choose a valid category and priority.",
     unavailable: "Ticket submission is temporarily unavailable.",
+    "reply-added": "Your support reply was added.",
   };
   const message =
     typeof result === "string" && Object.hasOwn(messages, result)
@@ -221,6 +226,69 @@ export default async function ClinicSupportPage({
                           ))}
                         </ol>
                       </details>
+                    )}
+                    {ticket.replies.length > 0 && (
+                      <details className="pt-2">
+                        <summary className="cursor-pointer font-medium">
+                          Conversation
+                        </summary>
+                        <ol className="mt-2 space-y-3 border-l pl-3 text-xs">
+                          {ticket.replies.map((reply) => (
+                            <li key={reply.id}>
+                              <p className="font-semibold">
+                                {reply.senderRole === "OPERATOR"
+                                  ? "DentalFlow support"
+                                  : "You"}
+                              </p>
+                              <p className="mt-1 whitespace-pre-wrap break-words">
+                                {reply.body}
+                              </p>
+                              <p className="mt-1 text-slate-600">
+                                {reply.createdAt.toLocaleString("en-IN", {
+                                  timeZone: "Asia/Kolkata",
+                                })}{" "}
+                                IST
+                              </p>
+                            </li>
+                          ))}
+                        </ol>
+                      </details>
+                    )}
+                    {ticket.status !== "CLOSED" && (
+                      <form
+                        action={submitSupportTicketReply.bind(
+                          null,
+                          membership.clinicId,
+                        )}
+                        className="grid gap-2 pt-2"
+                      >
+                        <input
+                          type="hidden"
+                          name="ticketId"
+                          value={ticket.id}
+                        />
+                        <input
+                          type="hidden"
+                          name="idempotencyKey"
+                          value={randomUUID()}
+                        />
+                        <label className="grid gap-1">
+                          <span className="font-medium">Reply</span>
+                          <textarea
+                            name="body"
+                            required
+                            maxLength={4000}
+                            rows={3}
+                            className="rounded-md border border-slate-300 px-3 py-2"
+                          />
+                        </label>
+                        <button
+                          type="submit"
+                          className="min-h-11 rounded-md border border-teal-700 px-3 text-sm font-semibold text-teal-800"
+                        >
+                          Send reply
+                        </button>
+                      </form>
                     )}
                   </li>
                 ))}

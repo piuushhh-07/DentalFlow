@@ -614,6 +614,10 @@ test("coupon activation and support replies are private and append-only", () => 
     /revoke all on table public\.platform_coupon_redemptions/,
   );
   assert.match(couponSql, /create trigger platform_coupon_append_only/);
+  assert.match(
+    couponSql,
+    /create trigger platform_coupon_redemption_append_only/,
+  );
   assert.doesNotMatch(couponSql, /\bgrant\b|\bcreate policy\b/);
 
   const replySql = normalizeSql(
@@ -629,4 +633,30 @@ test("coupon activation and support replies are private and append-only", () => 
   assert.match(replySql, /revoke all on table public\.support_ticket_replies/);
   assert.match(replySql, /create trigger support_ticket_reply_append_only/);
   assert.doesNotMatch(replySql, /\bgrant\b|\bcreate policy\b/);
+
+  const followupSql = normalizeSql(
+    readFileSync(
+      new URL(
+        "../prisma/migrations/20261216235500_commercial_security_followups/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  assert.match(
+    followupSql,
+    /drop trigger platform_coupon_redemption_append_only/,
+  );
+  assert.match(
+    followupSql,
+    /create trigger platform_coupon_redemption_terms_immutable/,
+  );
+  assert.match(
+    followupSql,
+    /revoke all on function private\.reject_coupon_redemption_terms_mutation/,
+  );
+  assert.match(followupSql, /unique \(id, clinicid\)/);
+  assert.match(followupSql, /unique \(ticketid, idempotencykey\)/);
+  assert.match(followupSql, /manual snapshot reconciliation/);
+  assert.match(followupSql, /sender\/idempotency reconciliation/);
 });

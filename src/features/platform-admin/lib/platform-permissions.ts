@@ -3,6 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 const platformPermissions = [
   "VIEW_OVERVIEW",
   "VIEW_CLINIC_DIRECTORY",
+  "EXPORT_CLINIC_DIRECTORY",
   "VIEW_RECORDED_RECEIPTS",
   "VIEW_AUDIT_HISTORY",
   "VIEW_SUPPORT_QUEUE",

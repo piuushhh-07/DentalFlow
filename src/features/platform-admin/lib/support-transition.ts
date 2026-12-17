@@ -45,6 +45,13 @@ export async function transitionSupportTicket(
   `;
   if (grants.length !== 1) return "denied" as const;
 
+  const locked = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM public.support_tickets
+    WHERE "id" = ${parsed.ticketId}::uuid
+    FOR UPDATE
+  `;
+  if (locked.length !== 1) return "stale" as const;
+
   const updated = await tx.supportTicket.updateMany({
     where: { id: parsed.ticketId, status: parsed.fromStatus },
     data: { status: parsed.toStatus },

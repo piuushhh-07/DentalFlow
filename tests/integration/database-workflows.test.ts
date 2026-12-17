@@ -1115,6 +1115,20 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         error.code === "P2003",
     );
   });
+  await t.test(
+    "coupon and support reply tables deny Data API roles",
+    async () => {
+      for (const table of [
+        "platform_coupons",
+        "platform_coupon_redemptions",
+        "platform_coupon_redemption_transitions",
+        "support_ticket_replies",
+      ]) {
+        const denied = await supabaseA.from(table).select("*").limit(1);
+        assert.equal(denied.error?.code, "42501");
+      }
+    },
+  );
   await t.test("platform audit is private and append-only", async () => {
     const actor = randomUUID();
     const denied = await supabaseA
@@ -6654,6 +6668,9 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             'patients',
             'platform_campaign_revisions',
             'platform_coupon_drafts',
+            'platform_coupons',
+            'platform_coupon_redemptions',
+            'platform_coupon_redemption_transitions',
             'platform_feature_flag_transitions',
             'platform_operator_audits',
             'platform_operator_grants',
@@ -6662,6 +6679,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             'sterilisation_cycles',
             'notification_read_receipts',
             'support_ticket_transitions',
+            'support_ticket_replies',
             'support_tickets',
             'treatment_catalogue_items',
             'treatment_chairs',
@@ -6699,7 +6717,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
 
       assert.equal(
         access.length,
-        81 * 3,
+        84 * 3,
         "Every RLS-protected table must be checked against anon, authenticated, and service_role.",
       );
       for (const table of access) {

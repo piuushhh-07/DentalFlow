@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { isRazorpayCheckoutUrl } from "@/features/billing/lib/razorpay-signature";
 import { TRIAL_DURATION } from "./trial-window";
+import { findRazorpaySubscriptionOffer } from "./razorpay-offer";
 
 export class RazorpayRequestError extends Error {
   constructor(
@@ -20,6 +21,7 @@ const razorpaySubscriptionResponseSchema = z.object({
   status: z.string().min(1),
   customer_id: z.string().nullable().optional(),
   plan_id: z.string().optional(),
+  offer_id: z.string().nullable().optional(),
   start_at: z.number().int().nullable().optional(),
   expire_by: z.number().int().nullable().optional(),
   charge_at: z.number().int().nullable().optional(),
@@ -98,25 +100,19 @@ export async function fetchRazorpayTestOffer(offerId: string) {
   ) {
     throw new Error("Invalid Test Mode offer reference.");
   }
-  const result = await razorpayRequest("offers/" + offerId, "GET");
-  const parsed = z
-    .object({
-      id: z.string().min(1),
-      type: z.string().min(1),
-      status: z.string().min(1),
-      amount: z.number().int().nullable().optional(),
-      percentage: z.number().min(0).nullable().optional(),
-    })
-    .passthrough()
-    .safeParse(result);
-  if (
-    !parsed.success ||
-    parsed.data.id !== offerId ||
-    parsed.data.status !== "active"
-  ) {
-    throw new Error("The provider did not verify an active offer.");
+  const query = new URLSearchParams({
+    status: "active",
+    count: "100",
+    skip: "0",
+  });
+  const result = await razorpayRequest(`offers?${query.toString()}`, "GET");
+  const verified = findRazorpaySubscriptionOffer(result, offerId);
+  if (!verified) {
+    throw new Error(
+      "The provider offer is missing, expired, capped, or its one-time percentage terms could not be verified.",
+    );
   }
-  return parsed.data;
+  return verified;
 }
 
 export async function fetchRazorpayTestPayment(paymentId: string) {
@@ -214,6 +210,11 @@ export async function createRazorpaySubscription(input: {
   if (!result.success) {
     throw new Error("The billing provider returned an invalid subscription.");
   }
+  if (input.offerId && result.data.offer_id !== input.offerId) {
+    throw new Error(
+      "The provider did not confirm the requested discount offer.",
+    );
+  }
 
   verifyTrialSchedule(result.data, input.planId, schedule);
   const checkoutUrl = result.data.short_url;
@@ -272,6 +273,7 @@ export async function findRazorpaySubscriptionByLocalId(input: {
   localSubscriptionId: string;
   planId: string;
   createdAt: Date;
+  offerId?: string;
   trialEndsAt?: Date | null;
   checkoutExpiresAt?: Date | null;
 }) {
@@ -324,6 +326,11 @@ export async function findRazorpaySubscriptionByLocalId(input: {
   if (match.plan_id !== input.planId) {
     throw new Error(
       "The provider subscription plan does not match this checkout.",
+    );
+  }
+  if (input.offerId && match.offer_id !== input.offerId) {
+    throw new Error(
+      "The provider subscription offer does not match this checkout.",
     );
   }
   verifyTrialSchedule(match, input.planId, schedule);

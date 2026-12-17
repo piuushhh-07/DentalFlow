@@ -4,7 +4,10 @@ import test from "node:test";
 import {
   activateCouponDraft,
   createCouponDraft,
-  redeemPlatformCoupon,
+  reservePlatformCoupon,
+  couponRedemptionKey,
+  finalizePlatformCoupon,
+  releasePlatformCoupon,
   retireCouponDraft,
 } from "./coupon-drafts";
 
@@ -161,19 +164,87 @@ test("coupon redemption is transactional, duplicate-safe and percentage bounded"
         return { id: "redemption" };
       },
     },
-  } as unknown as Parameters<typeof redeemPlatformCoupon>[0];
+    platformCouponRedemptionTransition: {
+      create: async (input: unknown) => {
+        writes.push(input);
+        return { id: "transition" };
+      },
+    },
+  } as unknown as Parameters<typeof reservePlatformCoupon>[0];
 
   assert.equal(
-    await redeemPlatformCoupon(tx, {
-      code: "LAUNCH-10",
-      clinicId: "20000000-0000-4000-8000-000000000001",
-      ownerUserId: actor,
-      subscriptionId: "30000000-0000-4000-8000-000000000001",
-      redemptionKey: "coupon-fixture",
-      planCode: "STARTER_MONTHLY",
-      originalMinor: 49900,
-    }),
+    await reservePlatformCoupon(
+      tx,
+      {
+        code: "LAUNCH-10",
+        clinicId: "20000000-0000-4000-8000-000000000001",
+        ownerUserId: actor,
+        subscriptionId: "30000000-0000-4000-8000-000000000001",
+        redemptionKey: couponRedemptionKey(
+          "20000000-0000-4000-8000-000000000001",
+          "30000000-0000-4000-8000-000000000001",
+          "LAUNCH-10",
+        ),
+        planCode: "STARTER_MONTHLY",
+        originalMinor: 49900,
+      },
+      now,
+    ),
+    "reserved",
+  );
+  assert.equal(writes.length, 2);
+  assert.equal(
+    (writes[1] as { data: { status: string; source: string } }).data.status,
+    "RESERVED",
+  );
+  assert.equal(
+    (writes[1] as { data: { status: string; source: string } }).data.source,
+    "CHECKOUT_RESERVED",
+  );
+});
+
+test("coupon reservation lifecycle writes immutable status transitions", async () => {
+  const transitions: unknown[] = [];
+  let state = "RESERVED";
+  const tx = {
+    platformCouponRedemption: {
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { status: string };
+        data: { status: string };
+      }) => {
+        if (state !== where.status) return { count: 0 };
+        state = data.status;
+        return { count: 1 };
+      },
+      findUnique: async () => ({ id: "redemption" }),
+    },
+    platformCouponRedemptionTransition: {
+      create: async (input: unknown) => {
+        transitions.push(input);
+      },
+    },
+  } as unknown as Parameters<typeof finalizePlatformCoupon>[0];
+
+  assert.equal(
+    await finalizePlatformCoupon(
+      tx,
+      "a".repeat(64),
+      "30000000-0000-4000-8000-000000000001",
+      now,
+    ),
     "redeemed",
   );
-  assert.equal(writes.length, 1);
+  await releasePlatformCoupon(tx, "a".repeat(64));
+  assert.deepEqual(transitions, [
+    {
+      data: {
+        redemptionId: "redemption",
+        status: "REDEEMED",
+        source: "PROVIDER_CREATED",
+      },
+    },
+  ]);
 });

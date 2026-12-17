@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { randomUUID } from "node:crypto";
 
 import {
   addSupportTicketReply,
@@ -180,6 +181,11 @@ export default async function SupportQueuePage({
                   {canWrite && row.status !== "CLOSED" && (
                     <form action={addSupportTicketReply} className="grid gap-2">
                       <input type="hidden" name="ticketId" value={row.id} />
+                      <input
+                        type="hidden"
+                        name="idempotencyKey"
+                        value={randomUUID()}
+                      />
                       <label className="grid gap-1">
                         <span className="font-medium">Operator reply</span>
                         <textarea

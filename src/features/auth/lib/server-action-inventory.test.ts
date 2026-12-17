@@ -150,7 +150,10 @@ const actionInventory = {
     "updateSupportTicketStatus",
     "addSupportTicketReply",
   ],
-  "src/features/support/actions.ts": ["submitSupportTicket"],
+  "src/features/support/actions.ts": [
+    "submitSupportTicket",
+    "submitSupportTicketReply",
+  ],
   "src/features/team/actions.ts": [
     "changeClinicMemberRole",
     "removeClinicMember",
@@ -323,7 +326,7 @@ test("all exported Server Actions match the reviewed inventory", () => {
     actionCount += actualNames.length;
   }
 
-  assert.equal(actionCount, 126);
+  assert.equal(actionCount, 127);
 });
 
 test("each Server Action has a guard or explicit access exception", () => {
