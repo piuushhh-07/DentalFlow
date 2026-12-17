@@ -247,3 +247,15 @@ test("blocks an applied migration after an unapplied predecessor", () => {
   assert.deepEqual(prefix.appliedAfterGap, []);
   assert.deepEqual(prefix.pending, ["003_latest"]);
 });
+
+test("malformed ledger timestamps cannot qualify as completed or rolled back", () => {
+  for (const field of ["finished_at", "rolled_back_at"]) {
+    assert.throws(
+      () =>
+        assessMigrationLedger(checksums, [
+          row(expected[0], { [field]: "invalid" }),
+        ]),
+      /Invalid migration ledger record/,
+    );
+  }
+});
