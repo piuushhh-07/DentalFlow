@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { randomUUID } from "node:crypto";
+import { latestReplies } from "@/features/support/lib/latest-replies";
 
 import {
   addSupportTicketReply,
@@ -161,17 +162,25 @@ export default async function SupportQueuePage({
                   {row.replies.length > 0 && (
                     <details>
                       <summary className="cursor-pointer font-medium">
-                        Audited operator replies
+                        Latest conversation replies
                       </summary>
+                      {row.replies.length > 20 && (
+                        <p className="mt-2 text-xs text-slate-600">
+                          Showing the latest 20 replies.
+                        </p>
+                      )}
                       <ol className="mt-2 space-y-3 border-l pl-3 text-xs">
-                        {row.replies.map((reply) => (
+                        {latestReplies(row.replies, 20).map((reply) => (
                           <li key={reply.id}>
                             <p className="whitespace-pre-wrap break-words">
                               {reply.body}
                             </p>
                             <p className="mt-1 text-slate-600">
                               {dateFormat.format(reply.createdAt)} IST ·{" "}
-                              {reply.actorUserId}
+                              {reply.senderRole === "OPERATOR"
+                                ? "Operator"
+                                : "Customer"}{" "}
+                              · {reply.actorUserId}
                             </p>
                           </li>
                         ))}

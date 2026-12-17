@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { latestReplies } from "@/features/support/lib/latest-replies";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { ClinicAccessDeniedError } from "@/features/auth/lib/authorization";
@@ -232,8 +233,13 @@ export default async function ClinicSupportPage({
                         <summary className="cursor-pointer font-medium">
                           Conversation
                         </summary>
+                        {ticket.replies.length > 50 && (
+                          <p className="mt-2 text-xs text-slate-600">
+                            Showing the latest 50 replies.
+                          </p>
+                        )}
                         <ol className="mt-2 space-y-3 border-l pl-3 text-xs">
-                          {ticket.replies.map((reply) => (
+                          {latestReplies(ticket.replies, 50).map((reply) => (
                             <li key={reply.id}>
                               <p className="font-semibold">
                                 {reply.senderRole === "OPERATOR"

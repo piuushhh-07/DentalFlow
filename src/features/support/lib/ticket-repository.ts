@@ -84,8 +84,8 @@ export async function listOwnSupportTickets(
         select: { fromStatus: true, toStatus: true, createdAt: true },
       },
       replies: {
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        take: 50,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 51,
         select: {
           id: true,
           senderRole: true,
