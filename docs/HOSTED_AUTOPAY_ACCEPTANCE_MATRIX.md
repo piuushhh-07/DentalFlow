@@ -5,14 +5,14 @@ For each variant, use distinct approved synthetic fixtures for cancellation
 and the retained charge lifecycle. Never create or retain a mandate without
 the specific approval required in the commercial launch gates.
 
-| Plan variant | Cancellation | First capture | Renewal |
-| --- | --- | --- | --- |
-| Starter monthly | Prior dashboard observation only | Pending | Pending |
-| Starter annual | Pending | Pending | Pending |
-| Professional monthly | Pending | Pending | Pending |
-| Professional annual | Pending | Pending | Pending |
-| Clinic Plus monthly | Pending | Pending | Pending |
-| Clinic Plus annual | Pending | Pending | Pending |
+| Plan variant         | Cancellation                     | First capture | Renewal |
+| -------------------- | -------------------------------- | ------------- | ------- |
+| Starter monthly      | Prior dashboard observation only | Pending       | Pending |
+| Starter annual       | Pending                          | Pending       | Pending |
+| Professional monthly | Pending                          | Pending       | Pending |
+| Professional annual  | Pending                          | Pending       | Pending |
+| Clinic Plus monthly  | Pending                          | Pending       | Pending |
+| Clinic Plus annual   | Pending                          | Pending       | Pending |
 
 The **Guarded Staging AutoPay Charge Evidence** workflow accepts the exact
 plan code and phase. Configure the existing protected synthetic owner
