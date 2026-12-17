@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import {
+  clinicDirectoryExportHref,
   clinicDirectoryFilters,
   clinicDirectoryHref,
 } from "@/features/platform-admin/lib/clinic-directory";
@@ -115,11 +116,11 @@ export default async function ClinicDirectoryPage({
           </button>
         </form>
         <a
-          href="/api/platform-admin/exports/clinics"
+          href={clinicDirectoryExportHref(filters)}
           className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-800"
           rel="nofollow"
         >
-          Export clinic directory (audited, no clinical fields)
+          Export matching clinics (audited, no clinical fields)
         </a>
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
           <h2 className="text-lg font-semibold">Registered clinics</h2>
