@@ -444,3 +444,20 @@ test("monitor cadence reports fixed diagnostic reasons without private run data"
     "Scheduled health-monitor reason: completed_run_too_old",
   ]);
 });
+
+test("malformed cadence inventory cannot hide behind a successful run", () => {
+  const now = Date.parse("2026-12-17T10:00:00Z");
+  const success = {
+    event: "schedule",
+    head_branch: "master",
+    status: "completed",
+    conclusion: "success",
+    created_at: "2026-12-17T09:40:00Z",
+  };
+  for (const malformed of [null, {}, { event: "schedule" }]) {
+    assert.deepEqual(describeMonitorCadence([success, malformed], now), {
+      status: "unavailable",
+      reason: "invalid_inventory",
+    });
+  }
+});
