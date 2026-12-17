@@ -274,6 +274,41 @@ export async function reservePlatformCoupon(
     return "ineligible";
   }
 
+  const discountMinor = Math.floor(
+    (input.originalMinor * coupon.percent) / 100,
+  );
+  if (discountMinor < 1 || discountMinor >= input.originalMinor)
+    return "ineligible";
+
+  const termHash = createHash("sha256")
+    .update(
+      JSON.stringify({
+        code,
+        version: coupon.version,
+        planCode: input.planCode,
+        percent: coupon.percent,
+        startsAt: coupon.startsAt.toISOString(),
+        endsAt: coupon.endsAt.toISOString(),
+        duration: 1,
+        providerOfferId: coupon.providerOfferId,
+        originalMinor: input.originalMinor,
+        discountMinor,
+        expectedMinor: input.originalMinor - discountMinor,
+      }),
+    )
+    .digest("hex");
+
+  const subscription = await tx.clinicSubscription.findFirst({
+    where: {
+      id: input.subscriptionId,
+      clinicId: input.clinicId,
+      status: "CHECKOUT_PENDING",
+      planVersion: { code: input.planCode, amountMinor: input.originalMinor },
+    },
+    select: { id: true },
+  });
+  if (!subscription) return "invalid";
+
   const existing = await tx.platformCouponRedemption.findUnique({
     where: { redemptionKey: input.redemptionKey },
     select: {
@@ -281,13 +316,19 @@ export async function reservePlatformCoupon(
       status: true,
       subscriptionId: true,
       couponCode: true,
+      clinicId: true,
+      ownerUserId: true,
+      termHash: true,
     },
   });
   if (
     existing &&
-    existing.status !== "RELEASED" &&
+    (existing.status === "RESERVED" || existing.status === "REDEEMED") &&
     existing.subscriptionId === input.subscriptionId &&
-    existing.couponCode === code
+    existing.couponCode === code &&
+    existing.clinicId === input.clinicId &&
+    existing.ownerUserId === input.ownerUserId &&
+    existing.termHash === termHash
   ) {
     return existing.status === "REDEEMED" ? "already-redeemed" : "reserved";
   }
@@ -315,30 +356,6 @@ export async function reservePlatformCoupon(
     });
     if (subscriptionCount > 0) return "existing-clinic";
   }
-
-  const discountMinor = Math.floor(
-    (input.originalMinor * coupon.percent) / 100,
-  );
-  if (discountMinor < 1 || discountMinor >= input.originalMinor)
-    return "ineligible";
-
-  const termHash = createHash("sha256")
-    .update(
-      JSON.stringify({
-        code,
-        version: coupon.version,
-        planCode: input.planCode,
-        percent: coupon.percent,
-        startsAt: coupon.startsAt.toISOString(),
-        endsAt: coupon.endsAt.toISOString(),
-        duration: 1,
-        providerOfferId: coupon.providerOfferId,
-        originalMinor: input.originalMinor,
-        discountMinor,
-        expectedMinor: input.originalMinor - discountMinor,
-      }),
-    )
-    .digest("hex");
 
   const redemption = await tx.platformCouponRedemption.create({
     data: {

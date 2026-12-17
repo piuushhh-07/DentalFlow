@@ -1,4 +1,5 @@
 export type CouponCheckoutBinding = Readonly<{
+  clinicId: string;
   couponCode: string;
   ownerUserId: string;
   planCode: string;
@@ -17,6 +18,7 @@ export function matchesCouponCheckoutBinding(
   if (bindings.length !== 1) return false;
   const binding = bindings[0];
   return (
+    binding.clinicId === expected.clinicId &&
     binding.couponCode === expected.couponCode &&
     binding.ownerUserId === expected.ownerUserId &&
     binding.planCode === expected.planCode &&

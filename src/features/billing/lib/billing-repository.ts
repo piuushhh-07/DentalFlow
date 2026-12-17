@@ -347,6 +347,7 @@ export async function startClinicSubscriptionCheckout(
   const expectedBinding = (subscriptionId: string) =>
     coupon && couponOfferId
       ? {
+          clinicId,
           couponCode: coupon.code.trim().toUpperCase(),
           ownerUserId: coupon.ownerId,
           planCode: plan.code,
@@ -367,9 +368,12 @@ export async function startClinicSubscriptionCheckout(
   ) {
     if (!stagingCouponTarget) return;
     const bindings = await transaction.platformCouponRedemption.findMany({
-      where: { subscriptionId, clinicId },
+      // Read all bindings for this subscription to detect a foreign-clinic
+      // row rather than silently hiding it behind a tenant filter.
+      where: { subscriptionId },
       take: 2,
       select: {
+        clinicId: true,
         couponCode: true,
         ownerUserId: true,
         planCode: true,
