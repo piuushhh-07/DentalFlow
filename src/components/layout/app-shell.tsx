@@ -55,6 +55,12 @@ export async function AppShell({
 
   return (
     <div className="min-h-svh bg-slate-50 text-slate-900">
+      <a
+        href="#workspace-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-teal-800 focus:ring-2 focus:ring-teal-700"
+      >
+        Skip to workspace content
+      </a>
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] flex-col overflow-hidden border-r border-slate-200 bg-white px-4 py-5 lg:flex print:hidden">
         <Link
           aria-label="DentalFlow dashboard"
@@ -119,7 +125,11 @@ export async function AppShell({
           </form>
         </header>
 
-        <main className="mx-auto min-h-[calc(100svh-68px)] max-w-[1440px] px-5 pb-28 pt-8 sm:px-8 sm:pt-10 lg:px-10 lg:pb-12">
+        <main
+          id="workspace-content"
+          tabIndex={-1}
+          className="mx-auto min-h-[calc(100svh-68px)] max-w-[1440px] px-5 pb-28 pt-8 sm:px-8 sm:pt-10 lg:px-10 lg:pb-12"
+        >
           {trialNotice && activeSection === "dashboard" && (
             <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
               {trialNotice.days} {trialNotice.days === 1 ? "day" : "days"} left
