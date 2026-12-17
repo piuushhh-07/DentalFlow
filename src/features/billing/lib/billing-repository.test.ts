@@ -238,6 +238,7 @@ function installCheckoutMocks(
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url.includes("/subscriptions?")) {
+      assert.ok(init?.signal instanceof AbortSignal);
       listCount += 1;
       return new Response(JSON.stringify({ items: listItems }), {
         status: 200,
@@ -245,6 +246,8 @@ function installCheckoutMocks(
       });
     }
     if (init?.method === "POST" && url.endsWith("/subscriptions")) {
+      assert.ok(init.signal instanceof AbortSignal);
+      assert.equal(init.signal.aborted, false);
       postCount += 1;
       const status = options.providerCreateStatus ?? 200;
       return new Response(

@@ -67,7 +67,9 @@ async function razorpayRequest(
     ...(body ? { body: JSON.stringify(body) } : {}),
     cache: "no-store",
     redirect: "error",
-    ...(method === "GET" ? { signal: AbortSignal.timeout(10_000) } : {}),
+    // Mutation timeouts are ambiguous: existing callers must retain the
+    // reservation rather than treating a lost response as a rejection.
+    signal: AbortSignal.timeout(method === "GET" ? 10_000 : 20_000),
   });
 
   if (!response.ok) {
