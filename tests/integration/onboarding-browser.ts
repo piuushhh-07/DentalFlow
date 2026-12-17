@@ -137,7 +137,9 @@ async function completeResourceSetup(owner: Page, home: string) {
       owner.getByRole("link", { name: action, exact: true }),
     ).toBeVisible();
     if (step !== "team")
-      await owner.getByRole("link", { name: "Skip for now" }).click();
+      await owner
+        .getByRole("link", { name: "Skip optional step", exact: true })
+        .click();
   }
   await owner.setViewportSize({ width: 1280, height: 800 });
   await owner.goto(home + "/setup");

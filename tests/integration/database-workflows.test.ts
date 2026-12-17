@@ -294,6 +294,7 @@ function subscriptionWebhookBody(
     errorCode?: string;
     amount?: number;
     currency?: string;
+    invoiceId?: string | null;
   },
   notesClinicId?: string,
   providerPlanId?: string,
@@ -323,7 +324,10 @@ function subscriptionWebhookBody(
                 amount: payment.amount ?? 50000,
                 currency: payment.currency ?? "INR",
                 error_code: payment.errorCode ?? null,
-                invoice_id: `inv_${randomUUID().replaceAll("-", "")}`,
+                invoice_id:
+                  payment.invoiceId === undefined
+                    ? payment.id.replace(/^pay_/, "inv_")
+                    : payment.invoiceId,
                 created_at: Math.floor(createdAt.getTime() / 1000),
               },
             },
@@ -2540,6 +2544,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             errorCode?: string;
             amount?: number;
             currency?: string;
+            invoiceId?: string | null;
           },
           eventId = `evt_${randomUUID().replaceAll("-", "")}`,
         ) => {
@@ -2758,6 +2763,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           id: failedPayment,
           status: "failed",
           errorCode: "PAYMENT_FAILED",
+          invoiceId: null,
         });
         const failedState =
           await freshReader.clinicSubscription.findUniqueOrThrow({
@@ -2788,6 +2794,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           id: failedPayment,
           status: "failed",
           errorCode: "PAYMENT_FAILED",
+          invoiceId: null,
         });
         const haltedState =
           await freshReader.clinicSubscription.findUniqueOrThrow({
@@ -2819,6 +2826,39 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             where: { providerEventId: recoveryEventId },
           });
         assert.equal(finalizedRecovery.status, "PROCESSED");
+        const recoveredPayment =
+          await freshReader.billingPayment.findUniqueOrThrow({
+            where: { providerPaymentId: failedPayment },
+          });
+        assert.equal(
+          recoveredPayment.providerInvoiceId,
+          failedPayment.replace(/^pay_/, "inv_"),
+        );
+        assert.equal(recoveredPayment.status, BillingPaymentStatus.SUCCEEDED);
+
+        const conflictingInvoiceEventId = `evt_${randomUUID().replaceAll("-", "")}`;
+        await assert.rejects(
+          submit(
+            "subscription.charged",
+            "active",
+            4_000,
+            {
+              id: failedPayment,
+              status: "captured",
+              invoiceId: "inv_conflicting_fixture",
+            },
+            conflictingInvoiceEventId,
+          ),
+          /provider invoice does not match/,
+        );
+        const preservedInvoice =
+          await freshReader.billingPayment.findUniqueOrThrow({
+            where: { providerPaymentId: failedPayment },
+          });
+        assert.equal(
+          preservedInvoice.providerInvoiceId,
+          recoveredPayment.providerInvoiceId,
+        );
 
         const renewalTime = recoveredState.currentPeriodEnd;
         assert.ok(renewalTime);

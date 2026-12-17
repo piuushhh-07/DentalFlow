@@ -422,6 +422,7 @@ async function persistPayment(
       status: true,
       amountMinor: true,
       currency: true,
+      providerInvoiceId: true,
     },
   });
   if (existing) {
@@ -439,6 +440,15 @@ async function persistPayment(
     ) {
       throw new InvalidRazorpayPaymentError(
         "The provider payment details do not match the existing payment record.",
+      );
+    }
+    if (
+      existing.providerInvoiceId !== null &&
+      payment.invoiceId !== null &&
+      existing.providerInvoiceId !== payment.invoiceId
+    ) {
+      throw new InvalidRazorpayPaymentError(
+        "The provider invoice does not match the existing payment record.",
       );
     }
     // A captured payment is final. Replays must not change subscription state
@@ -557,6 +567,7 @@ async function persistPayment(
         data: {
           status: BillingPaymentStatus.SUCCEEDED,
           paidAt: payment.createdAt ?? event.eventCreatedAt,
+          providerInvoiceId: existing.providerInvoiceId ?? payment.invoiceId,
           failureCode: null,
         },
       });
