@@ -10,3 +10,9 @@ test("CSV cells quote and neutralize spreadsheet formulas", () => {
   }
   assert.equal(csvCell("  =1+1"), '"\'  =1+1"');
 });
+
+test("CSV cells neutralize formulas after Unicode whitespace", () => {
+  for (const prefix of ["\u00a0", "\u200b", "\ufeff", "\u3000"]) {
+    assert.equal(csvCell(prefix + "=1+1"), '"' + "'" + prefix + '=1+1"');
+  }
+});
