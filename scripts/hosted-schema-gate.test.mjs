@@ -98,7 +98,7 @@ test("production preflight permits only exact current or contiguous pending hist
       readExpected,
     });
 
-  assert.deepEqual(await run([]), { status: "pending", pending: 1 });
+  await assert.rejects(run([]), /could not verify readiness/);
   assert.deepEqual(await run([row]), { status: "current", pending: 0 });
   for (const rows of [
     [{ ...row, checksum: "b".repeat(64) }],
@@ -123,8 +123,11 @@ test("production postflight requires all migrations and security objects", async
     });
 
   assert.deepEqual(await run(ready), { status: "current", pending: 0 });
+  await assert.rejects(
+    run({ rows: [], available: true }),
+    /could not verify readiness/,
+  );
   for (const state of [
-    { rows: [], available: true },
     { ...ready, available: false },
     { ...ready, rows: [{ ...row, checksum: "b".repeat(64) }] },
   ]) {
@@ -142,6 +145,10 @@ test("production migration gate rejects incorrect targets before reading", async
     ...[
       fixtureUrl.replace(":5432/", ":6543/"),
       fixtureUrl.replace("/postgres", "/other"),
+      fixtureUrl + "?host=localhost",
+      fixtureUrl + "?schema=private",
+      fixtureUrl + "?sslmode=require&sslmode=disable",
+      fixtureUrl + "#fragment",
       fixtureUrl.replace("paelfcdieccydwvtcyeq", "zlloccntplmjtmqpntiy"),
     ].map((url) => ({ DATABASE_URL: url, DIRECT_URL: url })),
   ]) {
