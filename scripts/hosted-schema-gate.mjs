@@ -170,7 +170,10 @@ export async function runProductionMigrationGate({
     report = assessMigrationLedger(expected, state.rows);
     // This is an upgrade gate for an existing production database, not
     // authorization to initialize a new database from an empty ledger.
-    if (report.pending.length === expected.size) {
+    if (
+      report.status === "pending" &&
+      report.pending.length === expected.size
+    ) {
       throw new Error("Missing production migration baseline.");
     }
   } catch {
