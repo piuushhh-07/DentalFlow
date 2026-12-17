@@ -144,6 +144,11 @@ async function completeResourceSetup(owner: Page, home: string) {
   await owner.setViewportSize({ width: 1280, height: 800 });
   await owner.goto(home + "/setup");
   await expect(progress).toHaveAttribute("value", "2");
+  await owner.reload();
+  await expect(progress).toHaveAttribute("value", "2");
+  await expect(
+    owner.getByText("Clinic setup complete!", { exact: true }),
+  ).toBeVisible();
 }
 
 const database = localTarget();
