@@ -93,3 +93,17 @@ test("an inactive dentist or chair reopens setup despite clinic activity", () =>
     assert.ok(state.nextAction);
   }
 });
+
+test("optional progress is separate from required clinic readiness", () => {
+  const initial = setupWizard(ready);
+  assert.equal(initial.optionalCompleted, 0);
+  assert.equal(initial.optionalTotal, 4);
+  const returning = setupWizard({
+    ...ready,
+    hasWorkingHours: true,
+    staff: 1,
+  });
+  assert.equal(returning.optionalCompleted, 2);
+  assert.equal(returning.completed, returning.total);
+  assert.equal(returning.nextAction, null);
+});

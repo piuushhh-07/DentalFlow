@@ -78,5 +78,8 @@ export function setupWizard(state: SetupState, requested?: string) {
     essentials,
     nextAction,
     recommendation,
+    optionalCompleted: steps.filter((step) => step.optional && step.done)
+      .length,
+    optionalTotal: steps.filter((step) => step.optional).length,
   };
 }

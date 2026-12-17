@@ -39,6 +39,10 @@ export function SetupProgress({
         max={total}
         value={completed}
       />
+      <p className="text-sm text-slate-600">
+        {progress.optionalCompleted} of {progress.optionalTotal} optional steps
+        complete. Optional steps never block access to your workspace.
+      </p>
       <p
         role="status"
         className="flex items-start gap-2 rounded-xl bg-teal-100/70 px-4 py-3 text-sm leading-6 text-teal-950"
