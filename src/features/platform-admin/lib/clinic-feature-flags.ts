@@ -52,6 +52,7 @@ export function parseClinicFeatureFlagTransitionInput(
   value: unknown,
   now = new Date(),
 ) {
+  if (!Number.isFinite(now.getTime())) return { success: false as const };
   const parsed = inputSchema.safeParse(value);
   if (!parsed.success) return { success: false as const };
 
@@ -121,6 +122,7 @@ export async function transitionClinicFeatureFlag(
   input: ClinicFeatureFlagTransitionInput,
   now = new Date(),
 ): Promise<ClinicFeatureFlagTransitionOutcome> {
+  if (!Number.isFinite(now.getTime())) return "stale";
   const grants = await tx.$queryRaw<Array<{ userId: string }>>`
     SELECT "userId" FROM public.platform_operator_grants
     WHERE "userId" = ${actorUserId}::uuid

@@ -164,3 +164,19 @@ test("missing grants, clinics, and stale versions cannot append flag history", a
     assert.equal(harness.calls.length, outcome === "denied" ? 1 : 2);
   }
 });
+
+test("an invalid scheduling clock cannot authorize a flag transition", async () => {
+  const invalid = new Date(Number.NaN);
+  assert.equal(
+    parseClinicFeatureFlagTransitionInput(validInput, invalid).success,
+    false,
+  );
+  const parsed = parseClinicFeatureFlagTransitionInput(validInput, now);
+  assert.ok(parsed.success);
+  const { tx, calls } = transactionHarness();
+  assert.equal(
+    await transitionClinicFeatureFlag(tx, actorId, parsed.data, invalid),
+    "stale",
+  );
+  assert.equal(calls.length, 0);
+});
