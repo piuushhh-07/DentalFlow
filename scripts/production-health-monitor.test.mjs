@@ -8,6 +8,7 @@ import {
 } from "./production-health-monitor.mjs";
 import {
   checkMonitorCadence,
+  describeMonitorCadence,
   evaluateMonitorCadence,
 } from "./production-monitor-cadence.mjs";
 
@@ -411,4 +412,35 @@ test("cadence detects a stalled newer run despite a recent successful result", (
     ),
     "healthy",
   );
+});
+
+test("monitor cadence reports fixed diagnostic reasons without private run data", async () => {
+  const now = Date.parse("2026-12-17T10:00:00Z");
+  assert.deepEqual(describeMonitorCadence([], now), {
+    status: "stale",
+    reason: "no_completed_scheduled_run",
+  });
+  const messages = [];
+  const status = await checkMonitorCadence({
+    token: "synthetic",
+    now,
+    log: (message) => messages.push(message),
+    fetchImpl: async () =>
+      Response.json({
+        workflow_runs: [
+          {
+            event: "schedule",
+            head_branch: "master",
+            status: "completed",
+            conclusion: "success",
+            created_at: "2026-12-17T08:00:00Z",
+            name: "private synthetic detail",
+          },
+        ],
+      }),
+  });
+  assert.equal(status, "stale");
+  assert.deepEqual(messages, [
+    "Scheduled health-monitor reason: completed_run_too_old",
+  ]);
 });

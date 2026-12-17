@@ -4,8 +4,10 @@ import { fileURLToPath } from "node:url";
 const runsUrl =
   "https://api.github.com/repos/piuushhh-07/DentalFlow/actions/workflows/production-health-monitor.yml/runs?event=schedule&branch=master&per_page=10";
 
-export function evaluateMonitorCadence(runs, now = Date.now()) {
-  if (!Array.isArray(runs) || !Number.isFinite(now)) return "unavailable";
+export function describeMonitorCadence(runs, now = Date.now()) {
+  if (!Array.isArray(runs) || !Number.isFinite(now)) {
+    return { status: "unavailable", reason: "invalid_inventory" };
+  }
   const scheduled = runs
     .filter((run) => run?.event === "schedule" && run.head_branch === "master")
     .map((run) => ({ run, createdAt: Date.parse(run.created_at) }));
@@ -14,7 +16,7 @@ export function evaluateMonitorCadence(runs, now = Date.now()) {
       ({ createdAt }) => !Number.isFinite(createdAt) || createdAt > now,
     )
   ) {
-    return "unavailable";
+    return { status: "unavailable", reason: "invalid_timestamp" };
   }
   scheduled.sort((a, b) => b.createdAt - a.createdAt);
   const newest = scheduled[0];
@@ -24,17 +26,29 @@ export function evaluateMonitorCadence(runs, now = Date.now()) {
     newest.run.status !== "completed" &&
     now - newest.createdAt > 15 * 60_000
   ) {
-    return "stale";
+    return { status: "stale", reason: "scheduled_run_stalled" };
   }
   const latest = scheduled.find(({ run }) => run.status === "completed");
-  if (!latest || now - latest.createdAt > 60 * 60_000) return "stale";
-  return latest.run.conclusion === "success" ? "healthy" : "failed";
+  if (!latest) {
+    return { status: "stale", reason: "no_completed_scheduled_run" };
+  }
+  if (now - latest.createdAt > 60 * 60_000) {
+    return { status: "stale", reason: "completed_run_too_old" };
+  }
+  return latest.run.conclusion === "success"
+    ? { status: "healthy", reason: "recent_success" }
+    : { status: "failed", reason: "recent_run_unsuccessful" };
+}
+
+export function evaluateMonitorCadence(runs, now = Date.now()) {
+  return describeMonitorCadence(runs, now).status;
 }
 
 export async function checkMonitorCadence({
   token,
   fetchImpl = fetch,
   now = Date.now(),
+  log = () => {},
 }) {
   if (!token) return "unavailable";
   try {
@@ -49,7 +63,9 @@ export async function checkMonitorCadence({
     });
     if (!response.ok) return "unavailable";
     const data = await response.json();
-    return evaluateMonitorCadence(data?.workflow_runs, now);
+    const result = describeMonitorCadence(data?.workflow_runs, now);
+    log(`Scheduled health-monitor reason: ${result.reason}`);
+    return result.status;
   } catch {
     return "unavailable";
   }
@@ -59,7 +75,10 @@ if (
   process.argv[1] &&
   fileURLToPath(import.meta.url) === resolve(process.argv[1])
 ) {
-  const result = await checkMonitorCadence({ token: process.env.GITHUB_TOKEN });
+  const result = await checkMonitorCadence({
+    token: process.env.GITHUB_TOKEN,
+    log: console.log,
+  });
   console.log(`Scheduled production monitor cadence: ${result}`);
   if (result !== "healthy") process.exitCode = 1;
 }
