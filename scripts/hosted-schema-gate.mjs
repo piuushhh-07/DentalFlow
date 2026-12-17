@@ -142,6 +142,7 @@ export async function runProductionMigrationGate({
     const url = new URL(environment.DATABASE_URL);
     const project = "paelfcdieccydwvtcyeq";
     const username = decodeURIComponent(url.username);
+    const parameters = Array.from(url.searchParams.keys());
     const targetMatches =
       (url.hostname === `db.${project}.supabase.co` &&
         username === "postgres") ||
@@ -152,13 +153,26 @@ export async function runProductionMigrationGate({
       !["postgres:", "postgresql:"].includes(url.protocol) ||
       url.port !== "5432" ||
       url.pathname !== "/postgres" ||
+      url.hash !== "" ||
+      new Set(parameters).size !== parameters.length ||
+      parameters.some(
+        (key) => !["sslmode", "schema", "connect_timeout"].includes(key),
+      ) ||
+      (url.searchParams.has("schema") &&
+        url.searchParams.get("schema") !== "public") ||
       environment.DIRECT_URL !== environment.DATABASE_URL
     ) {
       throw new Error("Invalid production target.");
     }
 
     state = await readState(environment, { ledgerOnly: phase === "preflight" });
-    report = assessMigrationLedger(readExpected(), state.rows);
+    const expected = readExpected();
+    report = assessMigrationLedger(expected, state.rows);
+    // This is an upgrade gate for an existing production database, not
+    // authorization to initialize a new database from an empty ledger.
+    if (report.pending.length === expected.size) {
+      throw new Error("Missing production migration baseline.");
+    }
   } catch {
     throw new Error("Production migration gate could not verify readiness.");
   }
