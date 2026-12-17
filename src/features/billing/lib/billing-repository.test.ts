@@ -90,6 +90,48 @@ function installCheckoutMocks(
     data: Record<string, unknown>;
   }> = [];
 
+  async function updateCheckoutRow(args: {
+    where: Record<string, unknown>;
+    data: Record<string, unknown>;
+  }) {
+    updateManyCalls.push(args);
+    if (args.data.pendingPlanVersionId === null) {
+      return { count: planChangeReleaseCount };
+    }
+    if (args.data.providerCheckoutAttemptedAt instanceof Date) {
+      if (
+        !activeSubscription ||
+        activeSubscription.providerCheckoutAttemptedAt !== null
+      ) {
+        return { count: 0 };
+      }
+      activeSubscription.providerCheckoutAttemptedAt =
+        args.data.providerCheckoutAttemptedAt;
+      return { count: 1 };
+    }
+    if (args.data.status === "FAILED") {
+      if (!activeSubscription) return { count: 0 };
+      activeSubscription.status = "FAILED";
+      return { count: 1 };
+    }
+    if (args.data.providerSubscriptionId) {
+      if (failPersistence) {
+        failPersistence = false;
+        throw new Error("simulated database persistence failure");
+      }
+      if (!activeSubscription) return { count: 0 };
+      activeSubscription.providerSubscriptionId = String(
+        args.data.providerSubscriptionId,
+      );
+      activeSubscription.checkoutUrl = String(args.data.checkoutUrl);
+      return { count: 1 };
+    }
+    if (args.data.status === "CANCELLED") {
+      return { count: options.cancellationUpdateCount ?? 1 };
+    }
+    return { count: 1 };
+  }
+
   const descriptors = [
     [prisma, "$transaction"],
     [prisma, "$queryRaw"],
@@ -138,9 +180,21 @@ function installCheckoutMocks(
               };
               return { id: localSubscriptionId, createdAt };
             },
-            updateMany: async () => ({
-              count: options.transactionUpdateCount ?? 1,
-            }),
+            updateMany: async (args: {
+              where: Record<string, unknown>;
+              data: Record<string, unknown>;
+            }) => {
+              // Checkout persistence and definitive rejection now execute
+              // inside the same transaction as coupon state changes.
+              if (
+                args.data.providerSubscriptionId ||
+                (args.data.status === "FAILED" &&
+                  args.where.providerCheckoutAttemptedAt !== null)
+              ) {
+                return updateCheckoutRow(args);
+              }
+              return { count: options.transactionUpdateCount ?? 1 };
+            },
           },
         });
       } finally {
@@ -161,47 +215,7 @@ function installCheckoutMocks(
   });
   Object.defineProperty(prisma.clinicSubscription, "updateMany", {
     configurable: true,
-    value: async (args: {
-      where: Record<string, unknown>;
-      data: Record<string, unknown>;
-    }) => {
-      updateManyCalls.push(args);
-      if (args.data.pendingPlanVersionId === null) {
-        return { count: planChangeReleaseCount };
-      }
-      if (args.data.providerCheckoutAttemptedAt instanceof Date) {
-        if (
-          !activeSubscription ||
-          activeSubscription.providerCheckoutAttemptedAt !== null
-        ) {
-          return { count: 0 };
-        }
-        activeSubscription.providerCheckoutAttemptedAt =
-          args.data.providerCheckoutAttemptedAt;
-        return { count: 1 };
-      }
-      if (args.data.status === "FAILED") {
-        if (!activeSubscription) return { count: 0 };
-        activeSubscription.status = "FAILED";
-        return { count: 1 };
-      }
-      if (args.data.providerSubscriptionId) {
-        if (failPersistence) {
-          failPersistence = false;
-          throw new Error("simulated database persistence failure");
-        }
-        if (!activeSubscription) return { count: 0 };
-        activeSubscription.providerSubscriptionId = String(
-          args.data.providerSubscriptionId,
-        );
-        activeSubscription.checkoutUrl = String(args.data.checkoutUrl);
-        return { count: 1 };
-      }
-      if (args.data.status === "CANCELLED") {
-        return { count: options.cancellationUpdateCount ?? 1 };
-      }
-      return { count: 1 };
-    },
+    value: updateCheckoutRow,
   });
 
   const originalFetch = globalThis.fetch;
