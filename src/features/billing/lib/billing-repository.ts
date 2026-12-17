@@ -420,6 +420,20 @@ export async function startClinicSubscriptionCheckout(
         if (!owner) throw new BillingTrialUnavailableError();
       }
 
+      if (coupon) {
+        const owner = await transaction.clinicMembership.findFirst({
+          where: {
+            clinicId,
+            userId: coupon.ownerId,
+            role: "OWNER",
+            active: true,
+            revokedAt: null,
+          },
+          select: { id: true },
+        });
+        if (!owner) throw new BillingCheckoutConflictError();
+      }
+
       const activeSubscription = await transaction.clinicSubscription.findFirst(
         {
           where: { clinicId, status: { in: [...CURRENT_STATUSES] } },
@@ -744,18 +758,6 @@ export async function startClinicSubscriptionCheckout(
     }
 
     await prisma.$transaction(async (transaction) => {
-      if (coupon && redemptionKey) {
-        const finalized = await finalizePlatformCoupon(
-          transaction,
-          redemptionKey,
-          subscriptionId,
-          now,
-        );
-        if (finalized !== "redeemed" && finalized !== "already-redeemed") {
-          throw new BillingCheckoutConflictError();
-        }
-      }
-
       const updated = await transaction.clinicSubscription.updateMany({
         where: {
           id: subscriptionId,
@@ -773,6 +775,20 @@ export async function startClinicSubscriptionCheckout(
       });
       if (updated.count !== 1) {
         throw new BillingCheckoutConflictError();
+      }
+
+      // Match the rejection path's lock order: subscription before redemption.
+      // Both writes still commit or roll back together.
+      if (coupon && redemptionKey) {
+        const finalized = await finalizePlatformCoupon(
+          transaction,
+          redemptionKey,
+          subscriptionId,
+          now,
+        );
+        if (finalized !== "redeemed" && finalized !== "already-redeemed") {
+          throw new BillingCheckoutConflictError();
+        }
       }
     });
     // Keep the provider reference for reconciliation even if the response
