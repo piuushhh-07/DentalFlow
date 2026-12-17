@@ -40,6 +40,9 @@ export async function readWebhookBacklog(
   db: Pick<PrismaClient, "$queryRaw">,
   now = new Date(),
 ) {
+  if (!Number.isFinite(now.getTime())) {
+    throw new Error("Invalid webhook backlog observation time.");
+  }
   const cutoff = new Date(now.getTime() - webhookLeaseMs);
   const rows = await db.$queryRaw<Array<{ bucket: string; count: bigint }>>`
     SELECT bucket, count(*) AS count

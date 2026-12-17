@@ -57,3 +57,13 @@ test("backlog query uses the shared lease cutoff and aggregate-only SQL", async 
   );
   assert.equal(calls, 1);
 });
+
+test("invalid observation time fails before reading webhook data", async () => {
+  const db = {
+    $queryRaw: async () => assert.fail("unexpected database query"),
+  } as unknown as Pick<PrismaClient, "$queryRaw">;
+  await assert.rejects(
+    readWebhookBacklog(db, new Date(Number.NaN)),
+    /Invalid webhook backlog observation time/,
+  );
+});
