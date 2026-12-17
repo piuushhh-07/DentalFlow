@@ -63,6 +63,7 @@ import { recordPlatformAccess } from "@/features/platform-admin/lib/access-audit
 import { hasPlatformPermission } from "@/features/platform-admin/lib/platform-permissions";
 import { readPlatformOverview } from "@/features/platform-admin/lib/overview-repository";
 import { readRecordedReceipts } from "@/features/platform-admin/lib/recorded-receipts";
+import { readBillingReconciliation } from "@/features/platform-admin/lib/billing-reconciliation";
 import { readRecurringEstimates } from "@/features/platform-admin/lib/recurring-estimates";
 import {
   clinicDirectoryFilters,
@@ -763,6 +764,95 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           });
           const cancelled = await readRecurringEstimates(tx, now);
           assert.equal(cancelled.annualMinor, baseline.annualMinor);
+          throw rollback;
+        }),
+        (error) => error === rollback,
+      );
+    },
+  );
+  await t.test(
+    "billing reconciliation matches across reporting boundaries and rejects noncaptures",
+    async () => {
+      const asOf = new Date();
+      const boundary = asOf.getTime() - 30 * 86_400_000;
+      const beforeWindow = new Date(boundary - 1000);
+      const insideWindow = new Date(boundary + 1000);
+      const rollback = new Error("Rollback reconciliation fixture.");
+      await assert.rejects(
+        prisma.$transaction(async (tx) => {
+          const subscription = await tx.clinicSubscription.findFirstOrThrow({
+            where: { clinicId: clinicAId },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          });
+          const providerId = "sub_" + randomUUID().replaceAll("-", "");
+          await tx.clinicSubscription.update({
+            where: { id: subscription.id },
+            data: { providerSubscriptionId: providerId },
+          });
+          const baseline = await readBillingReconciliation(tx, asOf);
+
+          for (const [paidAt, eventAt, status] of [
+            [insideWindow, beforeWindow, "captured"],
+            [beforeWindow, insideWindow, "captured"],
+            [insideWindow, insideWindow, "authorized"],
+          ] as const) {
+            const paymentId = "pay_" + randomUUID().replaceAll("-", "");
+            const invoiceId = "inv_" + randomUUID().replaceAll("-", "");
+            await tx.billingPayment.create({
+              data: {
+                clinicId: clinicAId,
+                subscriptionId: subscription.id,
+                providerPaymentId: paymentId,
+                providerInvoiceId: invoiceId,
+                amountMinor: 49900,
+                currency: "INR",
+                status: BillingPaymentStatus.SUCCEEDED,
+                paidAt,
+              },
+            });
+            await tx.billingWebhookEvent.create({
+              data: {
+                providerEventId: "evt_" + randomUUID().replaceAll("-", ""),
+                eventType: "subscription.charged",
+                eventCreatedAt: eventAt,
+                processedAt: eventAt,
+                receivedAt: eventAt,
+                status: "PROCESSED",
+                payload: {
+                  eventType: "subscription.charged",
+                  subscription: { id: providerId },
+                  payment: {
+                    id: paymentId,
+                    invoiceId,
+                    amount: 49900,
+                    currency: "INR",
+                    status,
+                  },
+                },
+              },
+            });
+          }
+
+          const report = await readBillingReconciliation(tx, asOf);
+          assert.equal(
+            report.succeededPayments - baseline.succeededPayments,
+            2,
+          );
+          assert.equal(report.matchedPayments - baseline.matchedPayments, 1);
+          assert.equal(
+            report.paymentsWithoutEvent,
+            baseline.paymentsWithoutEvent,
+          );
+          assert.equal(report.paymentMismatches - baseline.paymentMismatches, 1);
+          assert.equal(
+            report.processedChargeEvents - baseline.processedChargeEvents,
+            2,
+          );
+          assert.equal(
+            report.chargeEventsWithoutPayment -
+              baseline.chargeEventsWithoutPayment,
+            1,
+          );
           throw rollback;
         }),
         (error) => error === rollback,

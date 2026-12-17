@@ -88,5 +88,10 @@ test("reconciliation queries only bounded local INR payment and webhook records"
   assert.match(queryText, /providerPaymentId/);
   assert.match(queryText, /providerSubscriptionId/);
   assert.match(queryText, /providerInvoiceId/);
+  assert.match(queryText, /FROM eligible_charge_events event/);
+  assert.match(queryText, /FROM eligible_payments payment/);
+  assert.match(queryText, /event\."processedAt" </);
+  assert.match(queryText, /'\{payment,status\}' = 'captured'/);
+  assert.match(queryText, /\? 'invoiceId'/);
   assert.doesNotMatch(queryText, /customerId|patient/);
 });

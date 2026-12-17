@@ -59,10 +59,11 @@ export default async function PlatformReceiptsPage() {
             Compares successful local payment rows with processed
             subscription-charge webhook records from{" "}
             {report.start.toISOString()} through {report.end.toISOString()}{" "}
-            (exclusive). A match requires provider payment ID, amount, currency,
-            subscription and invoice fields to agree. This checks only
-            DentalFlow&apos;s stored records; it is not an independent Razorpay
-            reconciliation.
+            (exclusive). Matching counterparts may precede the reporting
+            window. A match requires captured status, provider payment ID,
+            amount, currency, subscription and invoice fields to agree. This
+            checks only DentalFlow&apos;s stored records; it is not an
+            independent Razorpay reconciliation.
           </p>
           {report.reconciliation ? (
             <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
