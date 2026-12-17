@@ -170,7 +170,10 @@ try {
   await pool.query(schema);
   let previous = 0;
   for (const count of stages) {
-    await seed(previous + 1, count);
+    // Bound fixture inserts independently of measured query latency.
+    for (let from = previous + 1; from <= count; from += 250) {
+      await seed(from, Math.min(from + 249, count));
+    }
     await benchmark(count);
     previous = count;
   }
