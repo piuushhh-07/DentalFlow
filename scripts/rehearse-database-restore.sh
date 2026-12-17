@@ -117,11 +117,11 @@ CREATE POLICY rehearsal_clinic_read ON patients FOR SELECT TO rehearsal_api
   USING ("clinicId" = '10000000-0000-4000-8000-000000000001'::uuid);
 CREATE SCHEMA private;
 CREATE FUNCTION private.rehearsal_reject_patient_delete()
-RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $guard$
 BEGIN
   RAISE EXCEPTION 'Synthetic delete guard' USING ERRCODE = '55000';
 END;
-$;
+$guard$;
 REVOKE ALL ON FUNCTION private.rehearsal_reject_patient_delete() FROM PUBLIC;
 CREATE TRIGGER rehearsal_patient_delete_guard
 BEFORE DELETE ON public.patients
