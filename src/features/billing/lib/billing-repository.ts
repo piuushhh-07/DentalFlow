@@ -682,33 +682,38 @@ export async function startClinicSubscriptionCheckout(
       throw new BillingCheckoutConflictError();
     }
 
-    if (coupon && redemptionKey) {
-      const finalized = await prisma.$transaction((transaction) =>
-        finalizePlatformCoupon(transaction, redemptionKey, subscriptionId, now),
-      );
-      if (finalized !== "redeemed" && finalized !== "already-redeemed") {
+    await prisma.$transaction(async (transaction) => {
+      if (coupon && redemptionKey) {
+        const finalized = await finalizePlatformCoupon(
+          transaction,
+          redemptionKey,
+          subscriptionId,
+          now,
+        );
+        if (finalized !== "redeemed" && finalized !== "already-redeemed") {
+          throw new BillingCheckoutConflictError();
+        }
+      }
+
+      const updated = await transaction.clinicSubscription.updateMany({
+        where: {
+          id: subscriptionId,
+          clinicId,
+          status: BillingSubscriptionStatus.CHECKOUT_PENDING,
+          providerCheckoutAttemptedAt: { not: null },
+        },
+        data: {
+          providerSubscriptionId: providerSubscription.providerSubscriptionId,
+          providerCustomerId: providerSubscription.providerCustomerId,
+          checkoutUrl: providerSubscription.checkoutUrl,
+          currentPeriodStart: providerSubscription.currentPeriodStart,
+          currentPeriodEnd: providerSubscription.currentPeriodEnd,
+        },
+      });
+      if (updated.count !== 1) {
         throw new BillingCheckoutConflictError();
       }
-    }
-
-    const updated = await prisma.clinicSubscription.updateMany({
-      where: {
-        id: subscriptionId,
-        clinicId,
-        status: BillingSubscriptionStatus.CHECKOUT_PENDING,
-        providerCheckoutAttemptedAt: { not: null },
-      },
-      data: {
-        providerSubscriptionId: providerSubscription.providerSubscriptionId,
-        providerCustomerId: providerSubscription.providerCustomerId,
-        checkoutUrl: providerSubscription.checkoutUrl,
-        currentPeriodStart: providerSubscription.currentPeriodStart,
-        currentPeriodEnd: providerSubscription.currentPeriodEnd,
-      },
     });
-    if (updated.count !== 1) {
-      throw new BillingCheckoutConflictError();
-    }
     // Keep the provider reference for reconciliation even if the response
     // crossed the deadline, but never return a stale URL.
     ensureOpen();
@@ -721,21 +726,21 @@ export async function startClinicSubscriptionCheckout(
     ) {
       // A definitive provider rejection means no subscription was created.
       // Ambiguous network/5xx/timeout outcomes remain pending for reconciliation.
-      await prisma.clinicSubscription.updateMany({
-        where: {
-          id: subscriptionId,
-          clinicId,
-          status: BillingSubscriptionStatus.CHECKOUT_PENDING,
-          providerCheckoutAttemptedAt: { not: null },
-          providerSubscriptionId: null,
-        },
-        data: { status: BillingSubscriptionStatus.FAILED },
+      await prisma.$transaction(async (transaction) => {
+        const failed = await transaction.clinicSubscription.updateMany({
+          where: {
+            id: subscriptionId,
+            clinicId,
+            status: BillingSubscriptionStatus.CHECKOUT_PENDING,
+            providerCheckoutAttemptedAt: { not: null },
+            providerSubscriptionId: null,
+          },
+          data: { status: BillingSubscriptionStatus.FAILED },
+        });
+        if (failed.count === 1 && coupon && redemptionKey) {
+          await releasePlatformCoupon(transaction, redemptionKey);
+        }
       });
-      if (coupon && redemptionKey) {
-        await prisma.$transaction((transaction) =>
-          releasePlatformCoupon(transaction, redemptionKey),
-        );
-      }
     }
     throw error;
   }

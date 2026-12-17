@@ -365,7 +365,15 @@ export async function finalizePlatformCoupon(
       },
     });
   }
-  return updated.count === 1 ? "redeemed" : "already-redeemed";
+  if (updated.count === 1) return "redeemed";
+  const existing = await tx.platformCouponRedemption.findUnique({
+    where: { redemptionKey },
+    select: { subscriptionId: true, status: true },
+  });
+  return existing?.subscriptionId === subscriptionId &&
+    existing.status === "REDEEMED"
+    ? "already-redeemed"
+    : "invalid";
 }
 
 export async function releasePlatformCoupon(

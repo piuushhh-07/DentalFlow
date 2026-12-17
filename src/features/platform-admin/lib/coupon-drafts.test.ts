@@ -248,3 +248,31 @@ test("coupon reservation lifecycle writes immutable status transitions", async (
     },
   ]);
 });
+
+test("coupon finalization rejects missing, released and foreign reservations", async () => {
+  const subscriptionId = "30000000-0000-4000-8000-000000000001";
+  for (const [existing, expected] of [
+    [null, "invalid"],
+    [{ subscriptionId, status: "RELEASED" }, "invalid"],
+    [{ subscriptionId, status: "RESERVED" }, "invalid"],
+    [
+      {
+        subscriptionId: "30000000-0000-4000-8000-000000000002",
+        status: "REDEEMED",
+      },
+      "invalid",
+    ],
+    [{ subscriptionId, status: "REDEEMED" }, "already-redeemed"],
+  ] as const) {
+    const tx = {
+      platformCouponRedemption: {
+        updateMany: async () => ({ count: 0 }),
+        findUnique: async () => existing,
+      },
+    } as unknown as Parameters<typeof finalizePlatformCoupon>[0];
+    assert.equal(
+      await finalizePlatformCoupon(tx, "a".repeat(64), subscriptionId, now),
+      expected,
+    );
+  }
+});
