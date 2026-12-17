@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { createPrismaClient } from "../src/lib/db/prisma-client";
-import { DENTALFLOW_COMMERCIAL_PLANS } from "../src/features/billing/lib/billing-commercial-plans";
 import { storedTrialConsentSchema } from "../src/features/billing/lib/trial-consent";
 import { isStagingWebhookTarget } from "../src/features/billing/lib/staging-webhook-target";
 import {
   matchesCapturedCharge,
+  selectEvidencePlan,
   verifyActiveAutoPayEvidence,
   verifyChargePeriod,
+  verifyEvidenceCaptureCount,
   verifyProviderCapturedCharge,
+  verifyTrialCancellation,
 } from "./staging-charge-evidence";
 
 function required(key: string) {
@@ -25,7 +27,10 @@ async function main() {
   ).toString("base64");
   const ownerId = required("BILLING_TEST_OWNER_ID");
   const phase = required("BILLING_TEST_CHARGE_PHASE");
-  assert.ok(phase === "first" || phase === "renewal");
+  assert.ok(
+    phase === "cancellation" || phase === "first" || phase === "renewal",
+  );
+  const expectedPlanCode = required("BILLING_TEST_PLAN_CODE");
   const db = createPrismaClient(connection);
 
   // Read-only evidence. Never simulate events or move the provider schedule.
@@ -59,10 +64,10 @@ async function main() {
     assert.equal(subscription.clinicId, claim.clinicId);
     assert.match(subscription.clinic.name, /^Synthetic billing [a-f0-9-]+$/);
     assert.equal(subscription.planVersionId, consent.planVersionId);
-    const plan = DENTALFLOW_COMMERCIAL_PLANS.find(
-      (entry) => entry.code === subscription.planVersion.code,
+    const plan = selectEvidencePlan(
+      expectedPlanCode,
+      subscription.planVersion.code,
     );
-    assert.ok(plan);
     assert.equal(consent.amountMinor, plan.amountMinor);
     assert.equal(consent.interval, plan.interval);
     assert.equal(subscription.planVersion.amountMinor, plan.amountMinor);
@@ -78,17 +83,32 @@ async function main() {
     );
     assert.equal(remote.id, providerId);
     assert.equal(remote.plan_id, planId);
+    assert.equal(remote.notes?.clinic_id, claim.clinicId);
+    assert.equal(remote.notes?.local_subscription_id, subscription.id);
+    assert.equal(remote.start_at * 1000, consent.firstChargeAt);
+    verifyEvidenceCaptureCount(
+      phase,
+      subscription.payments.map((payment) => payment.providerPaymentId),
+      remote.paid_count,
+    );
+    if (phase === "cancellation") {
+      verifyTrialCancellation(
+        {
+          providerId,
+          planId,
+          trialStartedAt: subscription.trialStartedAt,
+          firstChargeAt: consent.firstChargeAt,
+        },
+        subscription,
+        remote,
+      );
+      console.log("Verified unpaid cancellation:", plan.code);
+      return;
+    }
     verifyActiveAutoPayEvidence(subscription, remote, {
       clinicId: claim.clinicId,
       subscriptionId: subscription.id,
     });
-    assert.equal(remote.start_at * 1000, consent.firstChargeAt);
-    assert.equal(remote.paid_count, subscription.payments.length);
-    const requiredCount = phase === "first" ? 1 : 2;
-    assert.ok(
-      subscription.payments.length >= requiredCount,
-      "Scheduled captured charges are not yet evidenced",
-    );
 
     let latestPeriod = {
       start: consent.firstChargeAt,
@@ -141,6 +161,8 @@ async function main() {
     assert.equal(remote.current_end * 1000, latestPeriod.end);
     console.log(
       "Verified Test Mode captured charges and matching persisted webhooks:",
+      plan.code,
+      phase,
       subscription.payments.length,
     );
   } finally {
