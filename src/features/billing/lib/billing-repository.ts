@@ -15,6 +15,7 @@ import {
   type TrialConsent,
 } from "./trial-consent";
 import { isStagingBillingTarget } from "./staging-webhook-target";
+import { matchesCouponCheckoutBinding } from "./coupon-checkout-binding";
 import { prisma } from "@/lib/db/prisma";
 import {
   canReplaceExpiredBillingGrace,
@@ -297,13 +298,14 @@ export async function startClinicSubscriptionCheckout(
     throw new BillingTrialUnavailableError();
   }
 
+  const stagingCouponTarget = isStagingBillingTarget(process.env);
   let couponOfferId: string | undefined;
   if (coupon) {
     if (trial) {
       throw new BillingTrialUnavailableError();
     }
     if (
-      !isStagingBillingTarget(process.env) ||
+      !stagingCouponTarget ||
       !process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test_")
     ) {
       throw new BillingCheckoutUnavailableError();
@@ -340,6 +342,52 @@ export async function startClinicSubscriptionCheckout(
       throw new BillingCheckoutUnavailableError();
     }
     couponOfferId = activeCoupon.providerOfferId;
+  }
+
+  const expectedBinding = (subscriptionId: string) =>
+    coupon && couponOfferId
+      ? {
+          couponCode: coupon.code.trim().toUpperCase(),
+          ownerUserId: coupon.ownerId,
+          planCode: plan.code,
+          originalMinor: plan.amountMinor,
+          providerOfferId: couponOfferId,
+          redemptionKey: couponRedemptionKey(
+            clinicId,
+            subscriptionId,
+            coupon.code,
+          ),
+        }
+      : null;
+
+  async function verifyBinding(
+    transaction: Prisma.TransactionClient,
+    subscriptionId: string,
+    checkoutLinked: boolean,
+  ) {
+    if (!stagingCouponTarget) return;
+    const bindings = await transaction.platformCouponRedemption.findMany({
+      where: { subscriptionId, clinicId },
+      take: 2,
+      select: {
+        couponCode: true,
+        ownerUserId: true,
+        planCode: true,
+        originalMinor: true,
+        providerOfferId: true,
+        redemptionKey: true,
+        status: true,
+      },
+    });
+    if (
+      !matchesCouponCheckoutBinding(
+        bindings,
+        expectedBinding(subscriptionId),
+        checkoutLinked,
+      )
+    ) {
+      throw new BillingCheckoutConflictError();
+    }
   }
 
   let reservation: {
@@ -465,6 +513,17 @@ export async function startClinicSubscriptionCheckout(
           activeSubscription.checkoutUrl !== null
         )
           throw new BillingCheckoutConflictError();
+        if (stagingCouponTarget) {
+          const reservedCoupons =
+            await transaction.platformCouponRedemption.count({
+              where: {
+                subscriptionId: activeSubscription.id,
+                clinicId,
+                status: "RESERVED",
+              },
+            });
+          if (reservedCoupons > 0) throw new BillingCheckoutConflictError();
+        }
         const expired = await transaction.clinicSubscription.updateMany({
           where: {
             id: activeSubscription.id,
@@ -505,6 +564,11 @@ export async function startClinicSubscriptionCheckout(
             throw new BillingCheckoutConflictError();
           }
         }
+        await verifyBinding(
+          transaction,
+          activeSubscription.id,
+          Boolean(activeSubscription.checkoutUrl),
+        );
         if (activeSubscription.checkoutUrl) {
           return {
             subscriptionId: null,
@@ -559,6 +623,28 @@ export async function startClinicSubscriptionCheckout(
         select: { id: true, createdAt: true },
       });
 
+      if (coupon) {
+        const binding = expectedBinding(created.id);
+        if (!binding) throw new BillingCheckoutConflictError();
+        const result = await reservePlatformCoupon(
+          transaction,
+          {
+            code: binding.couponCode,
+            clinicId,
+            ownerUserId: binding.ownerUserId,
+            subscriptionId: created.id,
+            redemptionKey: binding.redemptionKey,
+            planCode: binding.planCode,
+            originalMinor: binding.originalMinor,
+          },
+          now,
+        );
+        if (result !== "reserved") {
+          throw new BillingCheckoutConflictError();
+        }
+        await verifyBinding(transaction, created.id, false);
+      }
+
       if (trial) {
         const claim = await transaction.billingTrialClaim.createMany({
           data: [
@@ -612,32 +698,7 @@ export async function startClinicSubscriptionCheckout(
   const schedule = trialEndsAt
     ? { trialEndsAt, checkoutExpiresAt: reservation.checkoutExpiresAt }
     : {};
-  let redemptionKey: string | null = null;
-  if (coupon) {
-    const key = couponRedemptionKey(clinicId, subscriptionId, coupon.code);
-    redemptionKey = key;
-    const reservationResult = await prisma.$transaction((transaction) =>
-      reservePlatformCoupon(
-        transaction,
-        {
-          code: coupon.code,
-          clinicId,
-          ownerUserId: coupon.ownerId,
-          subscriptionId,
-          redemptionKey: key,
-          planCode: plan.code,
-          originalMinor: plan.amountMinor,
-        },
-        now,
-      ),
-    );
-    if (
-      reservationResult !== "reserved" &&
-      reservationResult !== "already-redeemed"
-    ) {
-      throw new BillingCheckoutConflictError();
-    }
-  }
+  const redemptionKey = expectedBinding(subscriptionId)?.redemptionKey ?? null;
 
   let ownsProviderAttempt = false;
   if (!reservation.providerAttempted) {
