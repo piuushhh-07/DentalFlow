@@ -143,3 +143,11 @@ test("recovery bundle rejects untracked root files and directories", async (t) =
   await rm(extra, { recursive: true });
   assert.equal(run(undefined, receipt).status, 0);
 });
+
+test("a trusted recovery receipt rejects equal-length document corruption", async (t) => {
+  const { run, receipt, files } = await fixture(t);
+  await writeFile(files[0], "synthetic file X");
+  rejected(run(undefined, receipt));
+  await writeFile(files[0], "synthetic file 0");
+  assert.equal(run(undefined, receipt).status, 0);
+});
