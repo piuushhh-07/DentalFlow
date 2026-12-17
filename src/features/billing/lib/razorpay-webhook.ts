@@ -12,6 +12,7 @@ import { z } from "zod";
 
 import { prisma } from "@/lib/db/prisma";
 import { webhookLeaseMs } from "./webhook-lease";
+import { capturedCouponTermsMatch } from "./coupon-renewal-terms";
 import {
   canApplyRazorpayEvent,
   effectiveRenewalPlan,
@@ -492,6 +493,15 @@ async function persistPayment(
           },
         })
       : null;
+  const priorSuccessfulPayments =
+    paymentStatus === BillingPaymentStatus.SUCCEEDED
+      ? await transaction.billingPayment.count({
+          where: {
+            subscriptionId: subscription.id,
+            status: BillingPaymentStatus.SUCCEEDED,
+          },
+        })
+      : 0;
   if (couponRedemption) {
     const recomputedHash = createHash("sha256")
       .update(
@@ -511,10 +521,8 @@ async function persistPayment(
       )
       .digest("hex");
     if (
-      couponRedemption.planCode !== subscription.planVersion.code ||
-      couponRedemption.originalMinor !== subscription.planVersion.amountMinor ||
       couponRedemption.expectedMinor !==
-        subscription.planVersion.amountMinor - couponRedemption.discountMinor ||
+        couponRedemption.originalMinor - couponRedemption.discountMinor ||
       couponRedemption.discountDurationCycles !== 1 ||
       recomputedHash !== couponRedemption.termHash
     ) {
@@ -524,24 +532,15 @@ async function persistPayment(
     }
   }
 
-  const priorSuccessfulPayments =
-    paymentStatus === BillingPaymentStatus.SUCCEEDED
-      ? await transaction.billingPayment.count({
-          where: {
-            subscriptionId: subscription.id,
-            status: BillingPaymentStatus.SUCCEEDED,
-          },
-        })
-      : 0;
   if (
     couponRedemption &&
-    (event.subscription?.offerId !== couponRedemption.providerOfferId ||
-      (priorSuccessfulPayments === 0 &&
-        !payment.offerIds.includes(couponRedemption.providerOfferId)) ||
-      (payment.offerIds.length > 0 &&
-        payment.offerIds.some(
-          (offerId) => offerId !== couponRedemption.providerOfferId,
-        )))
+    !capturedCouponTermsMatch(
+      couponRedemption,
+      subscription.planVersion,
+      priorSuccessfulPayments,
+      event.subscription?.offerId ?? null,
+      payment.offerIds,
+    )
   ) {
     throw new InvalidRazorpayPaymentError(
       "The provider payment offer does not match the immutable checkout terms.",
