@@ -843,7 +843,10 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             report.paymentsWithoutEvent,
             baseline.paymentsWithoutEvent,
           );
-          assert.equal(report.paymentMismatches - baseline.paymentMismatches, 1);
+          assert.equal(
+            report.paymentMismatches - baseline.paymentMismatches,
+            1,
+          );
           assert.equal(
             report.processedChargeEvents - baseline.processedChargeEvents,
             2,
