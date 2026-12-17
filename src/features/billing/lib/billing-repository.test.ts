@@ -120,6 +120,18 @@ function installCheckoutMocks(
         throw new Error("simulated database persistence failure");
       }
       if (!activeSubscription) return { count: 0 };
+      if (args.where.OR) {
+        const identity = String(args.data.providerSubscriptionId);
+        const checkoutUrl = String(args.data.checkoutUrl);
+        if (
+          activeSubscription.providerSubscriptionId !== null &&
+          (activeSubscription.providerSubscriptionId !== identity ||
+            (activeSubscription.checkoutUrl !== null &&
+              activeSubscription.checkoutUrl !== checkoutUrl))
+        ) {
+          return { count: 0 };
+        }
+      }
       activeSubscription.providerSubscriptionId = String(
         args.data.providerSubscriptionId,
       );
@@ -596,6 +608,58 @@ test("allows concurrent retries without creating duplicate provider subscription
 
   assert.equal(firstResult.checkoutUrl, providerSubscription.short_url);
   assert.equal(secondCheckout.checkoutUrl, providerSubscription.short_url);
+  assert.equal(state.postCount, 1);
+  assert.equal(state.listCount, 1);
+});
+
+test("a delayed provider create cannot replace a conflicting recovered checkout", async (context) => {
+  const state = installCheckoutMocks(context);
+  const originalFetch = globalThis.fetch;
+  let markStarted!: () => void;
+  let releaseResponse!: () => void;
+  const started = new Promise<void>((resolve) => {
+    markStarted = resolve;
+  });
+  const responseGate = new Promise<void>((resolve) => {
+    releaseResponse = resolve;
+  });
+  const recovered = {
+    ...providerSubscription,
+    id: "sub_conflicting_recovery",
+    short_url: "https://rzp.io/i/recovered-checkout",
+  };
+
+  globalThis.fetch = async (input, init) => {
+    const response = await originalFetch(input, init);
+    if (init?.method === "POST" && String(input).endsWith("/subscriptions")) {
+      state.listItems = [recovered];
+      markStarted();
+      await responseGate;
+    }
+    return response;
+  };
+
+  const first = repository.startClinicSubscriptionCheckout(
+    clinicId,
+    planVersionId,
+  );
+  const rejected = assert.rejects(
+    first,
+    repository.BillingCheckoutConflictError,
+  );
+  await started;
+  try {
+    const second = await repository.startClinicSubscriptionCheckout(
+      clinicId,
+      planVersionId,
+    );
+    assert.equal(second.checkoutUrl, recovered.short_url);
+  } finally {
+    releaseResponse();
+  }
+  await rejected;
+  assert.equal(state.reservation?.providerSubscriptionId, recovered.id);
+  assert.equal(state.reservation?.checkoutUrl, recovered.short_url);
   assert.equal(state.postCount, 1);
   assert.equal(state.listCount, 1);
 });
