@@ -41,6 +41,9 @@ function harness(latest: unknown = null, permitted = true) {
         ? [{ userId: actor }]
         : [];
     },
+    platformCoupon: {
+      findFirst: async () => null,
+    },
     platformCouponDraft: {
       findFirst: async () => latest,
       create: async (input: unknown) => {
@@ -302,4 +305,102 @@ test("coupon reservations reject unrelated keys and invalid amounts before SQL",
     await reservePlatformCoupon(tx, input, new Date("invalid")),
     "invalid",
   );
+});
+
+test("retiring an active coupon appends both revisions under the code lock", async () => {
+  const active = {
+    ...stored,
+    state: "ACTIVE",
+    providerOfferId: "offer_test123",
+    discountDurationCycles: 1,
+  };
+  const h = harness(stored);
+  const writes: unknown[] = [];
+  const tx = {
+    ...h.tx,
+    platformCoupon: {
+      findFirst: async () => active,
+      create: async (input: unknown) => {
+        writes.push(input);
+        return { id: "retired-coupon" };
+      },
+    },
+    platformCouponRedemption: { count: async () => 0 },
+  } as unknown as Parameters<typeof retireCouponDraft>[0];
+  const input = { code: stored.code, expectedVersion: 1, confirmed: true };
+  assert.equal(await retireCouponDraft(tx, actor, input), "retired");
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0], {
+    data: { ...active, actorUserId: actor, version: 2, state: "RETIRED" },
+  });
+  assert.equal(h.writes.length, 1);
+  assert.match(h.queries[1], /pg_advisory_xact_lock/);
+});
+
+test("active coupon retirement refuses outstanding reservations", async () => {
+  const h = harness(stored);
+  const tx = {
+    ...h.tx,
+    platformCoupon: {
+      findFirst: async () => ({ state: "ACTIVE" }),
+      create: async () => {
+        throw new Error("Unexpected write");
+      },
+    },
+    platformCouponRedemption: { count: async () => 1 },
+  } as unknown as Parameters<typeof retireCouponDraft>[0];
+  assert.equal(
+    await retireCouponDraft(tx, actor, {
+      code: stored.code,
+      expectedVersion: 1,
+      confirmed: true,
+    }),
+    "pending-redemptions",
+  );
+  assert.equal(h.writes.length, 0);
+});
+
+test("a retired active revision cannot be reactivated or reserved", async () => {
+  const h = harness(stored);
+  const tx = {
+    ...h.tx,
+    platformCoupon: {
+      findFirst: async () => ({ state: "RETIRED" }),
+      create: async () => {
+        throw new Error("Unexpected write");
+      },
+    },
+  } as unknown as Parameters<typeof activateCouponDraft>[0];
+  assert.equal(
+    await activateCouponDraft(
+      tx,
+      actor,
+      { code: stored.code, providerOfferId: "offer_test123", confirmed: true },
+      now,
+    ),
+    "stale",
+  );
+  const clinicId = "20000000-0000-4000-8000-000000000001";
+  const subscriptionId = "30000000-0000-4000-8000-000000000001";
+  assert.equal(
+    await reservePlatformCoupon(
+      tx,
+      {
+        code: stored.code,
+        clinicId,
+        ownerUserId: actor,
+        subscriptionId,
+        redemptionKey: couponRedemptionKey(
+          clinicId,
+          subscriptionId,
+          stored.code,
+        ),
+        planCode: "STARTER_MONTHLY",
+        originalMinor: 49900,
+      },
+      now,
+    ),
+    "ineligible",
+  );
+  assert.equal(h.writes.length, 0);
 });

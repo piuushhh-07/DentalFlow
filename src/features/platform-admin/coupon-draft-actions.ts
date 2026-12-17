@@ -98,7 +98,16 @@ export async function retireCouponDraftAction(
     );
     if (result === "retired") {
       revalidatePath("/platform-admin/campaigns");
-      return { ok: true, message: "Draft retired. Its history is preserved." };
+      return {
+        ok: true,
+        message: "Coupon retired for new checkouts. Existing terms are preserved.",
+      };
+    }
+    if (result === "pending-redemptions") {
+      return {
+        ok: false,
+        message: "Resolve pending coupon checkouts before retiring this code.",
+      };
     }
     return { ok: false, message: "Retirement rejected. Refresh and confirm." };
   } catch {
