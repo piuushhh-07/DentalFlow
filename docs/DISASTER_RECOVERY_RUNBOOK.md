@@ -230,3 +230,26 @@ The checker does not connect to a database, access credentials, or apply migrati
 | Pending                   | Approved hosted backup and object copy  | Isolated target required          | Unknown                                                                | Unknown                                                            | Unverified            | **Pending**                                                     | Attach private evidence reference                                                     |
 
 **Launch decision** remains blocked until the recovery owner can identify an independent backup and object copy, prove recovery on an approved target and compare measured results against approved objectives.
+
+## Hosted recovery acceptance record
+
+Record the following in an approved private evidence location before
+requesting production migration or paid onboarding approval. No patient
+records, credentials, backup locations or key material belong in GitHub.
+
+- Destination and key custody: owner-approved isolated destination and
+  independent key access.
+- Database and object recovery point: verified common point within 60
+  minutes of simulated loss.
+- Retention: recoverable database and file history spanning at least 30 days.
+- Restore validation: independent restore, matched file digest and tenant
+  denial checks.
+- Service recovery: sign-in, access and billing verification within eight
+  hours.
+- Escalation: named recovery owner and alternate responder acknowledge
+  outcome.
+
+Every row requires a dated evidence reference and reviewer decision.
+An unknown or failed row is a no-go. A synthetic drill, empty bucket,
+successful CI run or managed database backup alone cannot satisfy this
+record. This template authorizes no export, spending or hosted changes.
