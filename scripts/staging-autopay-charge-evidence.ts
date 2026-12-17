@@ -5,6 +5,7 @@ import { storedTrialConsentSchema } from "../src/features/billing/lib/trial-cons
 import { isStagingWebhookTarget } from "../src/features/billing/lib/staging-webhook-target";
 import {
   matchesCapturedCharge,
+  verifyActiveAutoPayEvidence,
   verifyChargePeriod,
   verifyProviderCapturedCharge,
 } from "./staging-charge-evidence";
@@ -77,7 +78,10 @@ async function main() {
     );
     assert.equal(remote.id, providerId);
     assert.equal(remote.plan_id, planId);
-    assert.equal(remote.notes.local_subscription_id, subscription.id);
+    verifyActiveAutoPayEvidence(subscription, remote, {
+      clinicId: claim.clinicId,
+      subscriptionId: subscription.id,
+    });
     assert.equal(remote.start_at * 1000, consent.firstChargeAt);
     assert.equal(remote.paid_count, subscription.payments.length);
     const requiredCount = phase === "first" ? 1 : 2;
