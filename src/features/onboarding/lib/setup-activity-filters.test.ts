@@ -14,3 +14,13 @@ test("optional setup progress uses active tenant patients and valid visits", () 
     },
   });
 });
+
+test("setup activity filters never reuse another clinic's scope", () => {
+  const first = setupActivityFilters("clinic-first");
+  const second = setupActivityFilters("clinic-second");
+  assert.equal(first.patient.clinicId, "clinic-first");
+  assert.equal(first.appointment.patient.clinicId, "clinic-first");
+  assert.equal(second.patient.clinicId, "clinic-second");
+  assert.equal(second.appointment.clinicId, "clinic-second");
+  assert.equal(second.appointment.patient.clinicId, "clinic-second");
+});
