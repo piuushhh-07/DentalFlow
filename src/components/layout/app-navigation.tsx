@@ -129,37 +129,7 @@ export function AppNavigation({
                 (label === "Help centre" && activeSection === "support");
 
               const destination =
-                label === "Recalls"
-                  ? "/recalls"
-                  : label === "Templates"
-                    ? "/messages/templates"
-                    : label === "Insurance"
-                      ? "/insurance"
-                      : label === "Reports"
-                        ? "/reports"
-                        : label === "Appointments"
-                          ? "/appointments"
-                          : label === "Leads"
-                            ? "/leads"
-                            : label === "Treatments"
-                              ? "/treatments/catalogue"
-                              : label === "Patient billing"
-                                ? "/billing/patient-ledger"
-                                : label === "Dental laboratory"
-                                  ? "/lab"
-                                  : label === "Sterilisation"
-                                    ? "/sterilisation"
-                                    : label === "Equipment"
-                                      ? "/equipment"
-                                      : label === "Finance"
-                                        ? "/finance/cashbook"
-                                        : label === "Expenses"
-                                          ? "/expenses"
-                                          : label === "Team"
-                                            ? "/settings/staff"
-                                            : label === "Leave"
-                                              ? "/hr/leave"
-                                              : "";
+                href === undefined ? "/recalls" : href ? `/${href}` : "";
 
               return (
                 <li key={label}>
@@ -171,7 +141,7 @@ export function AppNavigation({
                           ? "flex min-w-[72px] flex-col items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-teal-800"
                           : "flex min-h-10 items-center gap-3 rounded-lg bg-teal-50 px-3 text-sm font-semibold text-teal-800"
                       }
-                      href={`/clinic/${clinicId}${label === "Help centre" ? "/support" : destination}`}
+                      href={`/clinic/${clinicId}${destination}`}
                     >
                       <Icon
                         aria-hidden="true"
