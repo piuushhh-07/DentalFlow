@@ -6,23 +6,27 @@ const runsUrl =
 
 export function evaluateMonitorCadence(runs, now = Date.now()) {
   if (!Array.isArray(runs) || !Number.isFinite(now)) return "unavailable";
-  const completed = runs
-    .filter(
-      (run) =>
-        run?.event === "schedule" &&
-        run.head_branch === "master" &&
-        run.status === "completed",
-    )
+  const scheduled = runs
+    .filter((run) => run?.event === "schedule" && run.head_branch === "master")
     .map((run) => ({ run, createdAt: Date.parse(run.created_at) }));
   if (
-    completed.some(
+    scheduled.some(
       ({ createdAt }) => !Number.isFinite(createdAt) || createdAt > now,
     )
   ) {
     return "unavailable";
   }
-  completed.sort((a, b) => b.createdAt - a.createdAt);
-  const latest = completed[0];
+  scheduled.sort((a, b) => b.createdAt - a.createdAt);
+  const newest = scheduled[0];
+  // A stalled newer run must not be masked by an earlier green result.
+  if (
+    newest &&
+    newest.run.status !== "completed" &&
+    now - newest.createdAt > 15 * 60_000
+  ) {
+    return "stale";
+  }
+  const latest = scheduled.find(({ run }) => run.status === "completed");
   if (!latest || now - latest.createdAt > 60 * 60_000) return "stale";
   return latest.run.conclusion === "success" ? "healthy" : "failed";
 }
