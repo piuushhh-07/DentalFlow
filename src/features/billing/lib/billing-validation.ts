@@ -346,8 +346,8 @@ export function isWebhookClaimAvailable(
   }
   return (
     status === BillingWebhookStatus.PROCESSING &&
-    processingStartedAt !== null &&
-    now.getTime() - processingStartedAt.getTime() >= leaseMs
+    (processingStartedAt === null ||
+      now.getTime() - processingStartedAt.getTime() >= leaseMs)
   );
 }
 
