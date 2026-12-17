@@ -36,13 +36,10 @@ export const patientInputSchema = z
       .max(5000)
       .transform((notes) => notes || null),
   })
-  .refine(
-    (patient) => !patient.portalAccessEnabled || patient.email !== null,
-    {
-      path: ["email"],
-      message: "Add an email address before enabling portal access.",
-    },
-  )
+  .refine((patient) => !patient.portalAccessEnabled || patient.email !== null, {
+    path: ["email"],
+    message: "Add an email address before enabling portal access.",
+  })
   .transform((patient) => ({
     ...patient,
     whatsappOptedInAt: patient.whatsappOptIn ? new Date() : null,
@@ -55,7 +52,11 @@ export const patientIdSchema = z.string().uuid();
 
 export const patientSearchSchema = z.object({
   query: z.string().trim().max(100).default(""),
-  page: z.coerce.number().int().min(1).default(1),
+  page: z
+    .union([z.number(), z.string().regex(/^[1-9]\d*$/)])
+    .transform((value) => Number(value))
+    .pipe(z.number().int().min(1).max(Number.MAX_SAFE_INTEGER))
+    .default(1),
 });
 
 export const PATIENT_PAGE_SIZE = 10;

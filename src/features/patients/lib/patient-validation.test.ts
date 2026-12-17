@@ -6,6 +6,7 @@ import {
   hasDuplicatePatientPhoneError,
   patientBelongsToClinic,
   patientInputSchema,
+  patientSearchSchema,
   assertPatientWhatsAppConsent,
   PatientWhatsAppConsentRequiredError,
 } from "@/features/patients/lib/patient-validation";
@@ -52,31 +53,31 @@ test("clears the consent timestamp when WhatsApp opt-in is false", () => {
     notes: "",
   });
 
-  test("requires a verified email address value before enabling portal access", () => {
-    const patient = patientInputSchema.parse({
-      fullName: "Asha Patel",
-      phoneNumber: "9876543210",
-      email: "  ASHA@example.com ",
-      portalAccessEnabled: true,
-      whatsappOptIn: false,
-      notes: "",
-    });
-    assert.equal(patient.email, "asha@example.com");
-    assert.equal(patient.portalAccessEnabled, true);
-    assert.equal(patient.portalAccessEnabledAt instanceof Date, true);
-
-    const invalid = patientInputSchema.safeParse({
-      fullName: "Asha Patel",
-      phoneNumber: "9876543210",
-      email: "",
-      portalAccessEnabled: true,
-      whatsappOptIn: false,
-      notes: "",
-    });
-    assert.equal(invalid.success, false);
-  });
-
   assert.equal(patient.whatsappOptedInAt, null);
+});
+
+test("requires an email address value before enabling portal access", () => {
+  const patient = patientInputSchema.parse({
+    fullName: "Asha Patel",
+    phoneNumber: "9876543210",
+    email: "  ASHA@example.com ",
+    portalAccessEnabled: true,
+    whatsappOptIn: false,
+    notes: "",
+  });
+  assert.equal(patient.email, "asha@example.com");
+  assert.equal(patient.portalAccessEnabled, true);
+  assert.equal(patient.portalAccessEnabledAt instanceof Date, true);
+
+  const invalid = patientInputSchema.safeParse({
+    fullName: "Asha Patel",
+    phoneNumber: "9876543210",
+    email: "",
+    portalAccessEnabled: true,
+    whatsappOptIn: false,
+    notes: "",
+  });
+  assert.equal(invalid.success, false);
 });
 
 test("preserves the original consent timestamp while consent remains enabled", () => {
@@ -233,4 +234,23 @@ test("unchanged email preserves consent or allows fresh explicit approval", () =
     resolvePatientPortalAccess(existing, revoked).portalAccessEnabledAt,
     null,
   );
+});
+
+test("patient search rejects ambiguous and unsafe page input", () => {
+  assert.equal(patientSearchSchema.parse({}).page, 1);
+  assert.equal(patientSearchSchema.parse({ page: "2" }).page, 2);
+  assert.equal(patientSearchSchema.parse({ page: 3 }).page, 3);
+  for (const page of [
+    true,
+    null,
+    ["2"],
+    "2e3",
+    "2.5",
+    "0",
+    "",
+    "-1",
+    Number.MAX_SAFE_INTEGER + 1,
+  ]) {
+    assert.equal(patientSearchSchema.safeParse({ page }).success, false);
+  }
 });
