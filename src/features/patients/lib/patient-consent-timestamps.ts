@@ -36,3 +36,29 @@ export function resolvePatientPortalAccess(
     ),
   };
 }
+
+export function resolvePatientWhatsAppConsent(
+  existing: Readonly<{
+    normalizedPhone: string;
+    whatsappOptIn: boolean;
+    whatsappOptedInAt: Date | null;
+  }>,
+  input: Readonly<{
+    phoneNumber: string;
+    whatsappOptIn: boolean;
+    whatsappOptedInAt: Date | null;
+  }>,
+) {
+  // Consent to contact an old number must not authorize a new number.
+  const enabled =
+    input.whatsappOptIn && input.phoneNumber === existing.normalizedPhone;
+  return {
+    whatsappOptIn: enabled,
+    whatsappOptedInAt: resolvePatientEnabledAtTimestamp(
+      enabled,
+      existing.whatsappOptIn,
+      existing.whatsappOptedInAt,
+      input.whatsappOptedInAt ?? new Date(),
+    ),
+  };
+}
