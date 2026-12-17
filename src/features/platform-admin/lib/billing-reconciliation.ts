@@ -66,9 +66,9 @@ export async function readBillingReconciliation(
 ) {
   const { start, end } = receiptWindow(asOf);
   const rows = await db.$queryRaw<ReconciliationRow[]>`
-    WITH successful_payments AS (
+    WITH eligible_payments AS NOT MATERIALIZED (
       SELECT payment."providerPaymentId", payment."providerInvoiceId",
-             payment."amountMinor", payment.currency,
+             payment."amountMinor", payment.currency, payment."paidAt",
              subscription."providerSubscriptionId"
       FROM public.billing_payments payment
       LEFT JOIN public.clinic_subscriptions subscription
@@ -77,26 +77,35 @@ export async function readBillingReconciliation(
       WHERE payment.status = 'SUCCEEDED'
         AND payment.currency = 'INR'
         AND payment."amountMinor" > 0
-        AND payment."paidAt" >= ${start}
         AND payment."paidAt" < ${end}
     ),
-    processed_charge_events AS (
-      SELECT event.payload
+    eligible_charge_events AS NOT MATERIALIZED (
+      SELECT event.payload, event."eventCreatedAt"
       FROM public.billing_webhook_events event
       WHERE event.status = 'PROCESSED'
         AND event."eventType" = 'subscription.charged'
         AND event.payload->>'eventType' = 'subscription.charged'
-        AND event.payload #>> '{payment,currency}' = 'INR'
-        AND event."eventCreatedAt" >= ${start}
         AND event."eventCreatedAt" < ${end}
+        AND event."processedAt" < ${end}
+    ),
+    successful_payments AS (
+      SELECT * FROM eligible_payments
+      WHERE "paidAt" >= ${start}
+    ),
+    processed_charge_events AS (
+      SELECT payload FROM eligible_charge_events
+      WHERE "eventCreatedAt" >= ${start}
+        AND payload #>> '{payment,currency}' = 'INR'
     ),
     payment_matches AS (
       SELECT payment."providerPaymentId",
              EXISTS (
                SELECT 1
-               FROM processed_charge_events event
+               FROM eligible_charge_events event
                WHERE event.payload #>> '{payment,id}' =
                        payment."providerPaymentId"
+                 AND event.payload #>> '{payment,status}' = 'captured'
+                 AND (event.payload->'payment') ? 'invoiceId'
                  AND event.payload #>> '{payment,amount}' =
                        payment."amountMinor"::text
                  AND event.payload #>> '{payment,currency}' =
@@ -108,7 +117,7 @@ export async function readBillingReconciliation(
              ) AS matched,
              EXISTS (
                SELECT 1
-               FROM processed_charge_events event
+               FROM eligible_charge_events event
                WHERE event.payload #>> '{payment,id}' =
                        payment."providerPaymentId"
              ) AS has_event
@@ -129,8 +138,10 @@ export async function readBillingReconciliation(
        FROM processed_charge_events event
        WHERE NOT EXISTS (
          SELECT 1
-         FROM successful_payments payment
-         WHERE event.payload #>> '{payment,id}' =
+         FROM eligible_payments payment
+         WHERE event.payload #>> '{payment,status}' = 'captured'
+           AND (event.payload->'payment') ? 'invoiceId'
+           AND event.payload #>> '{payment,id}' =
                  payment."providerPaymentId"
            AND event.payload #>> '{payment,amount}' =
                  payment."amountMinor"::text
