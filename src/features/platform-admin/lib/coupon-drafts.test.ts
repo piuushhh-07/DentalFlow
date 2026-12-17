@@ -439,7 +439,10 @@ test("coupon reservations require the matching tenant and plan and preserve repl
           id: subscriptionId,
           clinicId,
           status: "CHECKOUT_PENDING",
-          planVersion: { code: input.planCode, amountMinor: input.originalMinor },
+          planVersion: {
+            code: input.planCode,
+            amountMinor: input.originalMinor,
+          },
         });
         return subscriptionMatches ? { id: subscriptionId } : null;
       },
