@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { PrismaClient } from "@prisma/client";
 
-import { supportOperatorIds, supportQueueFilters } from "./support-queue";
+import {
+  readSupportQueue,
+  supportOperatorIds,
+  supportQueueFilters,
+} from "./support-queue";
 
 test("support queue requires its own valid allowlist", () => {
   const id = "10000000-0000-4000-8000-000000000001";
@@ -34,4 +39,21 @@ test("latest reply windows keep recent messages in chronological order", async (
   const newestFirst = [5, 4, 3, 2, 1];
   assert.deepEqual(latestReplies(newestFirst, 3), [3, 4, 5]);
   assert.deepEqual(newestFirst, [5, 4, 3, 2, 1]);
+});
+
+test("support queue prioritizes high-priority tickets while preserving oldest-first order", async () => {
+  const db = {
+    supportTicket: {
+      findMany: async (args: { orderBy: unknown; take: number }) => {
+        assert.deepEqual(args.orderBy, [
+          { priority: "desc" },
+          { createdAt: "asc" },
+          { id: "asc" },
+        ]);
+        assert.equal(args.take, 50);
+        return [];
+      },
+    },
+  } as unknown as Pick<PrismaClient, "supportTicket">;
+  assert.deepEqual(await readSupportQueue(db, supportQueueFilters({})), []);
 });
