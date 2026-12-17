@@ -1,0 +1,29 @@
+name: Production monitor cadence
+
+on:
+  schedule:
+    - cron: "37 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - ".github/workflows/production-monitor-cadence.yml"
+      - "scripts/production-monitor-cadence.mjs"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  cadence:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify recent scheduled health-monitor success
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/production-monitor-cadence.mjs

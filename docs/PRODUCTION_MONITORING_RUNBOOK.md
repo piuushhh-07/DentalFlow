@@ -73,6 +73,20 @@ Triage a missed scheduled check as P2 under the proposed alert policy in section
 
 Both public probes returned fresh HTTP 200 JSON at 15:12 UTC on the [production deployment for PR #510](https://vercel.com/piuushhh-07s-projects/dental-flow/FrUYa7yyT35NQoURHyMuZ4eZ7PjL). At 15:23 UTC the project runtime-error summary for the preceding 24 hours returned no error clusters. A quiet window leaves the earlier sign-in conflict unproven under concurrent load.
 
+### Scheduled-run freshness safeguard
+
+The repository includes a separate hourly cadence workflow,
+`.github/workflows/production-monitor-cadence.yml`. It checks the latest
+completed scheduled master health-monitor run using the read-only GitHub
+Actions API. A missing run, run older than 60 minutes, unsuccessful latest
+completion, or unavailable metadata fails the check. Manual and push runs
+do not count toward freshness. Output contains only a fixed result label.
+
+This is a same-provider safeguard, not independent monitoring. Both workflows
+can be delayed or omitted by GitHub's scheduler. Verify execution and alert
+receipt after merging; independent missed-run detection and backup escalation
+remain required for launch.
+
 ## 3. Dependency inventory and required signals
 
 - **Dependency:** Next.js application / Vercel; **Current evidence:** Latest production deployment is READY; runtime error summaries are queryable; **Required monitoring signal:** External HTTP availability, 5xx rate, latency, deployment failure; **Owner:** TBD

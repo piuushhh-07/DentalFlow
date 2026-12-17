@@ -6,6 +6,10 @@ import {
   runProductionHealthChecks,
   verifiedProductionOrigin,
 } from "./production-health-monitor.mjs";
+import {
+  checkMonitorCadence,
+  evaluateMonitorCadence,
+} from "./production-monitor-cadence.mjs";
 
 function response(status, body, headers = { "cache-control": "no-store" }) {
   return {
@@ -317,4 +321,69 @@ test("rejects cached successes and still checks database readiness", async () =>
     assert.equal(logs.length, 1);
     assert.match(logs[0], /^PASS \/api\/health /);
   }
+});
+
+test("cadence requires a recent successful completed scheduled master run", () => {
+  const now = Date.parse("2026-12-17T10:00:00Z");
+  const run = {
+    event: "schedule",
+    head_branch: "master",
+    status: "completed",
+    conclusion: "success",
+    created_at: "2026-12-17T09:40:00Z",
+  };
+  assert.equal(evaluateMonitorCadence([run], now), "healthy");
+  assert.equal(evaluateMonitorCadence([], now), "stale");
+  assert.equal(
+    evaluateMonitorCadence([{ ...run, event: "push" }], now),
+    "stale",
+  );
+  assert.equal(
+    evaluateMonitorCadence([{ ...run, head_branch: "other" }], now),
+    "stale",
+  );
+  assert.equal(
+    evaluateMonitorCadence([{ ...run, status: "in_progress" }], now),
+    "stale",
+  );
+  assert.equal(
+    evaluateMonitorCadence(
+      [{ ...run, created_at: "2026-12-17T08:59:00Z" }],
+      now,
+    ),
+    "stale",
+  );
+  assert.equal(
+    evaluateMonitorCadence(
+      [
+        run,
+        {
+          ...run,
+          conclusion: "failure",
+          created_at: "2026-12-17T09:55:00Z",
+        },
+      ],
+      now,
+    ),
+    "failed",
+  );
+  assert.equal(evaluateMonitorCadence(null, now), "unavailable");
+});
+
+test("cadence transport uses a fixed read-only endpoint and fails closed", async () => {
+  assert.equal(await checkMonitorCadence({ token: "" }), "unavailable");
+  assert.equal(
+    await checkMonitorCadence({
+      token: "synthetic",
+      fetchImpl: async (url, options) => {
+        assert.match(
+          url,
+          /^https:\/\/api\.github\.com\/repos\/piuushhh-07\/DentalFlow\//,
+        );
+        assert.equal(options.redirect, "error");
+        return { ok: false };
+      },
+    }),
+    "unavailable",
+  );
 });
