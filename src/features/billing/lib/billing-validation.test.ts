@@ -608,3 +608,18 @@ test("a final cancellation cannot be reopened by a later captured charge", () =>
     cancelled,
   );
 });
+
+test("invalid timestamps cannot authorize renewal or advance a webhook watermark", () => {
+  const invalid = new Date(Number.NaN);
+  const pending = { providerPlanId: "plan_next" };
+  assert.equal(canApplyRazorpayEvent(null, invalid), false);
+  assert.equal(canApplyRazorpayEvent(invalid, baseTime), false);
+  assert.equal(
+    effectiveRenewalPlan(pending, invalid, "plan_next", baseTime),
+    null,
+  );
+  assert.equal(
+    effectiveRenewalPlan(pending, baseTime, "plan_next", invalid),
+    null,
+  );
+});
