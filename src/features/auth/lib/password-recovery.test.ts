@@ -105,3 +105,38 @@ test("revocation failure is not reported as full recovery success", async () => 
   );
   assert.equal(result, "reset-review");
 });
+
+test("verified recovery revokes sessions even when password update throws", async () => {
+  let revoked = false;
+  const result = await completePasswordRecovery(
+    {
+      verify: async () => true,
+      update: async () => {
+        throw new Error("private provider detail");
+      },
+      revoke: async () => {
+        revoked = true;
+        return true;
+      },
+    },
+    "synthetic-token",
+    "synthetic-password",
+  );
+  assert.equal(result, "invalid");
+  assert.equal(revoked, true);
+});
+
+test("a thrown revocation is never reported as full recovery success", async () => {
+  const result = await completePasswordRecovery(
+    {
+      verify: async () => true,
+      update: async () => true,
+      revoke: async () => {
+        throw new Error("private provider detail");
+      },
+    },
+    "synthetic-token",
+    "synthetic-password",
+  );
+  assert.equal(result, "reset-review");
+});
