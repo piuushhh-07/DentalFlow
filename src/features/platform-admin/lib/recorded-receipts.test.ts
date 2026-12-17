@@ -48,3 +48,10 @@ test("recorded payment formatting preserves exact minor units", () => {
   assert.equal(formatRecordedRupees(BigInt(123456789)), "₹12,34,567.89");
   assert.throws(() => formatRecordedRupees(BigInt(-1)));
 });
+
+test("receipt windows reject a start date outside the Date range", () => {
+  assert.throws(
+    () => receiptWindow(new Date(-8640000000000000)),
+    /Invalid report date/,
+  );
+});
