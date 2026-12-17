@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db/prisma";
 import { fetchRazorpayTestPayment } from "@/features/billing/lib/razorpay-client";
 
 import { readPaymentTrends } from "./payment-trends";
+import { readPaidClinicCohorts } from "./paid-clinic-cohorts";
 import { readLifecycleAnalytics } from "./lifecycle-analytics";
 import {
   providerCheckEnabled,
@@ -21,7 +22,7 @@ export async function loadRecordedReceipts() {
   if (allowed.length === 0) notFound();
   await requirePlatformAdmin("VIEW_RECORDED_RECEIPTS", allowed);
   const asOf = new Date();
-  const [receipts, estimates, lifecycle, reconciliation, trends] =
+  const [receipts, estimates, lifecycle, reconciliation, trends, cohorts] =
     await Promise.all([
       readRecordedReceipts(prisma, asOf),
       readRecurringEstimates(prisma, asOf),
@@ -33,6 +34,7 @@ export async function loadRecordedReceipts() {
         return null;
       }),
       readPaymentTrends(prisma, asOf).catch(() => null),
+      readPaidClinicCohorts(prisma, asOf).catch(() => null),
     ]);
   const providerCheck = providerCheckEnabled(process.env)
     ? await readProviderPaymentCheck(
@@ -48,5 +50,6 @@ export async function loadRecordedReceipts() {
     reconciliation,
     providerCheck,
     trends,
+    cohorts,
   };
 }
