@@ -36,13 +36,10 @@ export const patientInputSchema = z
       .max(5000)
       .transform((notes) => notes || null),
   })
-  .refine(
-    (patient) => !patient.portalAccessEnabled || patient.email !== null,
-    {
-      path: ["email"],
-      message: "Add an email address before enabling portal access.",
-    },
-  )
+  .refine((patient) => !patient.portalAccessEnabled || patient.email !== null, {
+    path: ["email"],
+    message: "Add an email address before enabling portal access.",
+  })
   .transform((patient) => ({
     ...patient,
     whatsappOptedInAt: patient.whatsappOptIn ? new Date() : null,
