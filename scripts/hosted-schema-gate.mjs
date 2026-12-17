@@ -23,7 +23,7 @@ function expectedMigrationChecksums() {
   );
 }
 
-async function readHostedSchemaState(environment) {
+async function readHostedSchemaState(environment, { ledgerOnly = false } = {}) {
   if (!environment.DATABASE_URL) throw new Error("Missing runtime database.");
   const url = new URL(environment.DATABASE_URL);
   for (const key of ["pgbouncer", "connection_limit", "pool_timeout"]) {
@@ -43,6 +43,7 @@ async function readHostedSchemaState(environment) {
       SELECT migration_name, checksum, finished_at::text, rolled_back_at::text
       FROM public._prisma_migrations
     `);
+    if (ledgerOnly) return { rows: ledger.rows };
     const schema = await client.query(`
       SELECT
         to_regclass('public.clinic_access_transitions') IS NOT NULL
@@ -111,13 +112,79 @@ export async function runHostedSchemaGate({
   return "ready";
 }
 
+export async function runProductionMigrationGate({
+  phase,
+  environment = process.env,
+  readState = readHostedSchemaState,
+  readExpected = expectedMigrationChecksums,
+} = {}) {
+  if (phase !== "preflight" && phase !== "postflight") {
+    throw new Error("Invalid production migration gate phase.");
+  }
+
+  let state;
+  let report;
+  try {
+    const url = new URL(environment.DATABASE_URL);
+    const project = "paelfcdieccydwvtcyeq";
+    const username = decodeURIComponent(url.username);
+    const targetMatches =
+      (url.hostname === `db.${project}.supabase.co` &&
+        username === "postgres") ||
+      (url.hostname.endsWith(".pooler.supabase.com") &&
+        username === `postgres.${project}`);
+    if (
+      !targetMatches ||
+      !["postgres:", "postgresql:"].includes(url.protocol) ||
+      url.port !== "5432" ||
+      url.pathname !== "/postgres" ||
+      environment.DIRECT_URL !== environment.DATABASE_URL
+    ) {
+      throw new Error("Invalid production target.");
+    }
+
+    state = await readState(environment, { ledgerOnly: phase === "preflight" });
+    report = assessMigrationLedger(readExpected(), state.rows);
+  } catch {
+    throw new Error("Production migration gate could not verify readiness.");
+  }
+
+  if (
+    report.status === "blocked" ||
+    (phase === "postflight" &&
+      (report.status !== "current" || state.available !== true))
+  ) {
+    throw new Error(
+      "Production migration gate blocked an inconsistent schema or ledger.",
+    );
+  }
+  return { status: report.status, pending: report.pending.length };
+}
+
 if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   try {
-    const result = await runHostedSchemaGate();
-    console.log(`Hosted schema gate: ${result}.`);
+    const mode = process.argv[2];
+    if (
+      mode === "--production-migration-preflight" ||
+      mode === "--production-migration-postflight"
+    ) {
+      const phase =
+        mode === "--production-migration-preflight"
+          ? "preflight"
+          : "postflight";
+      const result = await runProductionMigrationGate({ phase });
+      console.log(
+        `Production migration ${phase}: ${result.status}; pending: ${result.pending}.`,
+      );
+    } else if (mode === undefined) {
+      const result = await runHostedSchemaGate();
+      console.log(`Hosted schema gate: ${result}.`);
+    } else {
+      throw new Error("Unrecognized schema gate mode.");
+    }
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
