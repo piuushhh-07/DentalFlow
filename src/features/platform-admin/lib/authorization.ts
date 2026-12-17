@@ -38,6 +38,7 @@ export function verifiedOperatorIdentity(
     !userIdSchema.safeParse(user.id).success ||
     !ids.includes(user.id) ||
     !user.email_confirmed_at ||
+    !Number.isFinite(Date.parse(user.email_confirmed_at)) ||
     user.is_anonymous !== false ||
     !claims ||
     claims.sub !== user.id ||

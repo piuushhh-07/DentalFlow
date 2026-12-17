@@ -143,3 +143,14 @@ test("verified factors prevent a second enrollment or a weaker challenge", () =>
     null,
   );
 });
+
+test("malformed email confirmation cannot authorize a platform operator", () => {
+  assert.equal(
+    authorizePlatformAdmin(
+      [adminId],
+      { ...user, email_confirmed_at: "invalid" },
+      claims,
+    ),
+    null,
+  );
+});
