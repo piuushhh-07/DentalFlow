@@ -13,10 +13,9 @@ export function receiptOperatorIds(env: Record<string, string | undefined>) {
 
 export function receiptWindow(asOf: Date) {
   if (!Number.isFinite(asOf.getTime())) throw new Error("Invalid report date.");
-  return {
-    start: new Date(asOf.getTime() - 30 * 24 * 60 * 60 * 1000),
-    end: asOf,
-  };
+  const start = new Date(asOf.getTime() - 30 * 24 * 60 * 60 * 1000);
+  if (!Number.isFinite(start.getTime())) throw new Error("Invalid report date.");
+  return { start, end: asOf };
 }
 
 export function formatRecordedRupees(minor: bigint) {
