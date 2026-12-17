@@ -129,6 +129,96 @@ SQL
   expect_permission_denied "$database" 'SET ROLE authenticated; SELECT id FROM billing_payments;'
 }
 
+check_coupon_history_guard() {
+  psql_in "$1" <<'SQL'
+BEGIN;
+INSERT INTO public.platform_coupons
+  ("id", "code", "version", "actorUserId", "planCodes", "percent",
+   "startsAt", "endsAt", "maxRedemptions", "firstSubscriptionOnly",
+   "providerOfferId", "state")
+VALUES (gen_random_uuid(), 'RESTORE-GUARD', 1, gen_random_uuid(),
+  ARRAY['STARTER_MONTHLY'], 10, now(), now() + interval '1 day',
+  10, false, 'offer_synthetic', 'ACTIVE');
+
+DO $test$
+DECLARE
+  first_id uuid;
+  second_id uuid;
+BEGIN
+  INSERT INTO public.platform_coupon_redemptions
+    ("id", "couponCode", "clinicId", "ownerUserId", "redemptionKey",
+     "planCode", "originalMinor", "discountMinor", "providerOfferId",
+     "status", "couponVersion", "percent", "startsAt", "endsAt",
+     "expectedMinor", "termHash")
+  SELECT gen_random_uuid(), 'RESTORE-GUARD', id, gen_random_uuid(),
+    encode(sha256(convert_to(id::text, 'UTF8')), 'hex'),
+    'STARTER_MONTHLY', 49900, 4990, 'offer_synthetic',
+    'RESERVED', 1, 10, now(), now() + interval '1 day', 44910, repeat('a', 64)
+  FROM public.clinics;
+  SELECT id INTO STRICT first_id FROM public.platform_coupon_redemptions
+    WHERE "couponCode" = 'RESTORE-GUARD'
+    ORDER BY id LIMIT 1;
+  SELECT id INTO STRICT second_id FROM public.platform_coupon_redemptions
+    WHERE "couponCode" = 'RESTORE-GUARD' AND id <> first_id;
+
+  BEGIN
+    UPDATE public.platform_coupon_redemptions SET "originalMinor" = 50000
+      WHERE id = first_id;
+    RAISE EXCEPTION 'Changed immutable coupon terms';
+  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+  END;
+
+  BEGIN
+    UPDATE public.platform_coupon_redemptions SET status = 'REDEEMED'
+      WHERE id = first_id;
+    RAISE EXCEPTION 'Accepted a redeemed row without timestamp';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+
+  UPDATE public.platform_coupon_redemptions
+    SET status = 'REDEEMED', "redeemedAt" = now() WHERE id = first_id;
+  UPDATE public.platform_coupon_redemptions
+    SET status = 'RELEASED' WHERE id = second_id;
+
+  BEGIN
+    UPDATE public.platform_coupon_redemptions
+      SET status = 'RESERVED', "redeemedAt" = NULL WHERE id = first_id;
+    RAISE EXCEPTION 'Reopened redeemed coupon';
+  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+  END;
+
+  BEGIN
+    UPDATE public.platform_coupon_redemptions
+      SET status = 'REDEEMED', "redeemedAt" = now() WHERE id = second_id;
+    RAISE EXCEPTION 'Reopened released coupon';
+  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+  END;
+
+  BEGIN
+    DELETE FROM public.platform_coupon_redemptions WHERE id = first_id;
+    RAISE EXCEPTION 'Deleted coupon history';
+  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+  END;
+
+  BEGIN
+    TRUNCATE public.platform_coupon_redemptions,
+      public.platform_coupon_redemption_transitions;
+    RAISE EXCEPTION 'Truncated coupon history';
+  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+  END;
+
+  IF (SELECT count(*) FROM public.platform_coupon_redemptions
+      WHERE "couponCode" = 'RESTORE-GUARD' AND
+        ((id = first_id AND status = 'REDEEMED' AND "redeemedAt" IS NOT NULL)
+         OR (id = second_id AND status = 'RELEASED' AND "redeemedAt" IS NULL))) <> 2
+  THEN RAISE EXCEPTION 'Coupon history did not survive negative controls';
+  END IF;
+END;
+$test$;
+ROLLBACK;
+SQL
+}
+
 rehearse_populated_upgrade() {
   local LC_ALL=C
   local files=(prisma/migrations/*/migration.sql)
@@ -196,6 +286,7 @@ SQL
   start=$(now_ms)
   apply_sql_files legacy_clinic "${files[@]:baseline}"
   check_upgrade legacy_clinic
+  check_coupon_history_guard legacy_clinic
   [[ "$(legacy_rows legacy_clinic)" == "$rows" ]]
   upgraded=$(upgrade_catalog legacy_clinic)
   after_ledger=$(synthetic_ledger legacy_clinic)
@@ -221,6 +312,7 @@ SQL
     "$(( $(now_ms) - fallback_start ))"
   apply_sql_files fallback_clinic "${files[@]:baseline}"
   check_upgrade fallback_clinic
+  check_coupon_history_guard fallback_clinic
   [[ "$(legacy_rows fallback_clinic)" == "$rows" ]]
   [[ "$(synthetic_ledger fallback_clinic)" == "$after_ledger" ]]
   [[ "$(upgrade_catalog fallback_clinic)" == "$upgraded" ]]
