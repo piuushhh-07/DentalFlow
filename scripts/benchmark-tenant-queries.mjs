@@ -68,12 +68,15 @@ async function benchmark(clinicCount) {
   const latencies = [];
   const waits = [];
   const errors = [];
+  const requestCount = Math.max(128, clinicCount);
+  const visited = new Set();
   let next = 0;
   async function worker() {
     for (;;) {
       const index = next++;
-      if (index >= 128) return;
+      if (index >= requestCount) return;
       const clinic = clinics[(index * 7919) % clinicCount];
+      visited.add(clinic.id);
       const other = clinics[(((index * 7919) % clinicCount) + 1) % clinicCount];
       const started = performance.now();
       let client;
@@ -118,13 +121,15 @@ async function benchmark(clinicCount) {
     concurrency: 8,
     poolMax: 4,
     completed: latencies.length,
+    uniqueClinicsExercised: visited.size,
     errors: errors.length,
     p95OperationMs: latencies.length ? rounded(p95(latencies)) : null,
     p95PoolWaitMs: waits.length ? rounded(p95(waits)) : null,
   };
   console.log(JSON.stringify(report));
   assert.equal(errors.length, 0, "Synthetic query or isolation failure");
-  assert.equal(latencies.length, 128);
+  assert.equal(latencies.length, requestCount);
+  assert.equal(visited.size, clinicCount);
   assert.ok(p95(latencies) <= 2000, "Operation latency stop threshold");
   assert.ok(p95(waits) <= 1000, "Pool wait stop threshold");
 }
@@ -165,7 +170,10 @@ try {
   await pool.query(schema);
   let previous = 0;
   for (const count of stages) {
-    await seed(previous + 1, count);
+    // Bound fixture inserts independently of measured query latency.
+    for (let from = previous + 1; from <= count; from += 250) {
+      await seed(from, Math.min(from + 249, count));
+    }
     await benchmark(count);
     previous = count;
   }
