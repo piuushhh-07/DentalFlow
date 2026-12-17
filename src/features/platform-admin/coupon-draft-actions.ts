@@ -100,7 +100,8 @@ export async function retireCouponDraftAction(
       revalidatePath("/platform-admin/campaigns");
       return {
         ok: true,
-        message: "Coupon retired for new checkouts. Existing terms are preserved.",
+        message:
+          "Coupon retired for new checkouts. Existing terms are preserved.",
       };
     }
     if (result === "pending-redemptions") {
