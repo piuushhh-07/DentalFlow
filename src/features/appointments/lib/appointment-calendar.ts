@@ -146,3 +146,51 @@ export function getCalendarDateOffset(date: string, startDate: string): number {
     DAY_MS
   );
 }
+
+type CalendarLaneInput = Readonly<{
+  id: string;
+  time: string;
+  durationMinutes: number;
+}>;
+
+export function layoutCalendarLanes(
+  appointments: readonly CalendarLaneInput[],
+  minimumVisualMinutes = 40,
+) {
+  const sorted = appointments
+    .map((appointment) => {
+      const [hour, minute] = appointment.time.split(":").map(Number);
+      const start = hour * 60 + minute;
+      return {
+        id: appointment.id,
+        start,
+        end:
+          start + Math.max(appointment.durationMinutes, minimumVisualMinutes),
+      };
+    })
+    .sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
+  const result = new Map<string, { lane: number; lanes: number }>();
+  let group: { id: string; lane: number }[] = [];
+  let laneEnds: number[] = [];
+  let groupEnd = -Infinity;
+
+  function flush() {
+    for (const item of group) {
+      result.set(item.id, { lane: item.lane, lanes: laneEnds.length });
+    }
+    group = [];
+    laneEnds = [];
+    groupEnd = -Infinity;
+  }
+
+  for (const appointment of sorted) {
+    if (appointment.start >= groupEnd) flush();
+    let lane = laneEnds.findIndex((end) => end <= appointment.start);
+    if (lane === -1) lane = laneEnds.length;
+    laneEnds[lane] = appointment.end;
+    group.push({ id: appointment.id, lane });
+    groupEnd = Math.max(groupEnd, appointment.end);
+  }
+  flush();
+  return result;
+}

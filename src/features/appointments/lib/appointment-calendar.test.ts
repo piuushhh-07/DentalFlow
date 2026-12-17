@@ -11,6 +11,7 @@ import {
   getClinicDateRangeBounds,
   getCalendarWeekStart,
   navigateAppointmentCalendar,
+  layoutCalendarLanes,
 } from "@/features/appointments/lib/appointment-calendar";
 
 test("calendar ranges cover the selected day, Monday-to-Sunday week, and full month grid", () => {
@@ -86,4 +87,27 @@ test("appointment placement maps clinic day times onto the visible grid", () => 
     "09:30",
   );
   assert.equal(getCalendarDateOffset("2026-11-11", "2026-11-09"), 2);
+});
+
+test("overlapping appointments use separate lanes and independent groups", () => {
+  const lanes = layoutCalendarLanes([
+    { id: "a", time: "09:00", durationMinutes: 60 },
+    { id: "b", time: "09:15", durationMinutes: 15 },
+    { id: "c", time: "09:45", durationMinutes: 30 },
+    { id: "d", time: "11:00", durationMinutes: 30 },
+  ]);
+  assert.deepEqual(lanes.get("a"), { lane: 0, lanes: 3 });
+  assert.deepEqual(lanes.get("b"), { lane: 1, lanes: 3 });
+  assert.deepEqual(lanes.get("c"), { lane: 2, lanes: 3 });
+  assert.deepEqual(lanes.get("d"), { lane: 0, lanes: 1 });
+});
+
+test("adjacent short appointments respect the minimum visual card height", () => {
+  const lanes = layoutCalendarLanes([
+    { id: "later", time: "09:15", durationMinutes: 15 },
+    { id: "first", time: "09:00", durationMinutes: 15 },
+  ]);
+  assert.deepEqual(lanes.get("first"), { lane: 0, lanes: 2 });
+  assert.deepEqual(lanes.get("later"), { lane: 1, lanes: 2 });
+  assert.equal(layoutCalendarLanes([]).size, 0);
 });
