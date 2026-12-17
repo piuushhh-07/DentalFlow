@@ -30,3 +30,23 @@ separately. A cancellation fixture cannot also prove renewal. No accelerated
 or simulated event counts as a real scheduled charge. If Test Mode cannot
 produce an actual annual renewal within the acceptance window, record that
 limitation and obtain an explicit launch decision rather than mark it passed.
+
+## Execution and evidence handoff
+
+For each approved plan variant, record the following in the private test
+record, with only sanitized run links in this matrix:
+
+- Exact plan code, interval, disclosed first charge amount and scheduled
+  charge time; separate synthetic cancellation and retained-charge fixtures.
+- Successful provider authorization and signed delivery evidence, with
+  corresponding processed event and trial entitlement.
+- Cancellation before charge, or distinct first capture and renewal events,
+  with payment history and entitlement reconciliation.
+- Browser sign-in, retained clinic data and denial after entitlement expiry,
+  where applicable.
+
+Run the existing signed-delivery and charge-evidence workflows against
+their reviewed staging target only. Do not reuse an event or fixture across
+incompatible phases. Record any unsupported provider path as blocked, not
+passed. A test mandate requiring retention beyond the approved cancellation
+window needs separate permission. No live payment is authorized.
