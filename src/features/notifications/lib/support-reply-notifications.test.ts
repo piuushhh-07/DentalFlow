@@ -45,6 +45,7 @@ test("reply notices select only scoped operator metadata", async () => {
       title: "DentalFlow support replied",
       detail: "Open your ticket conversation. Reference: ticket",
       section: "support",
+      ticketId: "ticket",
       createdAt,
     },
   ]);

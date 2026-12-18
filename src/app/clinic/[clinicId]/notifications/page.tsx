@@ -138,7 +138,7 @@ export default async function NotificationCentre({
                       <span className="ml-2 text-xs text-teal-800">Unread</span>
                     )}
                   </p>
-                  <p className="break-words text-xs text-slate-600">
+                  <p className="text-xs break-words text-slate-600">
                     {event.detail}
                   </p>
                   <p className="text-xs text-slate-600">
@@ -146,7 +146,12 @@ export default async function NotificationCentre({
                   </p>
                   <Link
                     className="text-sm font-medium text-teal-800 underline"
-                    href={base + "/" + event.section}
+                    href={
+                      base +
+                      "/" +
+                      event.section +
+                      ("ticketId" in event ? "#ticket-" + event.ticketId : "")
+                    }
                   >
                     View {event.section}
                   </Link>

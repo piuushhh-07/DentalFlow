@@ -195,11 +195,15 @@ export default async function ClinicSupportPage({
             ) : (
               <ul className="divide-y divide-slate-200">
                 {tickets.map((ticket) => (
-                  <li key={ticket.id} className="space-y-1 py-3 text-sm">
+                  <li
+                    key={ticket.id}
+                    id={"ticket-" + ticket.id}
+                    className="scroll-mt-24 space-y-1 py-3 text-sm target:bg-teal-50"
+                  >
                     <p className="font-medium">
                       {ticket.category} · {ticket.status.replaceAll("_", " ")}
                     </p>
-                    <p className="break-all text-xs text-slate-600">
+                    <p className="text-xs break-all text-slate-600">
                       Reference: {ticket.id}
                     </p>
                     <p className="text-xs text-slate-600">
@@ -246,7 +250,7 @@ export default async function ClinicSupportPage({
                                   ? "DentalFlow support"
                                   : "You"}
                               </p>
-                              <p className="mt-1 whitespace-pre-wrap break-words">
+                              <p className="mt-1 break-words whitespace-pre-wrap">
                                 {reply.body}
                               </p>
                               <p className="mt-1 text-slate-600">
