@@ -247,33 +247,50 @@ test("staging runtime-role workflow pins the project and verifies TLS", () => {
   );
 });
 
-test("staging runtime-role workflow uses a SELECT-only diagnostic and never prints secrets", () => {
-  const queryMatch = stagingRuntimeWorkflow.match(
-    /const result = await pool\.query\(\`([\s\S]*?)\`\)/,
+test("staging runtime-role workflow uses read-only diagnostics and never prints secrets", () => {
+  const queries = [
+    ...stagingRuntimeWorkflow.matchAll(/client\.query\(("[^"]*"|`[\s\S]*?`)\)/g),
+  ];
+  assert.equal(queries.length, 4);
+  assert.equal(queries[0][1], '"BEGIN READ ONLY"');
+  assert.equal(queries[3][1], '"ROLLBACK"');
+  const diagnostics = queries.slice(1, 3).map((match) => {
+    assert.match(match[1], /^`[\s\S]*`$/);
+    const query = match[1]
+      .slice(1, -1)
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+    const executable = query.replace(/'(?:''|[^'])*'/g, "''");
+    assert.match(executable, /^select\b/);
+    assert.equal(
+      executable.split(";").filter((part) => part.trim()).length,
+      1,
+    );
+    assert.doesNotMatch(
+      executable,
+      /\b(?:insert|update|delete|truncate|alter|drop|create|grant|revoke)\b/,
+    );
+    return query;
+  });
+  assert.match(diagnostics[0], /from pg_roles r/);
+  assert.match(diagnostics[0], /where r\.rolname = current_user$/);
+  assert.match(
+    diagnostics[1],
+    /has_table_privilege\(current_user, t\.table_name, p\.privilege\)/,
   );
-  assert.ok(queryMatch, "Expected one diagnostic SQL query.");
-  const query = queryMatch[1].replace(/\s+/g, " ").trim().toLowerCase();
-  assert.match(query, /^select\b/);
-  assert.match(query, /from pg_roles r/);
-  assert.match(query, /where r\.rolname = current_user$/);
-  assert.match(query, /has_table_privilege\(/);
-  const executableQuery = query.replace(/'(?:''|[^'])*'/g, "''");
-  const statements = executableQuery
-    .split(";")
-    .filter((statement) => statement.trim());
-  assert.equal(statements.length, 1, "Expected exactly one SQL statement.");
-  assert.match(statements[0].trim(), /^select\b/);
-  assert.doesNotMatch(
-    executableQuery,
-    /\b(?:insert|update|delete|truncate|alter|drop|create|grant|revoke)\b/,
-  );
+  assert.match(diagnostics[1], /cross join \(values/);
+  for (const privilege of ["select", "insert", "update", "delete", "truncate"]) {
+    assert.ok(diagnostics[1].includes(`('${privilege}')`));
+  }
+  assert.match(stagingRuntimeWorkflow, /privileges\.rowCount !== 15/);
   assert.match(
     stagingRuntimeWorkflow,
-    /console\.log\(JSON\.stringify\(result\.rows\[0\]/,
+    /console\.log\(JSON\.stringify\(\{ identity: result\.rows\[0\], privileges: privileges\.rows \}/,
   );
   assert.doesNotMatch(
     stagingRuntimeWorkflow,
-    /console\.log\([^\n]*(?:connectionString|caCertificate|SUPABASE_CA_CERT|STAGING_DATABASE_URL)/,
+    /console\.log\([^\n]*(?:connectionString|caCertificate|SUPABASE_CA_CERT|STAGING_DATABASE_URL|url\.password)/,
   );
 });
 
