@@ -222,9 +222,11 @@ SQL
 rehearse_populated_upgrade() {
   local LC_ALL=C
   local files=(prisma/migrations/*/migration.sql)
-  local baseline=53 original rows upgraded start elapsed fallback_start before_ledger after_ledger
+  local baseline=53 staging_baseline=70 original rows upgraded start elapsed fallback_start before_ledger after_ledger
+  local staging_start staging_elapsed
   # Fail if the reviewed boundary moves. Include future migrations in the upgrade.
-  [[ ${#files[@]} -ge 70 &&
+  [[ ${#files[@]} -gt $staging_baseline &&
+     ${files[staging_baseline-1]} == prisma/migrations/20261211070000_notification_read_receipts/migration.sql &&
      ${files[baseline-1]} == prisma/migrations/20261121150000_revoke_remaining_clinic_api_grants/migration.sql &&
      ${files[baseline]} == prisma/migrations/20261125100000_index_uncovered_foreign_keys/migration.sql ]] || {
     echo 'Review the historical migration boundary before rehearsing the upgrade.' >&2
@@ -284,7 +286,18 @@ SQL
   docker exec "$container" pg_dump -U postgres -Fc -f /tmp/before-upgrade.dump legacy_clinic
 
   start=$(now_ms)
-  apply_sql_files legacy_clinic "${files[@]:baseline}"
+  apply_sql_files legacy_clinic "${files[@]:baseline:staging_baseline-baseline}"
+  # Reconstruct the reviewed hosted staging boundary with both historical
+  # and current conversion SQL before proceeding to the pending suffix.
+  apply_sql_files current_sql "${files[@]:baseline:staging_baseline-baseline}"
+  compare_conversion_replays "$staging_baseline"
+  [[ "$(legacy_rows legacy_clinic)" == "$rows" ]]
+  [[ $(wc -l <<< "$(synthetic_ledger legacy_clinic)") -eq $staging_baseline ]]
+  catalogue_reference legacy_clinic "$staging_baseline"
+
+  staging_start=$(now_ms)
+  apply_sql_files legacy_clinic "${files[@]:staging_baseline}"
+  staging_elapsed=$(( $(now_ms) - staging_start ))
   check_upgrade legacy_clinic
   check_coupon_history_guard legacy_clinic
   [[ "$(legacy_rows legacy_clinic)" == "$rows" ]]
@@ -295,8 +308,10 @@ SQL
   elapsed=$(( $(now_ms) - start ))
   printf 'Populated migration rehearsal: %d to %d, preserved both clinic histories and verified access controls in %d ms.\n' \
     "$baseline" "${#files[@]}" "$elapsed"
+  printf 'Populated staging suffix rehearsal: %d to %d, applied in %d ms before final access and data checks.\n' \
+    "$staging_baseline" "${#files[@]}" "$staging_elapsed"
   catalogue_reference legacy_clinic "${#files[@]}"
-  apply_sql_files current_sql "${files[@]:baseline}"
+  apply_sql_files current_sql "${files[@]:staging_baseline}"
   compare_conversion_replays "${#files[@]}"
 
   # Restore into a different empty database, never in place. The baseline has
