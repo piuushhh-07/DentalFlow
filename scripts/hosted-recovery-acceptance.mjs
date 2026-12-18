@@ -41,6 +41,55 @@ function reviewed(check) {
   );
 }
 
+// The two inventories contain only reviewer-verified usable restore points,
+// never backup paths or payloads. A wide pair of endpoints is insufficient:
+// every interval in the common database/file history must meet the RPO.
+function pairedHistoryCoversWindow(database, objects, loss, restoredPoint) {
+  if (!Number.isFinite(loss) || !Number.isFinite(restoredPoint)) return false;
+  const parseHistory = (source) => {
+    const values = source?.usablePointsAt;
+    if (!Array.isArray(values) || values.length === 0 || values.length > 1000) {
+      return null;
+    }
+    const times = values.map(utc);
+    if (
+      times.some((time) => !Number.isFinite(time) || time > loss) ||
+      new Set(times).size !== times.length
+    ) {
+      return null;
+    }
+    times.sort((a, b) => a - b);
+    if (
+      times[0] !== utc(source.oldestUsableAt) ||
+      times.at(-1) !== utc(source.newestUsableAt)
+    ) {
+      return null;
+    }
+    return times;
+  };
+
+  const databaseTimes = parseHistory(database);
+  const objectTimes = parseHistory(objects);
+  if (!databaseTimes || !objectTimes) return false;
+  const objectSet = new Set(objectTimes);
+  const shared = databaseTimes.filter((time) => objectSet.has(time));
+  if (
+    !shared.length ||
+    !shared.includes(restoredPoint) ||
+    shared[0] > loss - 30 * day ||
+    loss - shared.at(-1) > hour
+  ) {
+    return false;
+  }
+  // Ignore gaps older than the coverage window. Include the last point at or
+  // before its start, so the first hour of the window cannot be skipped.
+  const start = loss - 30 * day;
+  const first = shared.findLastIndex((time) => time <= start);
+  return shared
+    .slice(first + 1)
+    .every((time, index) => time - shared[first + index] <= hour);
+}
+
 export function evaluateHostedRecoveryAcceptance(record, now = Date.now()) {
   const findings = [];
   const loss = utc(record?.lossAt);
@@ -88,6 +137,18 @@ export function evaluateHostedRecoveryAcceptance(record, now = Date.now()) {
     ) {
       findings.push(name);
     }
+  }
+
+  if (
+    !pointsValid ||
+    !pairedHistoryCoversWindow(
+      record?.database,
+      record?.objects,
+      loss,
+      databasePoint,
+    )
+  ) {
+    findings.push("paired_retention_coverage");
   }
 
   for (const check of requiredChecks) {
