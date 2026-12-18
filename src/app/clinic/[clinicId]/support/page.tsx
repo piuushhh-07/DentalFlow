@@ -203,7 +203,7 @@ export default async function ClinicSupportPage({
                     <p className="font-medium">
                       {ticket.category} · {ticket.status.replaceAll("_", " ")}
                     </p>
-                    <p className="text-xs break-all text-slate-600">
+                    <p className="break-all text-xs text-slate-600">
                       Reference: {ticket.id}
                     </p>
                     <p className="text-xs text-slate-600">
@@ -250,7 +250,7 @@ export default async function ClinicSupportPage({
                                   ? "DentalFlow support"
                                   : "You"}
                               </p>
-                              <p className="mt-1 break-words whitespace-pre-wrap">
+                              <p className="mt-1 whitespace-pre-wrap break-words">
                                 {reply.body}
                               </p>
                               <p className="mt-1 text-slate-600">

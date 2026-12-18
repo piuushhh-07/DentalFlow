@@ -138,7 +138,7 @@ export default async function NotificationCentre({
                       <span className="ml-2 text-xs text-teal-800">Unread</span>
                     )}
                   </p>
-                  <p className="text-xs break-words text-slate-600">
+                  <p className="break-words text-xs text-slate-600">
                     {event.detail}
                   </p>
                   <p className="text-xs text-slate-600">
