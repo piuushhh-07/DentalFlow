@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parsePlatformCampaignInput } from "./platform-campaigns";
+import {
+  parsePlatformCampaignInput,
+  readActivePlatformCampaigns,
+} from "./platform-campaigns";
 
 const now = new Date("2026-01-01T12:00:00.000Z");
 const input = {
@@ -35,4 +38,14 @@ test("campaign windows reject invalid dates, old schedules, and durations over 9
   ]) {
     assert.equal(parsePlatformCampaignInput(invalid, now).success, false);
   }
+});
+
+test("invalid campaign clocks fail before publishing or reading", async () => {
+  for (const clock of [new Date(NaN), new Date(8640000000000000)]) {
+    assert.equal(parsePlatformCampaignInput(input, clock).success, false);
+  }
+  const db = {
+    $queryRaw: async () => assert.fail("Unexpected database read"),
+  } as unknown as Parameters<typeof readActivePlatformCampaigns>[0];
+  await assert.rejects(readActivePlatformCampaigns(db, new Date(NaN)));
 });
