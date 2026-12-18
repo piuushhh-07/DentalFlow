@@ -19,9 +19,12 @@ It refuses other projects and transaction-pooler URLs.
 ## Run
 
 1. Open **Actions → Staging Prisma Migrations → Run workflow**.
-2. Select `yes` for the confirmation input.
-3. Review the run logs. The URL and password are never printed.
-4. Confirm the final `prisma migrate status` reports no pending migrations.
+2. Select `yes` only after the staging rollout review.
+3. Enter the exact reviewed 40-character master commit and positive pending
+   migration count from the fresh reviewed inventory.
+4. Review the run logs. A changed commit, wrong count or inconsistent ledger
+   fails before migration writes. The URL and password are never printed.
+5. Confirm the final `prisma migrate status` reports no pending migrations.
 
 The workflow is manual-only and serialized to prevent concurrent migration runs.
 
