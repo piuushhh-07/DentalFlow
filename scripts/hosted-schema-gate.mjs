@@ -187,9 +187,7 @@ async function runMigrationGate({
     (phase === "postflight" &&
       (report.status !== "current" || state.available !== true))
   ) {
-    throw new Error(
-      "Migration gate blocked an inconsistent schema or ledger.",
-    );
+    throw new Error("Migration gate blocked an inconsistent schema or ledger.");
   }
   return { status: report.status, pending: report.pending.length };
 }
@@ -227,7 +225,9 @@ if (
       const phase =
         mode === "--staging-migration-preflight" ? "preflight" : "postflight";
       const result = await runStagingMigrationGate({ phase });
-      console.log(`Staging migration gate: ${result.status}; pending: ${result.pending}.`);
+      console.log(
+        `Staging migration gate: ${result.status}; pending: ${result.pending}.`,
+      );
     } else if (mode === undefined) {
       const result = await runHostedSchemaGate();
       console.log(`Hosted schema gate: ${result}.`);
