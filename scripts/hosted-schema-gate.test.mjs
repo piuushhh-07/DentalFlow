@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
@@ -198,4 +199,16 @@ test("staging preflight rejects production and inconsistent migration history", 
     run("postflight", { ...ready, available: false }),
     /blocked an inconsistent schema or ledger/,
   );
+});
+
+test("staging deploy requires preflight before migration writes", () => {
+  const path = "../.github/workflows/staging-prisma-migrations.yml";
+  const workflow = readFileSync(new URL(path, import.meta.url), "utf8");
+  assert.doesNotMatch(workflow, /migrate\s+resolve/);
+  assert.doesNotMatch(workflow, /repair_interrupted_migrations/);
+  assert.doesNotMatch(workflow, /continue-on-error:\s*true/);
+  const preflight = workflow.indexOf("--staging-migration-preflight");
+  const deploy = workflow.indexOf("npx prisma migrate deploy");
+  const postflight = workflow.indexOf("--staging-migration-postflight");
+  assert.ok(preflight >= 0 && deploy > preflight && postflight > deploy);
 });

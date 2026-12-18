@@ -10,14 +10,6 @@ on:
         options:
           - "no"
           - "yes"
-      repair_interrupted_migrations:
-        description: "Only if a prior failed migration was inspected and confirmed incomplete, explicitly allow Prisma to mark the two historical migrations rolled back"
-        required: true
-        default: "no"
-        type: choice
-        options:
-          - "no"
-          - "yes"
 
 permissions:
   contents: read
@@ -90,26 +82,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Show pending migration status
-        # Prisma exits with code 1 when unapplied migrations exist; that is expected here.
-        # The deploy step below is the authoritative connection and migration check.
-        continue-on-error: true
-        run: npx prisma migrate status
-
-      - name: Clear the interrupted patient archive migration state
-        if: ${{ inputs.repair_interrupted_migrations == 'yes' }}
-        # The prior attempt failed after creating the schema objects. The migration SQL is
-        # now idempotent, so allow Prisma to retry it. If already resolved, deploy and the
-        # final status check remain authoritative.
-        continue-on-error: true
-        run: npx prisma migrate resolve --rolled-back 20261114090000_patient_archive
-
-      - name: Clear the interrupted patient lead conversion migration state
-        if: ${{ inputs.repair_interrupted_migrations == 'yes' }}
-        # The failed migration was split so the enum value commits before dependent DDL.
-        continue-on-error: true
-        run: npx prisma migrate resolve --rolled-back 20261118170000_patient_lead_conversion
 
       - name: Verify exact migration ledger before deployment
         run: npx tsx scripts/hosted-schema-gate.mjs --staging-migration-preflight
