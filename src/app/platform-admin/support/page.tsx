@@ -92,6 +92,20 @@ export default async function SupportQueuePage({
             </select>
           </label>
           <label className="grid gap-2 text-sm">
+            Category
+            <select
+              name="category"
+              defaultValue={filters.category}
+              className="min-h-11 rounded-md border px-3"
+            >
+              <option value="ALL">All categories</option>
+              <option value="ACCOUNT">Account</option>
+              <option value="SUBSCRIPTION">Subscription</option>
+              <option value="WORKSPACE">Workspace</option>
+              <option value="TECHNICAL">Technical</option>
+            </select>
+          </label>
+          <label className="grid gap-2 text-sm">
             Clinic reference (optional)
             <input
               name="clinicId"
@@ -175,7 +189,7 @@ export default async function SupportQueuePage({
                       <ol className="mt-2 space-y-3 border-l pl-3 text-xs">
                         {latestReplies(row.replies, 20).map((reply) => (
                           <li key={reply.id}>
-                            <p className="whitespace-pre-wrap break-words">
+                            <p className="break-words whitespace-pre-wrap">
                               {reply.body}
                             </p>
                             <p className="mt-1 text-slate-600">

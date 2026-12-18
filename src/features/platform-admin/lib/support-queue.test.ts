@@ -27,6 +27,7 @@ test("support filters default to open and reject malformed clinic identifiers", 
   assert.deepEqual(supportQueueFilters({}), {
     status: "OPEN",
     priority: "ALL",
+    category: "ALL",
     clinicId: "",
     ticketId: "",
   });
@@ -56,4 +57,33 @@ test("support queue prioritizes high-priority tickets while preserving oldest-fi
     },
   } as unknown as Pick<PrismaClient, "supportTicket">;
   assert.deepEqual(await readSupportQueue(db, supportQueueFilters({})), []);
+});
+
+test("support category filter is allowlisted and combined with queue scope", async () => {
+  const clinicId = "10000000-0000-4000-8000-000000000001";
+  assert.throws(() => supportQueueFilters({ category: "OTHER" }));
+  assert.throws(() =>
+    supportQueueFilters({ category: ["ACCOUNT", "TECHNICAL"] }),
+  );
+  const db = {
+    supportTicket: {
+      findMany: async (args: { where: unknown }) => {
+        assert.deepEqual(args.where, {
+          status: "OPEN",
+          priority: "HIGH",
+          category: "SUBSCRIPTION",
+          clinicId,
+        });
+        return [];
+      },
+    },
+  } as unknown as Pick<PrismaClient, "supportTicket">;
+  await readSupportQueue(
+    db,
+    supportQueueFilters({
+      clinicId,
+      priority: "HIGH",
+      category: "SUBSCRIPTION",
+    }),
+  );
 });

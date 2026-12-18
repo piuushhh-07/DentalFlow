@@ -22,6 +22,9 @@ export function supportQueueFilters(values: Record<string, unknown>) {
       .enum(["ALL", "NORMAL", "HIGH"])
       .catch("ALL")
       .parse(values.priority),
+    category: z
+      .enum(["ALL", "ACCOUNT", "SUBSCRIPTION", "WORKSPACE", "TECHNICAL"])
+      .parse(values.category ?? "ALL"),
     clinicId: z
       .union([z.literal(""), z.string().uuid()])
       .parse(values.clinicId ?? ""),
@@ -39,6 +42,7 @@ export async function readSupportQueue(
     where: {
       ...(filters.status === "ALL" ? {} : { status: filters.status }),
       ...(filters.priority === "ALL" ? {} : { priority: filters.priority }),
+      ...(filters.category === "ALL" ? {} : { category: filters.category }),
       ...(filters.clinicId ? { clinicId: filters.clinicId } : {}),
       ...(filters.ticketId ? { id: filters.ticketId } : {}),
     },
