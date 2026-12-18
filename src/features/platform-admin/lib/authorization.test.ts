@@ -154,3 +154,20 @@ test("malformed email confirmation cannot authorize a platform operator", () => 
     null,
   );
 });
+
+test("future confirmations and duplicate MFA factors are rejected", () => {
+  assert.equal(
+    authorizePlatformAdmin(
+      [adminId],
+      { ...user, email_confirmed_at: "2999-01-01T00:00:00Z" },
+      claims,
+    ),
+    null,
+  );
+  const factor = { id: adminId, factor_type: "totp", status: "verified" };
+  assert.equal(operatorFactorState([factor, factor]), null);
+  assert.equal(
+    operatorFactorState([factor, { ...factor, status: "unverified" }]),
+    null,
+  );
+});

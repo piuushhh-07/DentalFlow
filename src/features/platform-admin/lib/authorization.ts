@@ -39,6 +39,7 @@ export function verifiedOperatorIdentity(
     !ids.includes(user.id) ||
     !user.email_confirmed_at ||
     !Number.isFinite(Date.parse(user.email_confirmed_at)) ||
+    Date.parse(user.email_confirmed_at) > Date.now() ||
     user.is_anonymous !== false ||
     !claims ||
     claims.sub !== user.id ||
@@ -64,6 +65,9 @@ export function authorizePlatformAdmin(
 type Factor = Readonly<{ id: string; factor_type: string; status: string }>;
 
 export function operatorFactorState(factors: readonly Factor[]) {
+  if (new Set(factors.map((factor) => factor.id)).size !== factors.length) {
+    return null;
+  }
   const verified = factors.filter((f) => f.status === "verified");
   const authenticators = verified.filter(
     (f) => f.factor_type === "totp" && userIdSchema.safeParse(f.id).success,
