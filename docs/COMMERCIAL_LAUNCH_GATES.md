@@ -26,11 +26,10 @@ establish hosted billing, recovery, migration or incident-response readiness.
 - The production cadence watchdog correctly failed with stale scheduled
   evidence. The off-peak health-monitor schedule preserves the same
   interval; independent monitoring and escalation remain unverified.
-- The staging-only GitHub evidence environment is now restricted to
-  `master` (one allowed branch, no allowed tags). No signing secret was
-  copied or rotated: the dedicated Vercel staging receiver's value cannot
-  be copied through its settings, and the Razorpay dashboard requires
-  authentication. No event, mandate, or payment was created.
+- The staging-only GitHub evidence environment is restricted to `master`
+  (one allowed branch, no allowed tags). At the initial review its secret
+  was missing. The later successful rotation and no-event diagnostic are
+  recorded in the hosted billing section below; actual delivery is open.
 - Supabase Security Advisor still flags leaked-password protection in
   both projects. The provider's
   [password security documentation](https://supabase.com/docs/guides/auth/password-security)
@@ -219,8 +218,8 @@ All five PRs #551–#555 passed their applicable PR checks and merged. Combined
 master validation and cadence checks were still pending at this review.
 None of these changes closes a hosted acceptance package by itself.
 
-**Next owner-dependent decisions:** run the guarded signing-secret diagnostic
-with the reviewed Test Mode secret; approve a retained synthetic mandate
+**Next owner-dependent decisions:** complete actual signed Test Mode delivery;
+approve a retained synthetic mandate
 for actual first-charge and renewal evidence; approve isolated encrypted
 recovery destination and cost; separately approve migration reconciliation
 and deployment only after recovery evidence; review legal policies and
@@ -249,11 +248,25 @@ renewals remain separate launch requirements.
 [Signing-secret diagnostic #1](https://github.com/piuushhh-07/DentalFlow/actions/runs/50251750879)
 failed on master `1f71908` before a network request: the protected
 `billing-staging-evidence` environment lacked `RAZORPAY_WEBHOOK_SECRET`.
-Configure the existing reviewed Razorpay Test Mode webhook signing secret
-in that environment through the authorized secret-management process and
-rerun the diagnostic. Do not place the value in a PR, issue, or chat.
-No event, mandate, or payment was created. The hosted delivery gate remains
-open.
+
+After authenticated Test Mode access and owner-authorized rotation on
+18 December, the new signing secret was saved in the restricted GitHub
+evidence environment, the dedicated staging receiver, and the enabled
+Razorpay Test Mode webhook. All ten existing subscription events and the
+receiver URL were preserved. The
+[receiver redeployment](https://vercel.com/piuushhh-07s-projects/dentalflow-staging-webhook/2UwaZC9wZnmJAwJEdDpswv9kVqc1)
+was Ready before the Razorpay change. No live payment configuration was changed.
+
+[Signing-secret diagnostic #2](https://github.com/piuushhh-07/DentalFlow/actions/runs/50357069897)
+passed on master `c541c728`: the invalid signature and matching-signature
+no-event probes behaved as expected. The job reported that the staging signing
+secret matched and no event was submitted. This closes the missing-secret
+configuration diagnostic only. It does not prove a fresh Razorpay-origin
+delivery, retry idempotency, a processed event, mandate authorization, a
+scheduled first charge, or renewal. Historical provider retries may still
+require the original signing secret; do not treat old retries as current
+evidence. No event, mandate, or payment was created. Keep the hosted delivery
+gate open.
 
 ### Exact delivery acceptance
 
