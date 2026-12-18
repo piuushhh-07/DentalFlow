@@ -6,11 +6,12 @@ Supabase, production or staging, and does not load patient data or credentials.
 
 The workload grows cumulatively through 10, 100, 1,000 and 10,000 synthetic
 clinics, with 20 patients and 10 appointments per clinic. Each stage performs
-128 operations across eight workers and a four-connection pool. Each operation
-checks a tenant-scoped directory query, day calendar query and negative
-cross-tenant patient lookup. It records measured p95 elapsed operation time
-(including acquisition), p95 pool acquisition time, concurrency, completed
-operations and errors. Any error or unexpected row fails the run; the next
+at least 128 operations (or one per clinic, whichever is greater) across eight
+workers and a four-connection pool. Each operation checks a tenant-scoped
+directory query, day calendar query and negative cross-tenant patient and
+appointment lookups. It records measured p95 and p99 elapsed operation time
+(including acquisition), p95 and p99 pool acquisition time, operations per
+second, concurrency, completed operations and errors. Any error or unexpected row fails the run; the next
 stage is not started. Initial stop thresholds are 2,000 ms operation p95 and
 1,000 ms pool-wait p95; these are synthetic safety thresholds, not a customer SLA.
 

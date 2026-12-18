@@ -16,8 +16,10 @@ const pool = new Pool({
   statement_timeout: 5000,
 });
 const stages = [10, 100, 1000, 10000];
-const p95 = (values) =>
-  [...values].sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1];
+const percentile = (values, fraction) =>
+  [...values].sort((a, b) => a - b)[Math.ceil(values.length * fraction) - 1];
+const p95 = (values) => percentile(values, 0.95);
+const p99 = (values) => percentile(values, 0.99);
 const rounded = (value) => Math.round(value * 100) / 100;
 
 async function seed(from, to) {
@@ -107,6 +109,11 @@ async function benchmark(clinicCount) {
           [patients.rows[0].id, other.id],
         );
         assert.equal(foreign.rowCount, 0);
+        const foreignAppointment = await client.query(
+          'SELECT id FROM appointments WHERE id = $1 AND "clinicId" = $2',
+          [appointments.rows[0].id, other.id],
+        );
+        assert.equal(foreignAppointment.rowCount, 0);
         latencies.push(performance.now() - started);
       } catch {
         errors.push(index);
@@ -115,7 +122,9 @@ async function benchmark(clinicCount) {
       }
     }
   }
+  const stageStarted = performance.now();
   await Promise.all(Array.from({ length: 8 }, () => worker()));
+  const durationMs = performance.now() - stageStarted;
   const report = {
     clinics: clinicCount,
     concurrency: 8,
@@ -125,6 +134,10 @@ async function benchmark(clinicCount) {
     errors: errors.length,
     p95OperationMs: latencies.length ? rounded(p95(latencies)) : null,
     p95PoolWaitMs: waits.length ? rounded(p95(waits)) : null,
+    p99OperationMs: latencies.length ? rounded(p99(latencies)) : null,
+    p99PoolWaitMs: waits.length ? rounded(p99(waits)) : null,
+    operationsPerSecond:
+      durationMs > 0 ? rounded((latencies.length * 1000) / durationMs) : null,
   };
   console.log(JSON.stringify(report));
   assert.equal(errors.length, 0, "Synthetic query or isolation failure");
