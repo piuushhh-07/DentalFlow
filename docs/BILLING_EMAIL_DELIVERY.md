@@ -187,3 +187,19 @@ both authenticated endpoints with synthetic fixtures, confirm provider
 acceptance and inbox receipt separately, and reconcile uncertain records.
 Record evidence without email addresses, message contents or secrets.
 Production delivery remains disabled.
+
+## Operator queue observation
+
+The MFA-protected platform overview now reads only the latest scan checkpoint
+timestamps and aggregate counts for due pending/retry records, expired or
+missing processing leases, uncertain deliveries and terminal failures.
+The displayed due count describes records with a due timestamp, not a
+guarantee that the worker considers every record eligible. An absent
+checkpoint is not a completed scan. An unavailable query or unapplied
+migration is reported as unavailable, never as zero failures.
+
+The read-only query uses one database snapshot without selecting recipient,
+clinic, cursor, event or provider identifiers. It does not send or retry an
+email or enable a schedule. The counters are operational evidence only;
+the current worker endpoints remain staging-only. Validate the hosted
+notification schedule, provider acceptance and inbox delivery independently.

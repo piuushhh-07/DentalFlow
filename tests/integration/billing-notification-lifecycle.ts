@@ -7,6 +7,7 @@ import { processBillingNotificationBatch } from "@/features/billing/lib/billing-
 import { resolveBillingDelivery } from "@/features/billing/lib/billing-delivery-recipient";
 import { createBillingEmailTransport } from "@/features/billing/lib/billing-email-transport";
 import { getBillingNotificationHistory } from "@/features/billing/lib/billing-notification-history";
+import { readBillingNotificationHealth } from "@/features/platform-admin/lib/billing-notification-health";
 
 export async function exerciseBillingNotificationLifecycle(
   db: PrismaClient,
@@ -140,6 +141,59 @@ export async function exerciseBillingNotificationLifecycle(
     );
     assert.ok(isolated.available);
     assert.equal(isolated.total, 0);
+
+    const before = await readBillingNotificationHealth(db, clock);
+    const scope = {
+      clinicId,
+      subscriptionId: subscription.id,
+      recipientUserId: userId,
+      attemptCount: 1,
+    };
+    await db.billingNotificationDelivery.createMany({
+      data: [
+        {
+          ...scope,
+          intentKey: "monitor-due-" + payment.id,
+          status: "PENDING",
+          nextAttemptAt: clock,
+        },
+        {
+          ...scope,
+          intentKey: "monitor-future-" + payment.id,
+          status: "RETRY",
+          nextAttemptAt: new Date(+clock + 60_000),
+        },
+        {
+          ...scope,
+          intentKey: "monitor-expired-" + payment.id,
+          status: "PROCESSING",
+          processingToken: randomUUID(),
+          processingUntil: clock,
+        },
+        {
+          ...scope,
+          intentKey: "monitor-active-" + payment.id,
+          status: "PROCESSING",
+          processingToken: randomUUID(),
+          processingUntil: new Date(+clock + 60_000),
+        },
+        {
+          ...scope,
+          intentKey: "monitor-uncertain-" + payment.id,
+          status: "UNCERTAIN",
+        },
+        {
+          ...scope,
+          intentKey: "monitor-dead-" + payment.id,
+          status: "DEAD",
+        },
+      ],
+    });
+    const after = await readBillingNotificationHealth(db, clock);
+    assert.equal(after.due, before.due + 1);
+    assert.equal(after.expired, before.expired + 1);
+    assert.equal(after.uncertain, before.uncertain + 1);
+    assert.equal(after.dead, before.dead + 1);
   } finally {
     await db.billingNotificationDelivery.deleteMany({ where });
     await db.billingPayment.delete({ where: { id: payment.id } });
