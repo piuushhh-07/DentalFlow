@@ -266,7 +266,16 @@ Provide UTC timestamps (`YYYY-MM-DDTHH:mm:ssZ` or with three millisecond
 digits) for `lossAt`, `outageStartedAt` and `serviceVerifiedAt`. Both
 `database` and `objects` must contain `restorePointAt` at the same reviewed
 point, `oldestUsableAt` and `newestUsableAt` as observed at the simulated
-loss. In `checks`, each named item in the verifier requires a reviewer-marked
+loss. Include an array `usablePointsAt` for each source containing up to
+1,000 unique UTC timestamps of independently reviewed recoverable points;
+its endpoints must match the recorded oldest and newest usable timestamps.
+The intersection must include the restored point, cover the prior 30 days
+and have no gap exceeding one hour within that window (including the
+interval from the newest common point to simulated loss). A continuous
+recovery history can be represented by verified hourly points; do not
+invent points from just the earliest and latest dates.
+
+In `checks`, each named item in the verifier requires a reviewer-marked
 `verified: true` and a nonempty private `evidence` reference. The tool prints
 only fixed finding names and aggregate elapsed milliseconds. Missing or
 out-of-bounds measurements return `no-go`.
