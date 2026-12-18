@@ -99,7 +99,7 @@ async function main() {
     assert.ok(currentPlanId && /^plan_[A-Za-z0-9]+$/.test(currentPlanId));
     assert.ok(targetPlanId && /^plan_[A-Za-z0-9]+$/.test(targetPlanId));
     const path = "https://api.razorpay.com/v1/subscriptions/" + providerId;
-    async function read(url: string) {
+    const read = async (url: string) => {
       const response = await fetch(url, {
         method: "GET",
         headers: { Authorization: "Basic " + auth },
@@ -108,7 +108,7 @@ async function main() {
       });
       assert.ok(response.ok, "Test Mode subscription lookup failed");
       return response.json();
-    }
+    };
     const remote = await read(path);
     const scheduled = await read(path + "/retrieve_scheduled_changes");
     verifyScheduledPlanChangeEvidence(
