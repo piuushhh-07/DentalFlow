@@ -1,0 +1,57 @@
+name: Guarded Staging Plan Change Evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_staging_read_only:
+        description: "Confirm read-only evidence for an approved synthetic mandate"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+      direction:
+        description: "Same-interval scheduled change"
+        required: true
+        type: choice
+        options:
+          - upgrade
+          - downgrade
+      current_plan:
+        description: "Exact current commercial plan code"
+        required: true
+        type: string
+      target_plan:
+        description: "Exact scheduled commercial plan code"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  evidence:
+    if: ${{ github.ref == 'refs/heads/master' && inputs.confirm_staging_read_only == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: billing-staging-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verify pending plan and retained current period
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          SUPABASE_CA_CERT: ${{ secrets.SUPABASE_CA_CERT }}
+          RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+          RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+          BILLING_TEST_OWNER_ID: ${{ secrets.BILLING_TEST_OWNER_ID }}
+          BILLING_TEST_CHANGE_DIRECTION: ${{ inputs.direction }}
+          BILLING_TEST_CURRENT_PLAN: ${{ inputs.current_plan }}
+          BILLING_TEST_TARGET_PLAN: ${{ inputs.target_plan }}
+        run: node --import tsx scripts/staging-plan-change-evidence.ts
