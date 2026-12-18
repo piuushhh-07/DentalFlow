@@ -17,6 +17,24 @@ const row = {
   rolled_back_at: null,
 };
 const ready = { rows: [row], available: true };
+const productionRef = "paelfcdieccydwvtcyeq";
+const stagingRef = "zlloccntplmjtmqpntiy";
+const mainProjectId = "prj_C2kvDBOvsOCRv5sNirIuqZmMxMj7";
+const stagingReceiverId = "prj_GDAQjCIJOoEOMUPpshCF2l2qhB31";
+
+function hostedEnvironment(VERCEL_ENV, receiver = false) {
+  const ref =
+    VERCEL_ENV === "production" && !receiver ? productionRef : stagingRef;
+  return {
+    VERCEL: "1",
+    VERCEL_ENV,
+    VERCEL_PROJECT_ID: receiver ? stagingReceiverId : mainProjectId,
+    DATABASE_URL: `postgresql://postgres.${ref}:synthetic@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?pgbouncer=true&sslmode=require`,
+    ...(receiver
+      ? {}
+      : { NEXT_PUBLIC_SUPABASE_URL: `https://${ref}.supabase.co` }),
+  };
+}
 
 test("local and disposable builds do not read a hosted database", async () => {
   assert.equal(
@@ -33,7 +51,7 @@ test("both hosted targets require the complete schema and ledger", async () => {
   for (const VERCEL_ENV of ["production", "preview"]) {
     assert.equal(
       await runHostedSchemaGate({
-        environment: { VERCEL_ENV },
+        environment: hostedEnvironment(VERCEL_ENV),
         readState: async () => ready,
         readExpected,
       }),
@@ -48,7 +66,7 @@ test("both hosted targets require the complete schema and ledger", async () => {
     ]) {
       await assert.rejects(
         runHostedSchemaGate({
-          environment: { VERCEL_ENV },
+          environment: hostedEnvironment(VERCEL_ENV),
           readState: async () => state,
           readExpected,
         }),
@@ -61,7 +79,7 @@ test("both hosted targets require the complete schema and ledger", async () => {
 test("connection and inventory failures block without leaking details", async () => {
   await assert.rejects(
     runHostedSchemaGate({
-      environment: { VERCEL_ENV: "production" },
+      environment: hostedEnvironment("production"),
       readState: async () => {
         throw new Error("synthetic private connection details");
       },
@@ -71,7 +89,7 @@ test("connection and inventory failures block without leaking details", async ()
   );
   await assert.rejects(
     runHostedSchemaGate({
-      environment: { VERCEL_ENV: "preview" },
+      environment: hostedEnvironment("preview"),
       readState: async () => ready,
       readExpected: () => {
         throw new Error("synthetic private inventory details");
@@ -211,4 +229,84 @@ test("staging deploy requires preflight before migration writes", () => {
   const deploy = workflow.indexOf("npx prisma migrate deploy");
   const postflight = workflow.indexOf("--staging-migration-postflight");
   assert.ok(preflight >= 0 && deploy > preflight && postflight > deploy);
+});
+
+test("staging receiver production deployments may connect only to staging", async () => {
+  const receiver = hostedEnvironment("production", true);
+  assert.equal(
+    await runHostedSchemaGate({
+      environment: receiver,
+      readState: async () => ready,
+      readExpected,
+    }),
+    "ready",
+  );
+  await assert.rejects(
+    runHostedSchemaGate({
+      environment: {
+        ...receiver,
+        DATABASE_URL: receiver.DATABASE_URL.replace(stagingRef, productionRef),
+      },
+      readState: async () => ready,
+      readExpected,
+    }),
+    /could not verify migration readiness/,
+  );
+});
+
+test("incorrect hosted project, database, Auth target or parameters fail before connecting", async () => {
+  for (const kind of ["preview", "production"]) {
+    const environment = hostedEnvironment(kind);
+    const from = kind === "preview" ? stagingRef : productionRef;
+    const to = kind === "preview" ? productionRef : stagingRef;
+    for (const change of [
+      { VERCEL_PROJECT_ID: undefined },
+      { VERCEL_PROJECT_ID: "unreviewed" },
+      { DATABASE_URL: environment.DATABASE_URL.replace(from, to) },
+      { NEXT_PUBLIC_SUPABASE_URL: `https://${to}.supabase.co` },
+      { NEXT_PUBLIC_SUPABASE_URL: undefined },
+      {
+        NEXT_PUBLIC_SUPABASE_URL: environment.NEXT_PUBLIC_SUPABASE_URL + "?x=y",
+      },
+      { DATABASE_URL: environment.DATABASE_URL + "&host=localhost" },
+      { DATABASE_URL: environment.DATABASE_URL + "&sslmode=disable" },
+      {
+        DATABASE_URL: environment.DATABASE_URL.replace("/postgres?", "/other?"),
+      },
+      { DATABASE_URL: environment.DATABASE_URL.replace(":synthetic@", ":@") },
+    ]) {
+      await assert.rejects(
+        runHostedSchemaGate({
+          environment: { ...environment, ...change },
+          readState: async () => ready,
+          readExpected,
+        }),
+        /could not verify migration readiness/,
+      );
+    }
+  }
+});
+
+test("an exposed Vercel context does not silently skip an unknown target", async () => {
+  await assert.rejects(
+    runHostedSchemaGate({
+      environment: { VERCEL: "1" },
+      readState: () => assert.fail("Unexpected connection"),
+      readExpected,
+    }),
+    /could not verify deployment context/,
+  );
+});
+
+test("a reviewed direct runtime connection with a non-postgres role is valid", async () => {
+  const environment = hostedEnvironment("preview");
+  environment.DATABASE_URL = `postgresql://dentalflow_runtime:synthetic@db.${stagingRef}.supabase.co:5432/postgres?sslmode=verify-full`;
+  assert.equal(
+    await runHostedSchemaGate({
+      environment,
+      readState: async () => ready,
+      readExpected,
+    }),
+    "ready",
+  );
 });

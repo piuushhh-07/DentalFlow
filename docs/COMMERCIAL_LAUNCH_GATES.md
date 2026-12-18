@@ -88,7 +88,14 @@ completed migration ledger and the required tables and append-only trigger.
 A missing runtime connection, unreadable ledger, checksum mismatch or
 missing schema blocks the hosted build. Local builds and disposable CI do
 not connect through this gate. No suspension fallback is introduced.
-The gate does not apply migrations or establish complete schema integrity.
+The gate also verifies the exact reviewed Vercel project identity, Supabase
+runtime database target and (for the main app) Auth origin before any
+connection. A main Preview must use staging; a main Production build must
+use production; the dedicated staging webhook receiver must always use
+staging even when Vercel labels its environment Production. Require system
+environment variables to be exposed. The gate reads the ledger and schema
+in a single read-only transaction. It does not apply migrations or establish
+complete schema integrity.
 
 Keep the PR in draft until a reviewed rollout is agreed. The existing
 migration workflow runs only on master with explicit approval; the

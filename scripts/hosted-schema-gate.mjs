@@ -8,6 +8,71 @@ import { Client } from "pg";
 import { createPostgresConnectionOptions } from "../src/lib/db/prisma-client.ts";
 import { assessMigrationLedger } from "./migration-readiness.mjs";
 
+const mainProjectId = "prj_C2kvDBOvsOCRv5sNirIuqZmMxMj7";
+const stagingReceiverId = "prj_GDAQjCIJOoEOMUPpshCF2l2qhB31";
+const productionRef = "paelfcdieccydwvtcyeq";
+const stagingRef = "zlloccntplmjtmqpntiy";
+const runtimeParameters = new Set([
+  "sslmode",
+  "schema",
+  "connect_timeout",
+  "pgbouncer",
+  "connection_limit",
+  "pool_timeout",
+]);
+
+// The dedicated Test Mode receiver is a separate Vercel project. Its
+// VERCEL_ENV can be production, but its database must always be staging.
+function verifyHostedRuntimeTarget(environment) {
+  const main = environment.VERCEL_PROJECT_ID === mainProjectId;
+  const receiver = environment.VERCEL_PROJECT_ID === stagingReceiverId;
+  if (!main && !receiver) throw new Error();
+  const ref =
+    main && environment.VERCEL_ENV === "production"
+      ? productionRef
+      : stagingRef;
+  const url = new URL(environment.DATABASE_URL);
+  const direct = url.hostname === `db.${ref}.supabase.co`;
+  const pooler = /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname);
+  const username = decodeURIComponent(url.username);
+  const role = pooler ? username.split(".")[0] : username;
+  const keys = [...url.searchParams.keys()];
+  if (
+    !["postgres:", "postgresql:"].includes(url.protocol) ||
+    !url.password ||
+    !/^[a-z_][a-z0-9_]{0,62}$/.test(role) ||
+    !(direct || (pooler && username === `${role}.${ref}`)) ||
+    !(url.port === "5432" || (pooler && url.port === "6543")) ||
+    url.pathname !== "/postgres" ||
+    url.hash ||
+    new Set(keys).size !== keys.length ||
+    keys.some((key) => !runtimeParameters.has(key)) ||
+    (url.searchParams.has("schema") &&
+      url.searchParams.get("schema") !== "public") ||
+    (url.searchParams.has("sslmode") &&
+      !["require", "verify-ca", "verify-full"].includes(
+        url.searchParams.get("sslmode"),
+      ))
+  ) {
+    throw new Error();
+  }
+
+  // The receiver needs no browser Auth client. The app always does.
+  if (main || environment.NEXT_PUBLIC_SUPABASE_URL !== undefined) {
+    const auth = new URL(environment.NEXT_PUBLIC_SUPABASE_URL);
+    if (
+      auth.origin !== `https://${ref}.supabase.co` ||
+      auth.username ||
+      auth.password ||
+      auth.pathname !== "/" ||
+      auth.search ||
+      auth.hash
+    ) {
+      throw new Error();
+    }
+  }
+}
+
 function expectedMigrationChecksums() {
   const root = new URL("../prisma/migrations/", import.meta.url);
   const names = readdirSync(root, { withFileTypes: true })
@@ -39,11 +104,15 @@ async function readHostedSchemaState(environment, { ledgerOnly = false } = {}) {
   });
   try {
     await client.connect();
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     const ledger = await client.query(`
       SELECT migration_name, checksum, finished_at::text, rolled_back_at::text
       FROM public._prisma_migrations
     `);
-    if (ledgerOnly) return { rows: ledger.rows };
+    if (ledgerOnly) {
+      await client.query("ROLLBACK");
+      return { rows: ledger.rows };
+    }
     const schema = await client.query(`
       SELECT
         to_regclass('public.clinic_access_transitions') IS NOT NULL
@@ -97,6 +166,7 @@ async function readHostedSchemaState(environment, { ledgerOnly = false } = {}) {
               AND tgenabled IN ('O', 'A')
           ) AS available
     `);
+    await client.query("ROLLBACK");
     return { rows: ledger.rows, available: schema.rows[0]?.available };
   } finally {
     await client.end().catch(() => {});
@@ -109,12 +179,21 @@ export async function runHostedSchemaGate({
   readExpected = expectedMigrationChecksums,
 } = {}) {
   if (!["production", "preview"].includes(environment.VERCEL_ENV)) {
+    if (
+      environment.VERCEL === "1" &&
+      environment.VERCEL_ENV !== "development"
+    ) {
+      throw new Error(
+        "Hosted schema gate could not verify deployment context.",
+      );
+    }
     return "skipped";
   }
 
   let state;
   let report;
   try {
+    verifyHostedRuntimeTarget(environment);
     state = await readState(environment);
     report = assessMigrationLedger(readExpected(), state.rows);
   } catch {
