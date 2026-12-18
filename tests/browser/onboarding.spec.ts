@@ -1,11 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { build } from "esbuild";
 
 import { registerSyntheticClinic } from "../../scripts/staging-billing-onboarding";
 
-test("the billing runner submits the real registration wizard once after review", async ({
-  page,
-}) => {
+async function mountOnboarding(page: Page) {
   const bundle = await build({
     stdin: {
       contents: `
@@ -26,6 +24,12 @@ test("the billing runner submits the real registration wizard once after review"
   await page.route("**/*", (route) => route.abort());
   await page.setContent('<main id="root"></main>');
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
+}
+
+test("the billing runner submits the real registration wizard once after review", async ({
+  page,
+}) => {
+  await mountOnboarding(page);
   const name = "Synthetic billing regression";
   await registerSyntheticClinic(page, name);
   const submission = page.locator("output");
@@ -37,4 +41,43 @@ test("the billing runner submits the real registration wizard once after review"
     contactEmail: "",
     address: "",
   });
+});
+
+test("mobile registration validates each step and preserves the draft on back", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await mountOnboarding(page);
+  await page.getByLabel("Clinic name").fill("x");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByLabel("Clinic name")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await page.getByLabel("Clinic name").fill("Synthetic mobile clinic");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Contact details" }),
+  ).toBeVisible();
+  await page.getByLabel("Clinic phone").fill("123");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByLabel("Clinic phone")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await page.getByLabel("Clinic phone").fill("9990000123");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByLabel("Clinic name")).toHaveValue(
+    "Synthetic mobile clinic",
+  );
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByLabel("Clinic phone")).toHaveValue("9990000123");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Review" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Clinic registration progress" })
+      .locator('[aria-current="step"]'),
+  ).toContainText("Review");
+  await expect(page.locator("output")).toHaveCount(0);
 });
