@@ -13,6 +13,8 @@ on:
       - "scripts/migration-api-grants.sql"
       - "scripts/recovery-set.mjs"
       - "scripts/recovery-set.test.mjs"
+      - "scripts/hosted-recovery-acceptance.mjs"
+      - "scripts/hosted-recovery-acceptance.test.mjs"
       - "prisma/migrations/**"
       - "prisma/schema.prisma"
       - "package-lock.json"
@@ -29,6 +31,8 @@ on:
       - "scripts/migration-api-grants.sql"
       - "scripts/recovery-set.mjs"
       - "scripts/recovery-set.test.mjs"
+      - "scripts/hosted-recovery-acceptance.mjs"
+      - "scripts/hosted-recovery-acceptance.test.mjs"
       - "prisma/migrations/**"
       - "prisma/schema.prisma"
       - "package-lock.json"
@@ -49,5 +53,5 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: node --test scripts/recovery-set.test.mjs scripts/migration-readiness.test.mjs
+      - run: node --test scripts/recovery-set.test.mjs scripts/hosted-recovery-acceptance.test.mjs scripts/migration-readiness.test.mjs
       - run: bash scripts/rehearse-database-restore.sh

@@ -253,3 +253,23 @@ Every row requires a dated evidence reference and reviewer decision.
 An unknown or failed row is a no-go. A synthetic drill, empty bucket,
 successful CI run or managed database backup alone cannot satisfy this
 record. This template authorizes no export, spending or hosted changes.
+
+### Offline completeness and timing check
+
+The private reviewer can run
+`node scripts/hosted-recovery-acceptance.mjs < /path/to/private-review.json`.
+Never commit the input, evidence references or actual backup material. This
+checks the recorded timings and mandatory review fields; it cannot establish
+whether the evidence is genuine or independently verify a backup.
+
+Provide UTC timestamps (`YYYY-MM-DDTHH:mm:ssZ` or with three millisecond
+digits) for `lossAt`, `outageStartedAt` and `serviceVerifiedAt`. Both
+`database` and `objects` must contain `restorePointAt` at the same reviewed
+point, `oldestUsableAt` and `newestUsableAt` as observed at the simulated
+loss. In `checks`, each named item in the verifier requires a reviewer-marked
+`verified: true` and a nonempty private `evidence` reference. The tool prints
+only fixed finding names and aggregate elapsed milliseconds. Missing or
+out-of-bounds measurements return `no-go`.
+
+A `review-ready` result is not launch approval. The owner must independently
+review the cited evidence and explicitly approve every hosted change.
