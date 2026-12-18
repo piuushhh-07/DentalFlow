@@ -102,3 +102,15 @@ test("rejects returned and thrown logout failures without a raw cause", async ()
     );
   }
 });
+
+test("a Supabase anonymous identity cannot enter the private clinic app", () => {
+  assert.equal(
+    resolveAuthenticatedUser(
+      { ...authenticatedUser, is_anonymous: true },
+      null,
+    ),
+    null,
+  );
+  const verified = { ...authenticatedUser, is_anonymous: false };
+  assert.equal(resolveAuthenticatedUser(verified, null), verified);
+});

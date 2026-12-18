@@ -39,7 +39,8 @@ export function resolveAuthenticatedUser(
     });
   }
 
-  return user;
+  // Supabase anonymous sign-ins are not private clinic accounts.
+  return user?.is_anonymous === true ? null : user;
 }
 
 export async function endAuthSession(
