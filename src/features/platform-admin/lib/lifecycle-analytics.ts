@@ -12,8 +12,12 @@ export function lifecycleWindow(asOf: Date) {
   if (!Number.isFinite(asOf.getTime())) {
     throw new Error("Invalid lifecycle report date.");
   }
+  const cohortStart = new Date(+asOf - 37 * DAY_MS);
+  if (!Number.isFinite(cohortStart.getTime())) {
+    throw new Error("Invalid lifecycle report date.");
+  }
   return {
-    cohortStart: new Date(+asOf - 37 * DAY_MS),
+    cohortStart,
     cohortEnd: new Date(+asOf - 7 * DAY_MS),
     cancellationStart: new Date(+asOf - 30 * DAY_MS),
   };
