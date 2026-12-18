@@ -12,6 +12,7 @@ test("lifecycle metrics use a matured cohort and a fixed follow-up window", () =
     "2026-11-09T00:00:00.000Z",
   );
   assert.throws(() => lifecycleWindow(new Date("invalid")));
+  assert.throws(() => lifecycleWindow(new Date(-8640000000000000)));
 });
 
 test("conversion rounds safely and has no rate without an eligible cohort", () => {
