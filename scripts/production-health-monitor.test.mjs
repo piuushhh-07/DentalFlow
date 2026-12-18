@@ -344,7 +344,10 @@ test("cadence requires a recent successful completed scheduled master run", () =
     "stale",
   );
   assert.equal(
-    evaluateMonitorCadence([{ ...run, status: "in_progress" }], now),
+    evaluateMonitorCadence(
+      [{ ...run, status: "in_progress", conclusion: null }],
+      now,
+    ),
     "stale",
   );
   assert.equal(
@@ -459,5 +462,32 @@ test("malformed cadence inventory cannot hide behind a successful run", () => {
       status: "unavailable",
       reason: "invalid_inventory",
     });
+  }
+});
+
+test("malformed scheduled status cannot be masked by an earlier success", () => {
+  const now = Date.parse("2026-12-17T10:00:00Z");
+  const success = {
+    event: "schedule",
+    head_branch: "master",
+    status: "completed",
+    conclusion: "success",
+    created_at: "2026-12-17T09:40:00Z",
+  };
+  for (const change of [
+    { status: "unknown", conclusion: null },
+    { status: "queued", conclusion: "success" },
+    { status: "completed", conclusion: null },
+  ]) {
+    assert.deepEqual(
+      describeMonitorCadence(
+        [
+          success,
+          { ...success, ...change, created_at: "2026-12-17T09:59:00Z" },
+        ],
+        now,
+      ),
+      { status: "unavailable", reason: "invalid_run_status" },
+    );
   }
 });
