@@ -97,3 +97,18 @@ test("verification resend masks account existence and preserves rate limits", ()
     assert.equal(verificationResendOutcome(error), "resend-rate-limited");
   }
 });
+
+test("unapproved legal policies keep production registration closed", () => {
+  const config = {
+    DENTALFLOW_OWNER_SIGNUP_ENABLED: "true",
+    NEXT_PUBLIC_SITE_URL: "https://example.test",
+  };
+  assert.equal(
+    registrationCallback({ ...config, VERCEL_ENV: "production" }),
+    null,
+  );
+  assert.equal(
+    registrationCallback({ ...config, VERCEL_ENV: "preview" }),
+    "https://example.test/auth/callback",
+  );
+});

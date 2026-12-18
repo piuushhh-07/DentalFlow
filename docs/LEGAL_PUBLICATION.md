@@ -37,3 +37,8 @@ acceptance remain commercial launch gates.
 
 This change does not activate customer registration, subscriptions or
 sales enquiries, and does not modify clinical access or deletion behavior.
+
+Production owner signup remains closed while the policy catalogue is pending,
+even if the registration environment flag is enabled. A reviewed policy
+publication revision must update this code gate; isolated Preview testing
+continues to require its separate explicit signup configuration.
