@@ -41,7 +41,7 @@ const backlogLabels: Record<string, string> = {
 
 export default async function PlatformAdminPage() {
   const overview = await loadPlatformOverview();
-  const { counts, navigation, webhookBacklog } = overview;
+  const { counts, navigation, webhookBacklog, notificationHealth } = overview;
   const cards = [
     {
       label: "Registered clinics",
@@ -218,6 +218,78 @@ export default async function PlatformAdminPage() {
                 )}
               </section>
             </div>
+            <section className="rounded-2xl border border-slate-200 bg-white p-5">
+              <h2 className="text-lg font-semibold">
+                Billing notification operations
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                Stored scan progress and delivery records. Workers remain
+                staging-only; this report does not prove a schedule is running
+                or that email reached an inbox.
+              </p>
+              {notificationHealth ? (
+                <>
+                  <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <dt className="text-sm text-slate-600">
+                        Last completed scan
+                      </dt>
+                      <dd className="mt-1 font-semibold">
+                        {notificationHealth.lastCompletedAt
+                          ? dateFormat.format(
+                              notificationHealth.lastCompletedAt,
+                            )
+                          : "Not recorded"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm text-slate-600">
+                        Last checkpoint update
+                      </dt>
+                      <dd className="mt-1 font-semibold">
+                        {notificationHealth.checkpointUpdatedAt
+                          ? dateFormat.format(
+                              notificationHealth.checkpointUpdatedAt,
+                            )
+                          : "Not recorded"}
+                      </dd>
+                    </div>
+                  </dl>
+                  <dl className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    {[
+                      {
+                        label: "Due pending or retry",
+                        value: notificationHealth.due,
+                      },
+                      {
+                        label: "Expired or missing leases",
+                        value: notificationHealth.expired,
+                      },
+                      {
+                        label: "Uncertain delivery",
+                        value: notificationHealth.uncertain,
+                      },
+                      {
+                        label: "Terminal failures",
+                        value: notificationHealth.dead,
+                      },
+                    ].map(({ label, value }) => (
+                      <div key={label} className="rounded-xl bg-slate-50 p-4">
+                        <dt className="text-sm text-slate-600">{label}</dt>
+                        <dd className="mt-2 text-2xl font-semibold tabular-nums">
+                          {format.format(value)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </>
+              ) : (
+                <p role="alert" className="mt-4 text-sm text-amber-800">
+                  Notification records unavailable. Do not assume the queue is
+                  clear.
+                </p>
+              )}
+            </section>
             {navigation.length > 0 && (
               <section aria-label="Available workspaces">
                 <h2 className="text-lg font-semibold">Manage your platform</h2>

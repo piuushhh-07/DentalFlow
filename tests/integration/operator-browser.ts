@@ -62,6 +62,10 @@ export async function exerciseOperatorSignIn(
     await expect(
       page.getByRole("heading", { name: "Platform overview" }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Billing notification operations" }),
+    ).toBeVisible();
+    await expect(page.getByText("Last completed scan")).toBeVisible();
   }
 
   // An allowlisted password with no live grant is insufficient.

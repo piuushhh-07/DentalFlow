@@ -56,3 +56,7 @@ For each production statement:
 ## Status
 
 **Catalogued and preliminarily inspected; not fully audited.** The static review above did not reveal an obvious missing clinic predicate in the listed aggregate or cleanup SQL excerpts, but it is not an exhaustive proof of every call path, runtime role, or hosted policy. The existing `docs/TENANT_ISOLATION_AUDIT_INVENTORY.md` remains the canonical tenant-isolation exit checklist. Production-equivalent roles, the guarded disposable-Supabase integration run, full Server Action call-path review, browser/RPC access, and Storage object isolation remain outstanding.
+
+## Platform notification operations (18 December 2026)
+
+- `src/features/platform-admin/lib/billing-notification-health.ts` — Fixed aggregate-only read of billing notification queue states and singleton scan timestamps, gated by the overview loader's `requirePlatformAdmin("VIEW_OVERVIEW")`. No recipient, clinic, cursor, or provider identifiers are selected; missing tables are surfaced as unavailable. No write or provider delivery path is introduced.
