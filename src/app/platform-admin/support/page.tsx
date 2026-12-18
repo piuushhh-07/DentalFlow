@@ -189,7 +189,7 @@ export default async function SupportQueuePage({
                       <ol className="mt-2 space-y-3 border-l pl-3 text-xs">
                         {latestReplies(row.replies, 20).map((reply) => (
                           <li key={reply.id}>
-                            <p className="break-words whitespace-pre-wrap">
+                            <p className="whitespace-pre-wrap break-words">
                               {reply.body}
                             </p>
                             <p className="mt-1 text-slate-600">
