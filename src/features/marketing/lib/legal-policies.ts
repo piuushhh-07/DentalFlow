@@ -90,3 +90,9 @@ export const legalPolicies = [
 export function findLegalPolicy(slug: string) {
   return legalPolicies.find((policy) => policy.slug === slug);
 }
+
+// Publication requires an approved, versioned revision of all five policies.
+// Do not introduce an environment-only bypass for the pending catalogue.
+export function commercialPoliciesPublished(): boolean {
+  return false;
+}
