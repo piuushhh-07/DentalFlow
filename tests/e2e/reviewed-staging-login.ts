@@ -39,21 +39,33 @@ export async function openReviewedStagingLogin(
   }
 }
 
+const clinicPathPattern =
+  /^\/clinic\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function reviewedStagingClinicUrl(clinicPath: string, origin: URL) {
+  if (!clinicPathPattern.test(clinicPath)) {
+    throw new Error(
+      "Staging browser requires the exact synthetic clinic path.",
+    );
+  }
+  return new URL(clinicPath, origin).href;
+}
+
 export function isStagingStaffLanding(url: URL, origin: URL) {
   return (
     url.origin === origin.origin &&
     (url.pathname === "/clinics" ||
-      /^\/clinic\/[0-9a-f-]{36}(?:\/billing)?$/i.test(url.pathname))
+      clinicPathPattern.test(url.pathname.replace(/\/billing$/, "")))
   );
 }
 
 export async function openStagingStaffClinic(page: Page, clinicPath: string) {
   const origin = reviewedStagingOrigin(process.env);
+  const clinicUrl = reviewedStagingClinicUrl(clinicPath, origin);
   await expect(page).toHaveURL((url) => isStagingStaffLanding(url, origin), {
     timeout: 30_000,
   });
   // Staff with multiple memberships may land on the workspace picker.
-  const clinicUrl = new URL(clinicPath, origin).href;
   if (page.url() !== clinicUrl) await page.goto(clinicUrl);
   await expect(
     page,

@@ -10,6 +10,7 @@ import {
   isStagingStaffLanding,
   openReviewedStagingLogin,
   reviewedStagingOrigin,
+  reviewedStagingClinicUrl,
 } from "../tests/e2e/reviewed-staging-login";
 
 const host = "reviewed-preview.example.com";
@@ -163,5 +164,26 @@ test("protected Preview access sends the credential only to its guard request", 
       [guardUrl, 0, "fixture"],
       [guardUrl, 0, undefined],
     ],
+  );
+});
+
+test("staging clinic navigation rejects absolute and malformed paths", () => {
+  const base = new URL(origin);
+  const path = "/clinic/10000000-0000-4000-8000-000000000001";
+  assert.equal(reviewedStagingClinicUrl(path, base), origin + path);
+  for (const invalid of [
+    "https://other.example.com" + path,
+    "//other.example.com" + path,
+    path + "/billing",
+    path + "?next=elsewhere",
+    path + "#section",
+    "/clinic/" + "-".repeat(36),
+    "/clinic/../login",
+  ]) {
+    assert.throws(() => reviewedStagingClinicUrl(invalid, base));
+  }
+  assert.equal(
+    isStagingStaffLanding(new URL("/clinic/" + "-".repeat(36), base), base),
+    false,
   );
 });
