@@ -30,6 +30,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -68,7 +70,11 @@ jobs:
               username === `postgres.${expectedRef}`);
 
           if (!["postgres:", "postgresql:"].includes(url.protocol) ||
-              !validHost || url.port !== "5432") {
+              !validHost || url.port !== "5432" ||
+              url.pathname !== "/postgres" || url.hash ||
+              [...url.searchParams.keys()].some((key) =>
+                !["sslmode", "schema", "connect_timeout"].includes(key)) ||
+              (url.searchParams.has("schema") && url.searchParams.get("schema") !== "public")) {
             console.error("Refusing connection: URL does not match the approved staging project and supported port 5432.");
             process.exit(1);
           }
@@ -84,24 +90,28 @@ jobs:
             process.exit(1);
           }
 
-          const pool = new pg.Pool({
-            connectionString,
-            max: 1,
+          // Explicit fields prevent URL parameters from overriding TLS options.
+          const client = new pg.Client({
+            host: url.hostname,
+            port: Number(url.port),
+            database: "postgres",
+            user: username,
+            password: decodeURIComponent(url.password),
+            statement_timeout: 10000,
             connectionTimeoutMillis: 10000,
             ssl: { ca: caCertificate, rejectUnauthorized: true },
           });
 
           try {
-            const result = await pool.query(`
+            await client.connect();
+            await client.query("BEGIN READ ONLY");
+            const result = await client.query(`
               SELECT
                 current_user AS current_role,
                 session_user AS session_role,
                 r.rolcanlogin,
                 r.rolsuper,
-                r.rolbypassrls,
-                has_table_privilege(current_user, 'public.billing_plan_versions', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') AS billing_plan_versions_access,
-                has_table_privilege(current_user, 'public.clinic_subscriptions', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') AS clinic_subscriptions_access,
-                has_table_privilege(current_user, 'public.billing_payments', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') AS billing_payments_access
+                r.rolbypassrls
               FROM pg_roles r
               WHERE r.rolname = current_user
             `);
@@ -110,9 +120,25 @@ jobs:
               throw new Error("Could not resolve exactly one active PostgreSQL role.");
             }
 
-            console.log("Read-only staging connection identity and billing privileges:");
-            console.log(JSON.stringify(result.rows[0], null, 2));
+            const privileges = await client.query(`
+              SELECT t.table_name, p.privilege,
+                has_table_privilege(current_user, t.table_name, p.privilege) AS granted
+              FROM (VALUES ('public.billing_plan_versions'),
+                           ('public.clinic_subscriptions'),
+                           ('public.billing_payments')) AS t(table_name)
+              CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'),
+                                 ('DELETE'), ('TRUNCATE')) AS p(privilege)
+              ORDER BY t.table_name, p.privilege
+            `);
+            if (privileges.rowCount !== 15 ||
+                privileges.rows.some((row) => typeof row.granted !== "boolean")) {
+              throw new Error("Incomplete staging privilege inventory.");
+            }
+            await client.query("ROLLBACK");
+            console.log("Read-only staging connection identity and individual billing privileges:");
+            console.log(JSON.stringify({ identity: result.rows[0], privileges: privileges.rows }, null, 2));
+            console.log("Configured connection role only; not proof of application runtime least privilege.");
           } finally {
-            await pool.end();
+            await client.end();
           }
           NODE
