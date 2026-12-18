@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   runHostedSchemaGate,
   runProductionMigrationGate,
+  runStagingMigrationGate,
 } from "./hosted-schema-gate.mjs";
 
 const checksum = "a".repeat(64);
@@ -162,4 +163,39 @@ test("production migration gate rejects incorrect targets before reading", async
       /could not verify readiness/,
     );
   }
+});
+
+test("staging preflight rejects production and inconsistent migration history", async () => {
+  const url = fixtureUrl.replace(
+    "paelfcdieccydwvtcyeq",
+    "zlloccntplmjtmqpntiy",
+  );
+  await assert.rejects(
+    runStagingMigrationGate({
+      phase: "preflight",
+      environment: productionEnvironment,
+      readState: () => assert.fail("Unexpected production connection"),
+      readExpected,
+    }),
+    /could not verify readiness/,
+  );
+  const run = (phase, state) =>
+    runStagingMigrationGate({
+      phase,
+      environment: { DATABASE_URL: url, DIRECT_URL: url },
+      readState: async () => state,
+      readExpected,
+    });
+  assert.deepEqual(await run("preflight", ready), {
+    status: "current",
+    pending: 0,
+  });
+  await assert.rejects(
+    run("preflight", { rows: [{ ...row, checksum: "b".repeat(64) }] }),
+    /blocked an inconsistent schema or ledger/,
+  );
+  await assert.rejects(
+    run("postflight", { ...ready, available: false }),
+    /blocked an inconsistent schema or ledger/,
+  );
 });
