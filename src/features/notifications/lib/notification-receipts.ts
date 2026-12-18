@@ -14,7 +14,7 @@ export const receiptSelection = z.union([
   z
     .string()
     .regex(
-      /^(payment|support):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      /^(payment|support|support-reply):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
     ),
 ]);
 

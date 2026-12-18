@@ -27,6 +27,7 @@ test("staff never query billing or disabled support data", async () => {
     reminder: null,
     events: [],
     supportAvailable: false,
+    supportRepliesAvailable: false,
   });
 });
 

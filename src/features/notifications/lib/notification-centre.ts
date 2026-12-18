@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 
 import { hasCheckoutTracking } from "@/features/billing/lib/subscription-access";
 import { billingReminder } from "@/features/billing/lib/billing-reminder";
+import { readSupportReplyNotifications } from "./support-reply-notifications";
 
 type Identity = Readonly<{ clinicId: string; userId: string; role: string }>;
 
@@ -10,6 +11,7 @@ type Database = Pick<
   | "$queryRaw"
   | "clinicSubscription"
   | "supportTicketTransition"
+  | "supportTicketReply"
   | "billingPayment"
 >;
 
@@ -115,6 +117,27 @@ export async function readNotificationCentre(
     }
   }
 
+  let supportRepliesAvailable = supportAvailable;
+  let replies: Awaited<ReturnType<typeof readSupportReplyNotifications>> = [];
+  if (supportRepliesAvailable) {
+    try {
+      replies = await readSupportReplyNotifications(
+        db,
+        identity,
+        since,
+        options.now,
+      );
+    } catch (error) {
+      if (
+        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+        error.code !== "P2021"
+      ) {
+        throw error;
+      }
+      supportRepliesAvailable = false;
+    }
+  }
+
   const events = [
     ...payments.map((payment) => ({
       key: "payment:" + payment.id,
@@ -126,6 +149,7 @@ export async function readNotificationCentre(
       section: "billing" as const,
       createdAt: payment.createdAt,
     })),
+    ...replies,
     ...updates.map((update) => ({
       key: "support:" + update.id,
       title: "Support ticket status updated",
@@ -141,5 +165,6 @@ export async function readNotificationCentre(
     reminder: subscription ? billingReminder(subscription, options.now) : null,
     events,
     supportAvailable,
+    supportRepliesAvailable,
   };
 }
