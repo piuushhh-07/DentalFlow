@@ -11,6 +11,22 @@ on:
           - "no"
           - "yes"
 
+      reviewed_commit:
+        description: "Exact 40-character master commit reviewed for this migration"
+        required: true
+        type: string
+      expected_pending_migrations:
+        description: "Exact positive pending migration count reviewed for this target"
+        required: true
+        type: string
+      confirm_recovery_and_staging_acceptance:
+        description: "Confirm separately reviewed recovery point, rollback readiness and staging acceptance"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+
 permissions:
   contents: read
 
@@ -20,7 +36,7 @@ concurrency:
 
 jobs:
   migrate:
-    if: ${{ inputs.confirm_production_migration == 'yes' && github.ref == 'refs/heads/master' }}
+    if: ${{ inputs.confirm_production_migration == 'yes' && inputs.confirm_recovery_and_staging_acceptance == 'yes' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
@@ -29,6 +45,8 @@ jobs:
       DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
       DIRECT_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
       SUPABASE_CA_CERT: ${{ secrets.SUPABASE_CA_CERT }}
+      REVIEWED_MIGRATION_COMMIT: ${{ inputs.reviewed_commit }}
+      EXPECTED_PENDING_MIGRATIONS: ${{ inputs.expected_pending_migrations }}
     steps:
       - name: Validate production-only connection
         shell: bash
@@ -71,6 +89,9 @@ jobs:
 
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -82,7 +103,9 @@ jobs:
         run: npm ci
 
       - name: Verify exact migration ledger before deployment
-        run: npx tsx scripts/hosted-schema-gate.mjs --production-migration-preflight
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --import tsx scripts/reviewed-migration-preflight.mjs --production-migration-preflight
 
       - name: Apply pending Prisma migrations
         run: npx prisma migrate deploy
