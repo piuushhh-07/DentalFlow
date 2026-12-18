@@ -7,6 +7,10 @@ import { storedTrialConsentSchema } from "../src/features/billing/lib/trial-cons
 import { isStagingWebhookTarget } from "../src/features/billing/lib/staging-webhook-target";
 import { verifyStagingWebhookReceiver } from "./staging-webhook-preflight";
 import { checkStagingSigningSecret } from "./staging-webhook-signature-check";
+import {
+  authorizationRetryFingerprint,
+  verifyAuthorizationRetryBaseline,
+} from "./staging-authorization-retry";
 
 export function verifyProcessedAuthorization(
   event: {
@@ -31,7 +35,7 @@ export function verifyProcessedAuthorization(
   assert.equal(event.providerEventId, expected.eventId);
   assert.equal(event.eventType, "subscription.authenticated");
   assert.equal(event.status, "PROCESSED");
-  assert.ok(event.attemptCount > 0);
+  assert.ok(Number.isSafeInteger(event.attemptCount) && event.attemptCount > 0);
   assert.equal(event.processingStartedAt, null);
   assert.equal(+event.eventCreatedAt, +expected.authorizedAt);
   assert.ok(+event.eventCreatedAt <= expected.checkoutExpiresAt);
@@ -68,6 +72,8 @@ async function main() {
     .string()
     .regex(/^[A-Za-z0-9_-]{1,120}$/)
     .parse(required("BILLING_TEST_EVENT_ID"));
+  const retryBaseline = process.env.BILLING_TEST_RETRY_BASELINE ?? "";
+  if (retryBaseline) assert.match(retryBaseline, /^[0-9a-f]{64}$/);
   const auth = Buffer.from(
     key + ":" + required("RAZORPAY_KEY_SECRET"),
   ).toString("base64");
@@ -110,6 +116,29 @@ async function main() {
       checkoutExpiresAt: consent.checkoutExpiresAt,
     });
 
+    const authorizationCount = await db.billingWebhookEvent.count({
+      where: {
+        eventType: "subscription.authenticated",
+        status: "PROCESSED",
+        payload: { path: ["subscription", "id"], equals: providerId },
+      },
+    });
+    assert.equal(authorizationCount, 1, "Expected one processed authorization");
+    assert.ok(event.processedAt);
+    const fingerprint = authorizationRetryFingerprint({
+      eventId: event.providerEventId,
+      providerId,
+      subscriptionId: subscription.id,
+      planId,
+      receivedAt: event.receivedAt,
+      processedAt: event.processedAt,
+      eventCreatedAt: event.eventCreatedAt,
+      attemptCount: event.attemptCount,
+      trialStartedAt: subscription.trialStartedAt,
+      trialEndsAt: subscription.trialEndsAt,
+    });
+    const retry = verifyAuthorizationRetryBaseline(fingerprint, retryBaseline);
+
     const response = await fetch(
       "https://api.razorpay.com/v1/subscriptions/" + providerId,
       {
@@ -137,6 +166,12 @@ async function main() {
     );
     console.log(
       "Matched signing-secret probes, processed authorization and Test Mode mandate.",
+    );
+    console.log("Authorization retry fingerprint:", fingerprint);
+    console.log(
+      retry === "matched"
+        ? "Stored authorization and trial unchanged from the baseline."
+        : "Record this baseline before requesting an approved provider retry.",
     );
     console.log(
       "Attach Razorpay dashboard delivery and retry evidence separately.",

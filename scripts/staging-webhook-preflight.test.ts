@@ -6,6 +6,10 @@ import { POST } from "../staging-webhook/app/api/webhooks/razorpay/route";
 import { verifyStagingWebhookReceiver } from "./staging-webhook-preflight";
 import { checkStagingSigningSecret } from "./staging-webhook-signature-check";
 import { verifyProcessedAuthorization } from "./staging-signed-delivery-evidence";
+import {
+  authorizationRetryFingerprint,
+  verifyAuthorizationRetryBaseline,
+} from "./staging-authorization-retry";
 
 test("preflight sends only an unsigned request to the dedicated receiver", async () => {
   const request: typeof fetch = async (url, options) => {
@@ -206,6 +210,7 @@ test("signed-delivery evidence correlates the exact processed event to the autho
     { eventType: "subscription.charged" },
     { status: "FAILED" },
     { attemptCount: 0 },
+    { attemptCount: 1.5 },
     { processedAt: null },
     { processedAt: new Date(+authorizedAt - 1) },
     { processingStartedAt: authorizedAt },
@@ -216,4 +221,51 @@ test("signed-delivery evidence correlates the exact processed event to the autho
       verifyProcessedAuthorization({ ...event, ...change }, expected),
     );
   }
+});
+
+test("authorization retry fingerprint detects any persisted evidence change", () => {
+  const start = new Date("2026-12-18T10:00:00Z");
+  const end = new Date(+start + 7 * 86_400_000);
+  const evidence = {
+    eventId: "evt_fixture",
+    providerId: "sub_fixture",
+    subscriptionId: "local_fixture",
+    planId: "plan_fixture",
+    receivedAt: new Date(+start + 1_000),
+    processedAt: new Date(+start + 2_000),
+    eventCreatedAt: start,
+    attemptCount: 1,
+    trialStartedAt: start,
+    trialEndsAt: end,
+  };
+  const baseline = authorizationRetryFingerprint(evidence);
+  assert.match(baseline, /^[0-9a-f]{64}$/);
+  assert.equal(verifyAuthorizationRetryBaseline(baseline, ""), "baseline");
+  assert.equal(
+    verifyAuthorizationRetryBaseline(
+      authorizationRetryFingerprint({ ...evidence }),
+      baseline,
+    ),
+    "matched",
+  );
+  for (const change of [
+    { eventId: "evt_other" },
+    { providerId: "sub_other" },
+    { subscriptionId: "local_other" },
+    { planId: "plan_other" },
+    { receivedAt: new Date(+start + 1_001) },
+    { processedAt: new Date(+start + 2_001) },
+    { eventCreatedAt: new Date(+start + 1) },
+    { attemptCount: 2 },
+    { trialStartedAt: new Date(+start + 1) },
+    { trialEndsAt: new Date(+end + 1) },
+  ]) {
+    assert.throws(() =>
+      verifyAuthorizationRetryBaseline(
+        authorizationRetryFingerprint({ ...evidence, ...change }),
+        baseline,
+      ),
+    );
+  }
+  assert.throws(() => verifyAuthorizationRetryBaseline(baseline, "invalid"));
 });
