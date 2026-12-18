@@ -719,7 +719,7 @@ test("staging and production migration workflows require confirmation and isolat
 
   assert.match(
     productionWorkflow,
-    /^\s+if: \$\{\{ inputs\.confirm_production_migration == 'yes' && github\.ref == 'refs\/heads\/master' \}\}$/m,
+    /^\s+if: \$\{\{ inputs\.confirm_production_migration == 'yes' && inputs\.confirm_recovery_and_staging_acceptance == 'yes' && github\.ref == 'refs\/heads\/master' \}\}$/m,
   );
   assert.match(productionWorkflow, /^\s+environment: production$/m);
   assert.match(
