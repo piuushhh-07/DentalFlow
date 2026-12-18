@@ -249,7 +249,9 @@ test("staging runtime-role workflow pins the project and verifies TLS", () => {
 
 test("staging runtime-role workflow uses read-only diagnostics and never prints secrets", () => {
   const queries = [
-    ...stagingRuntimeWorkflow.matchAll(/client\.query\(("[^"]*"|`[\s\S]*?`)\)/g),
+    ...stagingRuntimeWorkflow.matchAll(
+      /client\.query\(("[^"]*"|`[\s\S]*?`)\)/g,
+    ),
   ];
   assert.equal(queries.length, 4);
   assert.equal(queries[0][1], '"BEGIN READ ONLY"');
@@ -263,10 +265,7 @@ test("staging runtime-role workflow uses read-only diagnostics and never prints 
       .toLowerCase();
     const executable = query.replace(/'(?:''|[^'])*'/g, "''");
     assert.match(executable, /^select\b/);
-    assert.equal(
-      executable.split(";").filter((part) => part.trim()).length,
-      1,
-    );
+    assert.equal(executable.split(";").filter((part) => part.trim()).length, 1);
     assert.doesNotMatch(
       executable,
       /\b(?:insert|update|delete|truncate|alter|drop|create|grant|revoke)\b/,
@@ -280,7 +279,13 @@ test("staging runtime-role workflow uses read-only diagnostics and never prints 
     /has_table_privilege\(current_user, t\.table_name, p\.privilege\)/,
   );
   assert.match(diagnostics[1], /cross join \(values/);
-  for (const privilege of ["select", "insert", "update", "delete", "truncate"]) {
+  for (const privilege of [
+    "select",
+    "insert",
+    "update",
+    "delete",
+    "truncate",
+  ]) {
     assert.ok(diagnostics[1].includes(`('${privilege}')`));
   }
   assert.match(stagingRuntimeWorkflow, /privileges\.rowCount !== 15/);
