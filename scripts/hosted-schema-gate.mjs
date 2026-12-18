@@ -126,21 +126,23 @@ export async function runHostedSchemaGate({
   return "ready";
 }
 
-export async function runProductionMigrationGate({
+async function runMigrationGate({
+  target,
   phase,
   environment = process.env,
   readState = readHostedSchemaState,
   readExpected = expectedMigrationChecksums,
 } = {}) {
   if (phase !== "preflight" && phase !== "postflight") {
-    throw new Error("Invalid production migration gate phase.");
+    throw new Error("Invalid migration gate phase.");
   }
 
   let state;
   let report;
   try {
     const url = new URL(environment.DATABASE_URL);
-    const project = "paelfcdieccydwvtcyeq";
+    const project =
+      target === "production" ? "paelfcdieccydwvtcyeq" : "zlloccntplmjtmqpntiy";
     const username = decodeURIComponent(url.username);
     const parameters = Array.from(url.searchParams.keys());
     const targetMatches =
@@ -177,7 +179,7 @@ export async function runProductionMigrationGate({
       throw new Error("Missing production migration baseline.");
     }
   } catch {
-    throw new Error("Production migration gate could not verify readiness.");
+    throw new Error("Migration gate could not verify readiness.");
   }
 
   if (
@@ -186,10 +188,18 @@ export async function runProductionMigrationGate({
       (report.status !== "current" || state.available !== true))
   ) {
     throw new Error(
-      "Production migration gate blocked an inconsistent schema or ledger.",
+      "Migration gate blocked an inconsistent schema or ledger.",
     );
   }
   return { status: report.status, pending: report.pending.length };
+}
+
+export function runProductionMigrationGate(options = {}) {
+  return runMigrationGate({ ...options, target: "production" });
+}
+
+export function runStagingMigrationGate(options = {}) {
+  return runMigrationGate({ ...options, target: "staging" });
 }
 
 if (
@@ -210,6 +220,14 @@ if (
       console.log(
         `Production migration ${phase}: ${result.status}; pending: ${result.pending}.`,
       );
+    } else if (
+      mode === "--staging-migration-preflight" ||
+      mode === "--staging-migration-postflight"
+    ) {
+      const phase =
+        mode === "--staging-migration-preflight" ? "preflight" : "postflight";
+      const result = await runStagingMigrationGate({ phase });
+      console.log(`Staging migration gate: ${result.status}; pending: ${result.pending}.`);
     } else if (mode === undefined) {
       const result = await runHostedSchemaGate();
       console.log(`Hosted schema gate: ${result}.`);
