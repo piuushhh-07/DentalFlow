@@ -36,6 +36,7 @@ jobs:
       STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
       DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
       DIRECT_URL: ${{ secrets.STAGING_DATABASE_URL }}
+      SUPABASE_CA_CERT: ${{ secrets.SUPABASE_CA_CERT }}
     steps:
       - name: Validate staging-only connection
         shell: bash
@@ -78,6 +79,8 @@ jobs:
 
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -108,8 +111,14 @@ jobs:
         continue-on-error: true
         run: npx prisma migrate resolve --rolled-back 20261118170000_patient_lead_conversion
 
+      - name: Verify exact migration ledger before deployment
+        run: npx tsx scripts/hosted-schema-gate.mjs --staging-migration-preflight
+
       - name: Apply pending Prisma migrations
         run: npx prisma migrate deploy
 
       - name: Verify migration status
         run: npx prisma migrate status
+
+      - name: Verify exact migration ledger and security objects after deployment
+        run: npx tsx scripts/hosted-schema-gate.mjs --staging-migration-postflight
