@@ -165,6 +165,17 @@ A successful diagnostic confirms only agreement with the deployed receiver.
 Actual Razorpay signed delivery, event processing, scheduled charges and
 renewals remain separate launch requirements.
 
+### Hosted diagnostic result — 18 December 2026 IST
+
+[Signing-secret diagnostic #1](https://github.com/piuushhh-07/DentalFlow/actions/runs/50251750879)
+failed on master `1f71908` before a network request: the protected
+`billing-staging-evidence` environment lacked `RAZORPAY_WEBHOOK_SECRET`.
+Configure the existing reviewed Razorpay Test Mode webhook signing secret
+in that environment through the authorized secret-management process and
+rerun the diagnostic. Do not place the value in a PR, issue, or chat.
+No event, mandate, or payment was created. The hosted delivery gate remains
+open.
+
 ### Exact delivery acceptance
 
 Fresh read-only catalog and aggregate checks after #565 found 53 completed

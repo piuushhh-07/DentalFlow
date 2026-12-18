@@ -1,0 +1,36 @@
+name: Staging application runtime identity
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_staging_runtime_read_only:
+        description: "Confirm the reviewed staging runtime URL is configured; read-only identity check"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+
+permissions:
+  contents: read
+
+jobs:
+  runtime-identity:
+    if: ${{ github.ref == 'refs/heads/master' && inputs.confirm_staging_runtime_read_only == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Inspect staging application runtime connection
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_RUNTIME_DATABASE_URL }}
+          SUPABASE_CA_CERT: ${{ secrets.SUPABASE_CA_CERT }}
+        run: node --import tsx scripts/staging-app-runtime-identity.mjs

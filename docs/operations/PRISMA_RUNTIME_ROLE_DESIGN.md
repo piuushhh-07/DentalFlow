@@ -69,6 +69,24 @@ The team must select and document the model before implementing grants or polici
 - Do not place database URLs, passwords, JWTs, service-role keys, or certificates in logs, commits, issue text, or diagnostic output.
 - Do not claim tenant isolation is certified based solely on RLS being enabled or on static source inspection.
 
+## Hosted evidence — 18 December 2026 IST
+
+[Staging configured-role audit #5](https://github.com/piuushhh-07/DentalFlow/actions/runs/50251849925)
+passed at master `1f71908` over verified TLS. The configured migration role
+was `postgres`, with RLS bypass and all 15 inspected billing table/privilege
+pairs granted. This confirms the privileged migration connection, not the
+application runtime identity.
+
+The new **Staging application runtime identity** workflow is read-only and
+does not fall back to the migration URL. It requires the separately reviewed
+staging application's `DATABASE_URL` in the protected staging environment as
+`STAGING_RUNTIME_DATABASE_URL`. Do not configure that secret without owner
+approval of the credential placement. No production URL is permitted.
+The diagnostic uses the application's shared TLS connection-option factory
+and a read-only PostgreSQL transaction; it emits only role and privilege
+booleans, not connection details or database rows. A successful run is an
+identity observation, not proof of tenant isolation or least privilege.
+
 ## Current status
 
-This document records the safe decision gate and implementation plan only. It makes no database, application runtime, migration, or environment-variable changes.
+The staging migration-role observation and separate runtime diagnostic do not change databases, application runtime, migrations, or environment variables. The reviewed runtime URL is not yet configured or verified by this workflow.
