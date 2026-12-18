@@ -1096,6 +1096,26 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         );
         assert.equal(queue.length, 1);
         assert.equal(queue[0].transitions[0].actorUserId, actor);
+        const operatorReply = await tx.supportTicketReply.create({
+          data: {
+            ticketId: ticket.id,
+            clinicId: clinicAId,
+            actorUserId: actor,
+            senderRole: "OPERATOR",
+            idempotencyKey: randomUUID(),
+            body: "Synthetic support reply (not a notification payload).",
+          },
+        });
+        const requesterReply = await tx.supportTicketReply.create({
+          data: {
+            ticketId: ticket.id,
+            clinicId: clinicAId,
+            actorUserId: userAId,
+            senderRole: "CUSTOMER",
+            idempotencyKey: randomUUID(),
+            body: "Synthetic requester reply.",
+          },
+        });
         const options = { supportEnabled: true, now: new Date() };
         const notifications = await readNotificationCentre(
           tx,
@@ -1115,8 +1135,41 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         };
         const event = notifications.events.find(
           (entry) =>
-            entry.section === "support" && entry.detail.includes(ticket.id),
+            entry.key.startsWith("support:") &&
+            entry.detail.includes(ticket.id),
         )!;
+        const replyKey = "support-reply:" + operatorReply.id;
+        const replyEvent = notifications.events.find(
+          (entry) => entry.key === replyKey,
+        );
+        assert.ok(replyEvent);
+        assert.equal(replyEvent.title, "DentalFlow support replied");
+        assert.equal(replyEvent.section, "support");
+        assert.ok(!JSON.stringify(replyEvent).includes(operatorReply.body));
+        assert.ok(!JSON.stringify(replyEvent).includes(actor));
+        assert.ok(
+          notifications.events.every(
+            (entry) => entry.key !== "support-reply:" + requesterReply.id,
+          ),
+        );
+        assert.equal(
+          await markNotificationReceipts(tx, identity, replyKey, options),
+          "read",
+        );
+        assert.equal(
+          await markNotificationReceipts(tx, identity, replyKey, options),
+          "read",
+        );
+        assert.equal(
+          await tx.notificationReadReceipt.count({
+            where: {
+              clinicId: clinicAId,
+              userId: userAId,
+              eventKey: replyKey,
+            },
+          }),
+          1,
+        );
         assert.equal(
           await markNotificationReceipts(tx, identity, event.key, options),
           "read",
@@ -1131,6 +1184,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           notifications.events,
         );
         assert.ok(reads?.has(event.key));
+        assert.ok(reads?.has(replyKey));
         assert.equal(
           await tx.notificationReadReceipt.count({
             where: {
@@ -1156,6 +1210,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           options,
         );
         assert.ok(other.events.every((event) => event.section !== "billing"));
+        assert.ok(other.events.every((event) => event.key !== replyKey));
         const foreignReads = await readNotificationReceipts(
           tx,
           { clinicId: clinicBId, userId: userBId, role: "STAFF" },

@@ -17,6 +17,12 @@ test("receipt writes require opt-in and fixed event keys", () => {
       .success,
     true,
   );
+  assert.equal(
+    receiptSelection.safeParse(
+      "support-reply:10000000-0000-4000-8000-000000000001",
+    ).success,
+    true,
+  );
   assert.equal(receiptSelection.safeParse("arbitrary").success, false);
   assert.equal(receiptSelection.safeParse("support:invalid").success, false);
 });

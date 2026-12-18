@@ -165,6 +165,11 @@ export default async function NotificationCentre({
               ))}
             </ul>
           )}
+          {data.supportAvailable && !data.supportRepliesAvailable && (
+            <p className="mt-4 text-xs text-slate-600">
+              Support reply notifications are temporarily unavailable.
+            </p>
+          )}
           {!data.supportAvailable && (
             <p className="mt-4 text-xs text-slate-600">
               Support updates are not enabled in this environment.
