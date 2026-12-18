@@ -14,6 +14,10 @@ on:
         description: "Exact authorization event ID from the Razorpay Test Mode delivery dashboard"
         required: true
         type: string
+      retry_baseline:
+        description: "Optional fingerprint from the verified pre-retry run"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -42,4 +46,5 @@ jobs:
           RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
           BILLING_TEST_OWNER_ID: ${{ secrets.BILLING_TEST_OWNER_ID }}
           BILLING_TEST_EVENT_ID: ${{ inputs.provider_event_id }}
+          BILLING_TEST_RETRY_BASELINE: ${{ inputs.retry_baseline }}
         run: node --import tsx scripts/staging-signed-delivery-evidence.ts

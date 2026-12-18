@@ -93,6 +93,12 @@ gate. Never populate this environment with live credentials.
 
 Use a fresh synthetic owner for each run. Preserve the clinic for inspection and check for a pending or active Test Mode mandate if a run stops after checkout. Cancel any mandate that is no longer needed. Keep credentials and checkout links out of logs.
 
+### Verify a signed authorization retry
+
+After the signing-secret diagnostic passes and Razorpay Test Mode reports successful authorization delivery, dispatch **Guarded Staging Signed Delivery Evidence** on reviewed master with the exact authorized synthetic owner's event ID. Leave the optional retry baseline blank. The verifier requires one processed authorization for that mandate and emits a SHA-256 fingerprint of the persisted event and trial metadata, not raw identifiers.
+
+Record the baseline run and fingerprint. If approved, request redelivery of the **same** Test Mode event through the provider dashboard. After confirming that delivery, dispatch the same workflow with the same event ID and the recorded fingerprint in `retry_baseline`. The fingerprint must match; a changed event, processing attempt, trial window or subscription fails the check. Keep the Razorpay delivery results and both workflow links with the acceptance record. A matching fingerprint alone cannot prove that Razorpay actually retried the delivery.
+
 ### Recheck a cancelled trial
 
 The runner checks immediate provider cancellation, zero payments, the original trial claim and loss of dashboard access before waiting for a signed cancellation event. It repeats these checks after the event. A timeout leaves signed delivery open even if the first checks passed.
