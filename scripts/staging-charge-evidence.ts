@@ -36,6 +36,49 @@ export function verifyTrialCancellation(
   );
 }
 
+export function verifyProcessedCancellation(
+  events: ReadonlyArray<{
+    eventType: string;
+    status: string;
+    attemptCount: number;
+    eventCreatedAt: Date;
+    receivedAt: Date;
+    processedAt: Date | null;
+    processingStartedAt: Date | null;
+    payload: unknown;
+  }>,
+  expected: {
+    providerId: string;
+    planId: string;
+    trialStartedAt: Date;
+    firstChargeAt: number;
+  },
+) {
+  assert.equal(events.length, 1, "Expected one processed cancellation event");
+  const event = events[0];
+  assert.equal(event.eventType, "subscription.cancelled");
+  assert.equal(event.status, "PROCESSED");
+  assert.ok(Number.isSafeInteger(event.attemptCount) && event.attemptCount > 0);
+  assert.equal(event.processingStartedAt, null);
+  assert.ok(+event.eventCreatedAt >= +expected.trialStartedAt);
+  assert.ok(+event.eventCreatedAt < expected.firstChargeAt);
+  assert.ok(event.processedAt && event.processedAt >= event.receivedAt);
+  assert.ok(event.processedAt >= event.eventCreatedAt);
+  assert.ok(
+    z
+      .object({
+        eventType: z.literal("subscription.cancelled"),
+        subscription: z.object({
+          id: z.literal(expected.providerId),
+          planId: z.literal(expected.planId),
+          status: z.literal("cancelled"),
+        }),
+      })
+      .safeParse(event.payload).success,
+    "Processed cancellation does not match the unpaid trial",
+  );
+}
+
 const chargePayload = z.object({
   subscription: z.object({ id: z.string().min(1), planId: z.string().min(1) }),
   payment: z.object({

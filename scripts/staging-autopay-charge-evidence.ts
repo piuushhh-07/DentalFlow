@@ -9,6 +9,7 @@ import {
   verifyChargePeriod,
   verifyEvidenceCaptureCount,
   verifyProviderCapturedCharge,
+  verifyProcessedCancellation,
   verifyTrialCancellation,
 } from "./staging-charge-evidence";
 
@@ -92,17 +93,40 @@ async function main() {
       remote.paid_count,
     );
     if (phase === "cancellation") {
-      verifyTrialCancellation(
-        {
-          providerId,
-          planId,
-          trialStartedAt: subscription.trialStartedAt,
-          firstChargeAt: consent.firstChargeAt,
+      const expected = {
+        providerId,
+        planId,
+        trialStartedAt: subscription.trialStartedAt,
+        firstChargeAt: consent.firstChargeAt,
+      };
+      verifyTrialCancellation(expected, subscription, remote);
+      const cancellations = await db.billingWebhookEvent.findMany({
+        where: {
+          eventType: "subscription.cancelled",
+          status: "PROCESSED",
+          eventCreatedAt: {
+            gte: expected.trialStartedAt,
+            lt: new Date(expected.firstChargeAt),
+          },
+          payload: { path: ["subscription", "id"], equals: providerId },
         },
-        subscription,
-        remote,
+        select: {
+          eventType: true,
+          status: true,
+          attemptCount: true,
+          eventCreatedAt: true,
+          receivedAt: true,
+          processedAt: true,
+          processingStartedAt: true,
+          payload: true,
+        },
+        take: 2,
+      });
+      verifyProcessedCancellation(cancellations, expected);
+      console.log(
+        "Verified unpaid cancellation and processed webhook:",
+        plan.code,
       );
-      console.log("Verified unpaid cancellation:", plan.code);
       return;
     }
     verifyActiveAutoPayEvidence(subscription, remote, {
