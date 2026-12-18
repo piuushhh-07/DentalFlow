@@ -28,6 +28,22 @@ export function describeMonitorCadence(runs, now = Date.now()) {
   ) {
     return { status: "unavailable", reason: "invalid_timestamp" };
   }
+  const pendingStatuses = new Set([
+    "queued",
+    "in_progress",
+    "requested",
+    "waiting",
+    "pending",
+  ]);
+  if (
+    scheduled.some(({ run }) =>
+      run.status === "completed"
+        ? typeof run.conclusion !== "string" || !run.conclusion
+        : !pendingStatuses.has(run.status) || run.conclusion !== null,
+    )
+  ) {
+    return { status: "unavailable", reason: "invalid_run_status" };
+  }
   scheduled.sort((a, b) => b.createdAt - a.createdAt);
   const newest = scheduled[0];
   // A stalled newer run must not be masked by an earlier green result.
