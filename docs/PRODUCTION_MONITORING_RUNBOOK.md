@@ -87,6 +87,23 @@ can be delayed or omitted by GitHub's scheduler. Verify execution and alert
 receipt after merging; independent missed-run detection and backup escalation
 remain required for launch.
 
+### Cadence incident on 18 December 2026
+
+[Cadence run 50326141210](https://github.com/piuushhh-07/DentalFlow/actions/runs/50326141210)
+correctly failed with `stale` because the latest visible scheduled health
+check was [run 50283897750](https://github.com/piuushhh-07/DentalFlow/actions/runs/50283897750)
+at 11:16 UTC. A separate 15:32 UTC read-only sample returned fresh HTTP 200
+for both public liveness and database readiness. That sample is not evidence
+of availability during the missing interval.
+
+The health-monitor schedule is offset from the top of the hour to minutes
+8, 23, 38 and 53 while preserving the 15-minute interval. Running probes
+are no longer cancelled by a later queued trigger. GitHub
+[documents that scheduled jobs can be delayed or dropped](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+The cadence safeguard still fails at the original 60-minute threshold.
+Verify consecutive scheduled executions and an acknowledged alert; a
+same-provider schedule change is mitigation, not an independent monitor.
+
 ## 3. Dependency inventory and required signals
 
 - **Dependency:** Next.js application / Vercel; **Current evidence:** Latest production deployment is READY; runtime error summaries are queryable; **Required monitoring signal:** External HTTP availability, 5xx rate, latency, deployment failure; **Owner:** TBD

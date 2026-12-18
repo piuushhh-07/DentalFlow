@@ -2,7 +2,8 @@ name: Production health monitor
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    # Avoid the busy top of the hour without reducing the intended cadence.
+    - cron: "8,23,38,53 * * * *"
   workflow_dispatch:
   push:
     branches: [master]
@@ -15,7 +16,7 @@ permissions:
 
 concurrency:
   group: production-health-monitor
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   health-check:

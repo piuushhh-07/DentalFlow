@@ -7,6 +7,75 @@ staging observation at `a32447b`; it is not evidence from the current checkout.
 **Decision: NO-GO for paid-clinic onboarding.** Green repository CI does not
 establish hosted billing, recovery, migration or incident-response readiness.
 
+## Hosted launch blocker review — 18 December 2026 IST
+
+- [Combined master CI](https://github.com/piuushhh-07/DentalFlow/actions/runs/50326505851)
+  passed at `e4be33d2` after PRs #605–#617. All thirteen PRs passed their
+  applicable checks before merging.
+- [Latest attempted production deployment](https://vercel.com/piuushhh-07s-projects/dental-flow/Gtw6vwGMQ4QZnfCp7sxxFNw5GNQ7)
+  failed closed at the hosted schema gate. The active deployment at
+  `bbe807a` remains Ready; at 21:02 IST both public health probes returned
+  fresh HTTP 200. Do not bypass the gate or route traffic to an incompatible build.
+- Read-only catalog inspection confirmed 80 repository migrations, 53
+  completed in production and 70 in staging: 27 and 10 pending,
+  respectively. Neither ledger has an unfinished migration. Both
+  environments have one private bucket and zero stored objects, no observed
+  persisted billing events or billing-payment rows, and no clinic-access
+  ledger, coupon tables or support-reply tables. The earlier checksum
+  classification remains a separate strict-gate blocker; no ledger was altered.
+- The production cadence watchdog correctly failed with stale scheduled
+  evidence. The off-peak health-monitor schedule preserves the same
+  interval; independent monitoring and escalation remain unverified.
+- The staging-only GitHub evidence environment is now restricted to
+  `master` (one allowed branch, no allowed tags). No signing secret was
+  copied or rotated: the dedicated Vercel staging receiver's value cannot
+  be copied through its settings, and the Razorpay dashboard requires
+  authentication. No event, mandate, or payment was created.
+- Supabase Security Advisor still flags leaked-password protection in
+  both projects. The provider's
+  [password security documentation](https://supabase.com/docs/guides/auth/password-security)
+  limits native leaked-password protection to Pro and above. Keep
+  the provider control open until configured and tested.
+
+### Ordered hosted rollout
+
+1. Keep registration, live payments, and commercial activation closed.
+   Preserve the currently healthy deployment and review rollback compatibility.
+2. Use only an owner-controlled encrypted off-site backup destination
+   with independent key custody, documented access and retention, and an
+   isolated recovery target. The Free plan does not itself establish
+   recovery at one-hour RPO, eight-hour RTO or 30-day retention. The
+   [Supabase backup guide](https://supabase.com/docs/guides/platform/backups)
+   distinguishes database backup from Storage file recovery. An empty
+   hosted bucket cannot prove file recovery. No patient-data export,
+   transfer or paid resource has been performed.
+3. Reconcile the historical checksums through explicit reviewed change
+   control, not by modifying the migration ledger to satisfy a check.
+   Rehearse all pending migrations on a populated isolated copy of the
+   reviewed schema. Inspect normal index build locks, replacement of
+   the insurance authorization function and Storage policies, changed
+   subscription constraints, and the forward commercial migration that
+   explicitly refuses populated coupon-redemption/support-reply tables.
+   Stop on any unexpected data or schema. Do not delete rows to make
+   a migration succeed.
+4. Obtain separate approval for the actual migration after validated
+   recovery and staging acceptance. Apply only through the reviewed
+   ordered workflow, verify every completed digest and authorization
+   object, then deploy the exact reviewed release. Test revoked and
+   foreign-role denial and recheck billing, Storage and clinic access.
+5. Coordinate Test Mode signing-secret configuration across Razorpay,
+   the dedicated staging receiver, and protected GitHub evidence
+   environment. Run the no-event signature diagnostic before actual
+   signed delivery and approved retained-mandate evidence. Do not store
+   secrets in this document.
+6. Obtain qualified policy sign-off, verify scheduled alert receipt,
+   backup responder coverage, and complete current hosted acceptance
+   on the reviewed release before an explicit go/no-go decision.
+
+**Decision remains NO-GO.** The complete repository checks and synthetic
+restoration are evidence of code quality, not permission to migrate or
+commercially onboard patients.
+
 ## Hosted schema gate — 16 December 2026
 
 Read-only Supabase catalog checks found 53 completed production migrations
