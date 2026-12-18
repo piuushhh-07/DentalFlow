@@ -282,3 +282,9 @@ out-of-bounds measurements return `no-go`.
 
 A `review-ready` result is not launch approval. The owner must independently
 review the cited evidence and explicitly approve every hosted change.
+For the production migration workflow, record the exact reviewed master
+commit and pending count in the private approval; provide those values in the
+workflow dispatch. Separately affirm recovery and staging acceptance only
+when both have been reviewed. The workflow checks these acknowledgments and
+exact inventory but cannot independently establish backup authenticity or
+approval authority. Keep the private review record outside GitHub.
