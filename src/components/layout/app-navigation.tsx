@@ -92,7 +92,7 @@ export function AppNavigation({
       {groups.map((group) => (
         <section key={group.label}>
           {!compact && (
-            <h2 className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+            <h2 className="mb-2 px-3 text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase">
               {group.label}
             </h2>
           )}
@@ -138,8 +138,8 @@ export function AppNavigation({
                       aria-current="page"
                       className={
                         compact
-                          ? "flex min-w-[72px] flex-col items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-teal-800"
-                          : "flex min-h-10 items-center gap-3 rounded-lg bg-teal-50 px-3 text-sm font-semibold text-teal-800"
+                          ? "flex min-w-[72px] flex-col items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:outline-none"
+                          : "flex min-h-10 items-center gap-3 rounded-lg bg-teal-50 px-3 text-sm font-semibold text-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:outline-none"
                       }
                       href={`/clinic/${clinicId}${destination}`}
                     >
@@ -153,8 +153,8 @@ export function AppNavigation({
                     <Link
                       className={
                         compact
-                          ? "flex min-w-[72px] flex-col items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium text-slate-500 hover:bg-slate-50 hover:text-teal-800"
-                          : "flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-teal-800"
+                          ? "flex min-w-[72px] flex-col items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium text-slate-500 hover:bg-slate-50 hover:text-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:outline-none"
+                          : "flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:outline-none"
                       }
                       href={
                         href.startsWith("#")
@@ -174,8 +174,8 @@ export function AppNavigation({
                     <Link
                       className={
                         compact
-                          ? "flex min-w-[72px] flex-col items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium text-slate-500 hover:bg-slate-50 hover:text-teal-800"
-                          : "flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-teal-800"
+                          ? "flex min-w-[72px] flex-col items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium text-slate-500 hover:bg-slate-50 hover:text-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:outline-none"
+                          : "flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:outline-none"
                       }
                       href={`/clinic/${clinicId}/recalls`}
                     >
