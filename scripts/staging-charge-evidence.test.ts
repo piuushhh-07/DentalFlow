@@ -7,6 +7,7 @@ import {
   verifyEvidenceCaptureCount,
   verifyChargePeriod,
   verifyProviderCapturedCharge,
+  verifyProcessedCancellation,
   verifyTrialCancellation,
 } from "./staging-charge-evidence";
 
@@ -231,4 +232,61 @@ test("cancellation, first capture and renewal evidence are distinct", () => {
   assert.throws(() => verifyEvidenceCaptureCount("renewal", ["a"], 1));
   assert.throws(() => verifyEvidenceCaptureCount("renewal", ["a", "a"], 2));
   assert.throws(() => verifyEvidenceCaptureCount("renewal", ["a", "b"], 1));
+});
+
+test("cancellation evidence requires one matching processed event before the fee", () => {
+  const start = new Date("2026-12-18T10:00:00Z");
+  const firstChargeAt = +start + 7 * 86_400_000;
+  const expected = {
+    providerId: "sub_fixture",
+    planId: "plan_fixture",
+    trialStartedAt: start,
+    firstChargeAt,
+  };
+  const event = {
+    eventType: "subscription.cancelled",
+    status: "PROCESSED",
+    attemptCount: 1,
+    eventCreatedAt: new Date(+start + 1_000),
+    receivedAt: new Date(+start + 2_000),
+    processedAt: new Date(+start + 3_000),
+    processingStartedAt: null,
+    payload: {
+      eventType: "subscription.cancelled",
+      subscription: {
+        id: expected.providerId,
+        planId: expected.planId,
+        status: "cancelled",
+      },
+    },
+  };
+  verifyProcessedCancellation([event], expected);
+  assert.throws(() => verifyProcessedCancellation([], expected));
+  assert.throws(() => verifyProcessedCancellation([event, event], expected));
+  for (const change of [
+    { eventType: "subscription.authenticated" },
+    { status: "FAILED" },
+    { attemptCount: 0 },
+    { attemptCount: 1.5 },
+    { eventCreatedAt: new Date(+start - 1) },
+    { eventCreatedAt: new Date(firstChargeAt) },
+    { processedAt: null },
+    { processedAt: new Date(+start + 1_500) },
+    { processingStartedAt: start },
+    { payload: { ...event.payload, eventType: "subscription.charged" } },
+    ...[
+      { id: "sub_other" },
+      { planId: "plan_other" },
+      { status: "active" },
+    ].map((change) => ({
+      payload: {
+        ...event.payload,
+        subscription: { ...event.payload.subscription, ...change },
+      },
+    })),
+  ]) {
+    assert.throws(() =>
+      verifyProcessedCancellation([{ ...event, ...change }], expected),
+    );
+  }
 });
