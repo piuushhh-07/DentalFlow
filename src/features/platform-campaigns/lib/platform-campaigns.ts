@@ -39,13 +39,15 @@ function indiaDate(value: string, endOfDay: boolean) {
 
 export function parsePlatformCampaignInput(value: unknown, now = new Date()) {
   const parsed = campaignInputSchema.safeParse(value);
-  if (!parsed.success) return { success: false as const };
+  if (!parsed.success || !Number.isFinite(now.getTime())) {
+    return { success: false as const };
+  }
 
   const startsAt = indiaDate(parsed.data.startsOn, false);
   const endsAt = indiaDate(parsed.data.endsOn, true);
-  const todayInIndia = new Date(now.getTime() + 19_800_000)
-    .toISOString()
-    .slice(0, 10);
+  const indiaNow = new Date(now.getTime() + 19_800_000);
+  if (!Number.isFinite(indiaNow.getTime())) return { success: false as const };
+  const todayInIndia = indiaNow.toISOString().slice(0, 10);
   const maxDuration = 90 * 86_400_000;
   if (
     !startsAt ||
@@ -103,6 +105,9 @@ export async function readActivePlatformCampaigns(
   db: Pick<PrismaClient, "$queryRaw">,
   now = new Date(),
 ) {
+  if (!Number.isFinite(now.getTime())) {
+    throw new Error("Invalid campaign observation time.");
+  }
   return db.$queryRaw<
     Array<
       Pick<
