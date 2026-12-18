@@ -92,6 +92,20 @@ export default async function SupportQueuePage({
             </select>
           </label>
           <label className="grid gap-2 text-sm">
+            Category
+            <select
+              name="category"
+              defaultValue={filters.category}
+              className="min-h-11 rounded-md border px-3"
+            >
+              <option value="ALL">All categories</option>
+              <option value="ACCOUNT">Account</option>
+              <option value="SUBSCRIPTION">Subscription</option>
+              <option value="WORKSPACE">Workspace</option>
+              <option value="TECHNICAL">Technical</option>
+            </select>
+          </label>
+          <label className="grid gap-2 text-sm">
             Clinic reference (optional)
             <input
               name="clinicId"
