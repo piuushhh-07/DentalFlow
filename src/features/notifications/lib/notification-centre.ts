@@ -155,6 +155,7 @@ export async function readNotificationCentre(
       title: "Support ticket status updated",
       detail: update.toStatus.replaceAll("_", " ") + " · " + update.ticketId,
       section: "support" as const,
+      ticketId: update.ticketId,
       createdAt: update.createdAt,
     })),
   ]

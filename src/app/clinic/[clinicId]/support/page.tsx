@@ -195,7 +195,11 @@ export default async function ClinicSupportPage({
             ) : (
               <ul className="divide-y divide-slate-200">
                 {tickets.map((ticket) => (
-                  <li key={ticket.id} className="space-y-1 py-3 text-sm">
+                  <li
+                    key={ticket.id}
+                    id={"ticket-" + ticket.id}
+                    className="scroll-mt-24 space-y-1 py-3 text-sm target:bg-teal-50"
+                  >
                     <p className="font-medium">
                       {ticket.category} · {ticket.status.replaceAll("_", " ")}
                     </p>

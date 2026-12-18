@@ -146,7 +146,12 @@ export default async function NotificationCentre({
                   </p>
                   <Link
                     className="text-sm font-medium text-teal-800 underline"
-                    href={base + "/" + event.section}
+                    href={
+                      base +
+                      "/" +
+                      event.section +
+                      ("ticketId" in event ? "#ticket-" + event.ticketId : "")
+                    }
                   >
                     View {event.section}
                   </Link>

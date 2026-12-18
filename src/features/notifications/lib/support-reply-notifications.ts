@@ -27,6 +27,7 @@ export async function readSupportReplyNotifications(
     title: "DentalFlow support replied",
     detail: "Open your ticket conversation. Reference: " + reply.ticketId,
     section: "support" as const,
+    ticketId: reply.ticketId,
     createdAt: reply.createdAt,
   }));
 }
