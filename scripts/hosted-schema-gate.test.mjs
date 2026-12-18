@@ -300,8 +300,7 @@ test("an exposed Vercel context does not silently skip an unknown target", async
 
 test("a reviewed direct runtime connection with a non-postgres role is valid", async () => {
   const environment = hostedEnvironment("preview");
-  environment.DATABASE_URL =
-    `postgresql://dentalflow_runtime:synthetic@db.${stagingRef}.supabase.co:5432/postgres?sslmode=verify-full`;
+  environment.DATABASE_URL = `postgresql://dentalflow_runtime:synthetic@db.${stagingRef}.supabase.co:5432/postgres?sslmode=verify-full`;
   assert.equal(
     await runHostedSchemaGate({
       environment,
