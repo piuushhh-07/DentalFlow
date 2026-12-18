@@ -104,6 +104,8 @@ export async function exerciseOperatorSignIn(
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL(login);
   await expect(page.getByLabel("Operator email")).toBeVisible();
+  await page.goto(overview);
+  await expect(page).toHaveURL(login);
   await signIn();
   await expect(
     page.getByRole("heading", { name: "Verify your sign-in" }),
