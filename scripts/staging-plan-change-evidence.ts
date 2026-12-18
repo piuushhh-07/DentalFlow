@@ -123,7 +123,11 @@ async function main() {
       remote,
       scheduled,
     );
-    console.log("Verified scheduled Test Mode plan change:", from.code, to.code);
+    console.log(
+      "Verified scheduled Test Mode plan change:",
+      from.code,
+      to.code,
+    );
     console.log(
       "Renewal capture and post-change access require separate evidence.",
     );
