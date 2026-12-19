@@ -4,6 +4,7 @@ import { DENTALFLOW_COMMERCIAL_PLANS } from "@/features/billing/lib/billing-comm
 
 type EstimateRow = {
   code: string;
+  scheduled: boolean;
   count: bigint;
   annualMinor: bigint;
 };
@@ -16,20 +17,32 @@ export function summarizeRecurringEstimates(rows: readonly EstimateRow[]) {
     count: BigInt(0),
     annualMinor: BigInt(0),
   }));
+  let scheduledCount = BigInt(0);
+  let scheduledAnnualMinor = BigInt(0);
   const seen = new Set<string>();
   for (const row of rows) {
     const plan = plans.find((entry) => entry.code === row.code);
+    const key = row.code + ":" + row.scheduled;
     if (
       !plan ||
-      seen.has(row.code) ||
+      typeof row.scheduled !== "boolean" ||
+      seen.has(key) ||
       typeof row.count !== "bigint" ||
       typeof row.annualMinor !== "bigint" ||
-      row.count < BigInt(0) ||
-      row.annualMinor < BigInt(0)
+      row.count <= BigInt(0) ||
+      row.annualMinor < row.count ||
+      (plan.interval === "MONTH" &&
+        (row.annualMinor % BigInt(12) !== BigInt(0) ||
+          row.annualMinor / BigInt(12) < row.count))
     ) {
       throw new Error("Invalid recurring estimate aggregate.");
     }
-    seen.add(row.code);
+    seen.add(key);
+    if (row.scheduled) {
+      scheduledCount += row.count;
+      scheduledAnnualMinor += row.annualMinor;
+      continue;
+    }
     plan.count = row.count;
     plan.annualMinor = row.annualMinor;
   }
@@ -39,7 +52,15 @@ export function summarizeRecurringEstimates(rows: readonly EstimateRow[]) {
   );
   // Round the aggregate monthly equivalent once, to the nearest paise.
   const monthlyMinor = (annualMinor + BigInt(6)) / BigInt(12);
-  return { plans, annualMinor, monthlyMinor };
+  const count = plans.reduce((sum, plan) => sum + plan.count, BigInt(0));
+  return {
+    plans,
+    count,
+    annualMinor,
+    monthlyMinor,
+    scheduledCount,
+    scheduledAnnualMinor,
+  };
 }
 
 // Conservative run rate from current stored subscription and payment evidence.
@@ -53,6 +74,7 @@ export async function readRecurringEstimates(
   }
   const rows = await db.$queryRaw<EstimateRow[]>`
     SELECT plan.code AS code,
+           (current_subscription."cancelAtPeriodEnd" OR current_subscription.status = 'CANCEL_AT_PERIOD_END') AS scheduled,
            count(*) AS count,
            sum(
              CASE WHEN plan.interval = 'MONTH'
@@ -69,9 +91,8 @@ export async function readRecurringEstimates(
     ) current_subscription ON true
     JOIN public.billing_plan_versions plan
       ON plan.id = current_subscription."planVersionId"
-    WHERE current_subscription.status = 'ACTIVE'
+    WHERE current_subscription.status IN ('ACTIVE', 'CANCEL_AT_PERIOD_END')
       AND current_subscription."providerSubscriptionId" IS NOT NULL
-      AND NOT current_subscription."cancelAtPeriodEnd"
       AND current_subscription."cancelledAt" IS NULL
       AND current_subscription."currentPeriodStart" <= ${asOf}
       AND current_subscription."currentPeriodEnd" > ${asOf}
@@ -98,7 +119,7 @@ export async function readRecurringEstimates(
           AND payment."paidAt" <= ${asOf}
           AND payment."paidAt" < current_subscription."currentPeriodEnd"
       )
-    GROUP BY plan.code
+    GROUP BY plan.code, scheduled
   `;
   return summarizeRecurringEstimates(rows);
 }

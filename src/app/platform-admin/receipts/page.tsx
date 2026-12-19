@@ -184,7 +184,7 @@ export default async function PlatformReceiptsPage() {
           <p className="mt-3 text-sm leading-6 text-slate-600">
             Includes active subscriptions with matching stored payment evidence.
             Excludes expired periods, scheduled cancellations and unpaid trials.
-            Not reconciled with Razorpay; test records may be included.
+            These estimates use local records only and may include test data.
           </p>
           <dl className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
@@ -200,19 +200,37 @@ export default async function PlatformReceiptsPage() {
               </dd>
             </div>
           </dl>
-          <ul className="mt-5 divide-y divide-slate-100">
+          <h3 className="mt-5 font-semibold">
+            Included clinics · {report.estimates.count.toString()}
+          </h3>
+          <ul className="mt-2 divide-y divide-slate-100">
             {report.estimates.plans.map((plan) => (
-              <li className="flex justify-between gap-3 py-3" key={plan.code}>
+              <li
+                className="flex flex-wrap justify-between gap-3 py-3"
+                key={plan.code}
+              >
                 <span>
                   {plan.label} · {plan.interval.toLowerCase()}
                 </span>
-                <span>{plan.count.toString()}</span>
+                <span>
+                  Clinics · {plan.count.toString()} ·{" "}
+                  {formatRecordedRupees(plan.annualMinor)} ARR
+                </span>
               </li>
             ))}
           </ul>
           <p className="mt-3 text-sm text-slate-600">
-            ARR annualizes current contracted prices; MRR divides ARR by 12.
-            Neither is an accounting revenue figure or guaranteed renewal.
+            ARR annualizes current contracted prices. MRR divides the total by
+            12 and rounds once to the nearest paise.
+          </p>
+          <h3 className="mt-5 font-semibold">Scheduled cancellations</h3>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Paid clinics excluded from the estimates above ·{" "}
+            {report.estimates.scheduledCount.toString()}. Their current plans
+            represent{" "}
+            {formatRecordedRupees(report.estimates.scheduledAnnualMinor)} in
+            annualized value. These clinics still have time left in their paid
+            period.
           </p>
         </section>
         <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
