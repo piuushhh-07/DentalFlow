@@ -295,6 +295,20 @@ SQL
   [[ $(wc -l <<< "$(synthetic_ledger legacy_clinic)") -eq $staging_baseline ]]
   catalogue_reference legacy_clinic "$staging_baseline"
 
+  # Exercise the selected-schema archive used by staging. Keep the fresh
+  # target's default public schema and verify permissions after replay.
+  docker exec "$container" pg_dump -U postgres -Fc --schema=public --schema=private \
+    --schema=auth --schema=storage -f /tmp/staging.dump legacy_clinic
+  docker exec "$container" pg_restore --list /tmp/staging.dump |
+    bash scripts/staging-snapshot-restore-list.sh |
+    docker exec -i "$container" sh -c 'cat > /tmp/staging.list'
+  docker exec "$container" createdb -U postgres staging_fallback
+  docker exec "$container" pg_restore -U postgres --exit-on-error --single-transaction \
+    --use-list=/tmp/staging.list -d staging_fallback /tmp/staging.dump
+  [[ "$(legacy_rows staging_fallback)" == "$rows" ]]
+  [[ "$(synthetic_ledger staging_fallback)" == "$(synthetic_ledger legacy_clinic)" ]]
+  [[ "$(upgrade_catalog staging_fallback)" == "$(upgrade_catalog legacy_clinic)" ]]
+
   staging_start=$(now_ms)
   apply_sql_files legacy_clinic "${files[@]:staging_baseline}"
   staging_elapsed=$(( $(now_ms) - staging_start ))
@@ -313,6 +327,13 @@ SQL
   catalogue_reference legacy_clinic "${#files[@]}"
   apply_sql_files current_sql "${files[@]:staging_baseline}"
   compare_conversion_replays "${#files[@]}"
+
+  apply_sql_files staging_fallback "${files[@]:staging_baseline}"
+  check_upgrade staging_fallback
+  [[ "$(legacy_rows staging_fallback)" == "$rows" ]]
+  [[ "$(synthetic_ledger staging_fallback)" == "$after_ledger" ]]
+  [[ "$(upgrade_catalog staging_fallback)" == "$upgraded" ]]
+  echo 'Verified selected-schema fallback and forward replay from staging boundary.'
 
   # Restore into a different empty database, never in place. The baseline has
   # legacy grants and must stay isolated. Verify a clean forward replay as well.
