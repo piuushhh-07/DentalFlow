@@ -623,3 +623,66 @@ test("invalid timestamps cannot authorize renewal or advance a webhook watermark
     null,
   );
 });
+
+test("same-second cancellation wins over a capture in either delivery order", () => {
+  const current = snapshot({ status: BillingSubscriptionStatus.ACTIVE });
+  const charge = {
+    eventType: "subscription.charged",
+    providerStatus: "active",
+    eventCreatedAt: baseTime,
+  };
+  for (const eventType of ["subscription.cancelled", "subscription.updated"]) {
+    const cancellation = {
+      eventType,
+      providerStatus: "cancelled",
+      eventCreatedAt: baseTime,
+    };
+    for (const [first, second] of [
+      [charge, cancellation],
+      [cancellation, charge],
+    ]) {
+      const intermediate = nextBillingSubscriptionState(
+        current,
+        first,
+        7,
+        true,
+      );
+      const final = nextBillingSubscriptionState(intermediate, second, 7, true);
+      assert.equal(final.status, BillingSubscriptionStatus.CANCELLED);
+      assert.equal(canUsePaidEntitlements(final, baseTime), false);
+    }
+    const later = snapshot({
+      status: BillingSubscriptionStatus.ACTIVE,
+      lastProviderEventCreatedAt: new Date(+baseTime + 1_000),
+    });
+    assert.equal(
+      nextBillingSubscriptionState(later, cancellation, 7, true),
+      later,
+    );
+  }
+});
+
+test("an active status notice cannot consume the same-second renewal capture", () => {
+  const active = snapshot({ status: BillingSubscriptionStatus.ACTIVE });
+  const notice = {
+    eventType: "subscription.updated",
+    providerStatus: "active",
+    eventCreatedAt: baseTime,
+  };
+  const notified = nextBillingSubscriptionState(active, notice, 7, true);
+  const charge = { ...notice, eventType: "subscription.charged" };
+  // Returning the original object signals that the webhook must skip the period write.
+  assert.notEqual(
+    nextBillingSubscriptionState(notified, charge, 7, true),
+    notified,
+  );
+  assert.equal(
+    nextBillingSubscriptionState(notified, charge, 7, false),
+    notified,
+  );
+  const paused = snapshot({
+    status: BillingSubscriptionStatus.PAUSED,
+    lastProviderEventCreatedAt: baseTime,
+  });
+  assert.equal(nextBillingSubscriptionState(paused, charge, 7, true), paused);
+});
