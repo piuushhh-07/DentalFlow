@@ -19,6 +19,13 @@ test("the installed app starts at sign-in and routes protected requests through 
     "/platform-admin/private",
     clinic,
     clinic + "/patients",
+    clinic + "/patients/20000000-0000-4000-8000-000000000002/export",
+    clinic + "/appointments/export",
+    clinic + "/reports/export",
+    clinic + "/branches/reports/export",
+    clinic + "/branches/trends/export",
+    clinic + "/hr/attendance/reports/export",
+    clinic + "/billing/history/30000000-0000-4000-8000-000000000003/record",
     clinic + "/appointments",
     clinic + "/billing",
     clinic + "/insurance/claims",
@@ -80,6 +87,21 @@ test("public liveness is available without authentication", async () => {
   });
   assert.equal(response.status, 200);
   assert.equal((await response.json()).status, "ok");
+});
+
+test("both reminder cron methods reject anonymous and invalid tokens", async () => {
+  for (const method of ["GET", "POST"]) {
+    for (const token of [null, "Bearer invalid"]) {
+      const response = await fetch(origin + "/api/cron/whatsapp-reminders", {
+        method,
+        redirect: "manual",
+        headers: token ? { authorization: token } : {},
+      });
+      assert.equal(response.status, 401);
+      assert.match(response.headers.get("cache-control"), /no-store/);
+      assert.deepEqual(await response.json(), { error: "Unauthorized." });
+    }
+  }
 });
 
 test("billing scan rejects unauthenticated callers without session redirects", async () => {

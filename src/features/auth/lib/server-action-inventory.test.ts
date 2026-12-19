@@ -562,29 +562,32 @@ test("suspended clinics keep billing and support recovery paths only", () => {
   assert.ok(gate.includes("isClinicSuspended"));
 
   const recoveryRoutes = [
+    "src/app/clinic/[clinicId]/suspended/page.tsx",
     "src/app/clinic/[clinicId]/billing/page.tsx",
     "src/app/clinic/[clinicId]/billing/history/page.tsx",
     "src/app/clinic/[clinicId]/billing/notifications/page.tsx",
     "src/app/clinic/[clinicId]/billing/history/[paymentId]/record/route.ts",
     "src/app/clinic/[clinicId]/support/page.tsx",
   ];
-  for (const route of recoveryRoutes) {
-    assert.ok(
-      readFileSync(join(process.cwd(), route), "utf8").includes(
-        "allowSuspended: true",
-      ),
-      route,
+  const expectedExceptions = [
+    ...recoveryRoutes.map((path) => [path, 1]),
+    ["src/features/billing/actions.ts", 5],
+    ["src/features/support/actions.ts", 2],
+  ];
+  const exceptions: Record<string, number> = {};
+  for (const file of readdirSync("src", { recursive: true })) {
+    if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) continue;
+    const path = `src/${file.replaceAll("\\", "/")}`;
+    if (path === "src/features/auth/lib/server-auth.ts") continue;
+    const source = readFileSync(path, "utf8");
+    const uses = source.match(/\ballowSuspended\b/g) ?? [];
+    if (uses.length === 0) continue;
+    assert.equal(
+      source.match(/\ballowSuspended\s*:\s*true\b/g)?.length,
+      uses.length,
+      `Suspension exceptions must be explicit in ${path}`,
     );
+    exceptions[path] = uses.length;
   }
-  for (const action of [
-    "src/features/billing/actions.ts",
-    "src/features/support/actions.ts",
-  ]) {
-    assert.ok(
-      readFileSync(join(process.cwd(), action), "utf8").includes(
-        "allowSuspended: true",
-      ),
-      action,
-    );
-  }
+  assert.deepEqual(exceptions, Object.fromEntries(expectedExceptions));
 });
