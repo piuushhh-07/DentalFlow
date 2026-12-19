@@ -51,7 +51,7 @@ export function clinicDirectoryExportHref(
   if (filters.status) params.set("status", filters.status);
   if (filters.registered) params.set("registered", filters.registered);
   const query = params.toString();
-  return "/api/platform-admin/exports/clinics" + (query ? "?" + query : "");
+  return "/platform-admin/exports/clinics" + (query ? "?" + query : "");
 }
 
 export function clinicDirectoryExportFilters(params: URLSearchParams) {

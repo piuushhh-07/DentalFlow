@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { summarizePlatformOverview } from "./overview-repository";
+import {
+  summarizeClinicRegistrations,
+  summarizePlatformOverview,
+} from "./overview-repository";
 
 test("overview counts each aggregate bucket and fills absent statuses", () => {
   const result = summarizePlatformOverview([
@@ -29,4 +32,35 @@ test("overview rejects unknown, duplicate and invalid aggregate counts", () => {
   ]) {
     assert.throws(() => summarizePlatformOverview(rows));
   }
+});
+
+test("registration change includes all statuses and handles an empty prior period", () => {
+  const row = {
+    status: "ACTIVE",
+    count: BigInt(5),
+    prior: BigInt(3),
+    current: BigInt(1),
+  };
+  assert.deepEqual(
+    summarizeClinicRegistrations([
+      row,
+      { ...row, status: "NO_SUBSCRIPTION", prior: BigInt(0) },
+    ]),
+    {
+      prior: BigInt(3),
+      current: BigInt(2),
+      change: BigInt(-1),
+    },
+  );
+  assert.equal(
+    summarizeClinicRegistrations([{ ...row, prior: BigInt(0) }]).change,
+    BigInt(1),
+  );
+  assert.equal(summarizeClinicRegistrations([]).change, BigInt(0));
+  assert.throws(() =>
+    summarizeClinicRegistrations([{ ...row, prior: BigInt(-1) }]),
+  );
+  assert.throws(() =>
+    summarizeClinicRegistrations([{ ...row, current: BigInt(3) }]),
+  );
 });
