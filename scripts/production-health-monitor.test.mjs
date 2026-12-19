@@ -407,6 +407,22 @@ test("cadence detects a stalled newer run despite a recent successful result", (
     conclusion: null,
     created_at: "2026-12-17T09:44:00Z",
   };
+  const queued = {
+    ...pending,
+    status: "queued",
+    created_at: "2026-12-17T09:59:00Z",
+  };
+  assert.deepEqual(describeMonitorCadence([queued, success, pending], now), {
+    status: "stale",
+    reason: "scheduled_run_stalled",
+  });
+  assert.equal(
+    evaluateMonitorCadence(
+      [queued, pending, { ...success, created_at: "2026-12-17T09:57:00Z" }],
+      now,
+    ),
+    "healthy",
+  );
   assert.equal(evaluateMonitorCadence([success, pending], now), "stale");
   assert.equal(
     evaluateMonitorCadence(
