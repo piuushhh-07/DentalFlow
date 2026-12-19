@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -100,6 +100,17 @@ export function OnboardingForm() {
   const [draft, setDraft] = useState(initialDraft);
   const [errors, setErrors] = useState<FieldErrors>({});
 
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(step);
+  const form = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (step !== previousStep.current) {
+      heading.current?.focus();
+      previousStep.current = step;
+    }
+  }, [step]);
+
   function update(name: FieldName, value: string) {
     setDraft((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: undefined }));
@@ -108,7 +119,15 @@ export function OnboardingForm() {
   function next() {
     const issues = validateClinicRegistrationStep(step, draft);
     setErrors(issues);
-    if (Object.keys(issues).length === 0) setStep(step + 1);
+    if (Object.keys(issues).length === 0) {
+      setStep(step + 1);
+    } else {
+      requestAnimationFrame(() => {
+        form.current
+          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+          ?.focus();
+      });
+    }
   }
 
   function goTo(target: number) {
@@ -153,7 +172,11 @@ export function OnboardingForm() {
           </li>
         ))}
       </ol>
-      <h2 className="text-lg font-semibold text-slate-900" aria-live="polite">
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className="text-lg font-semibold text-slate-900"
+      >
         {clinicRegistrationSteps[step]}
       </h2>
 
@@ -173,6 +196,7 @@ export function OnboardingForm() {
 
       {step < 2 ? (
         <form
+          ref={form}
           className="space-y-5"
           onSubmit={(event) => {
             event.preventDefault();

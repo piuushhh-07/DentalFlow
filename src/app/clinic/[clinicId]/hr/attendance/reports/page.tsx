@@ -221,17 +221,33 @@ export default async function StaffAttendanceReportPage({
             </p>
           </div>
           {staff.length ? (
-            <div className="overflow-x-auto">
+            <div
+              role="region"
+              aria-label="Staff attendance and hours"
+              tabIndex={0}
+              className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700"
+            >
               <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <caption className="sr-only">
+                  Staff attendance and hours
+                </caption>
                 <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                   <tr>
-                    <th className="px-5 py-3">Staff member</th>
+                    <th scope="col" className="px-5 py-3">
+                      Staff member
+                    </th>
                     {statuses.map((status) => (
-                      <th className="px-3 py-3 text-right" key={status}>
+                      <th
+                        scope="col"
+                        className="px-3 py-3 text-right"
+                        key={status}
+                      >
                         {status.replace("_", " ")}
                       </th>
                     ))}
-                    <th className="px-5 py-3 text-right">Hours</th>
+                    <th scope="col" className="px-5 py-3 text-right">
+                      Hours
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

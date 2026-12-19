@@ -201,7 +201,7 @@ export default async function ClinicSetupPage({
             </Link>
           </div>
         </section>
-        <SetupHelp />
+        <SetupHelp clinicId={clinicId} />
       </div>
     </AppShell>
   );
