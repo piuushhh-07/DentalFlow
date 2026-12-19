@@ -103,7 +103,7 @@ test("setup help searches all instructions and keeps clinic links scoped", async
     bundle: true,
     jsx: "automatic",
     write: false,
-    define: { "process.env.NODE_ENV": '"production"' },
+    define: { "process.env": "{}", "process.env.NODE_ENV": '"production"' },
   });
   await page.route("**/*", (route) => route.abort());
   await page.setContent('<main id="root"></main>');
