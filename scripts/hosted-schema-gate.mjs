@@ -6,6 +6,10 @@ import { fileURLToPath } from "node:url";
 import { Client } from "pg";
 
 import { createPostgresConnectionOptions } from "../src/lib/db/prisma-client.ts";
+import {
+  assessStagingHistory,
+  readStagingEvidence,
+} from "./staging-history.mjs";
 import { assessMigrationLedger } from "./migration-readiness.mjs";
 
 const mainProjectId = "prj_C2kvDBOvsOCRv5sNirIuqZmMxMj7";
@@ -71,9 +75,10 @@ function verifyHostedRuntimeTarget(environment) {
       throw new Error();
     }
   }
+  return ref;
 }
 
-function expectedMigrationChecksums() {
+export function expectedMigrationChecksums() {
   const root = new URL("../prisma/migrations/", import.meta.url);
   const names = readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -88,7 +93,10 @@ function expectedMigrationChecksums() {
   );
 }
 
-async function readHostedSchemaState(environment, { ledgerOnly = false } = {}) {
+async function readHostedSchemaState(
+  environment,
+  { ledgerOnly = false, staging = false } = {},
+) {
   if (!environment.DATABASE_URL) throw new Error("Missing runtime database.");
   const url = new URL(environment.DATABASE_URL);
   for (const key of ["pgbouncer", "connection_limit", "pool_timeout"]) {
@@ -109,9 +117,20 @@ async function readHostedSchemaState(environment, { ledgerOnly = false } = {}) {
       SELECT migration_name, checksum, finished_at::text, rolled_back_at::text
       FROM public._prisma_migrations
     `);
+    const evidence = staging ? await readStagingEvidence(client) : undefined;
+    if (ledgerOnly && staging) {
+      // The approved snapshot contains Storage metadata only.
+      const storage = await client.query(`
+        SELECT NOT EXISTS (SELECT FROM storage.objects)
+          AND (SELECT count(*) FROM storage.buckets) = 1
+          AND EXISTS (SELECT FROM storage.buckets
+            WHERE id = 'dentalflow-insurance-private' AND public IS FALSE) AS ready
+      `);
+      if (storage.rows[0]?.ready !== true) throw new Error();
+    }
     if (ledgerOnly) {
       await client.query("ROLLBACK");
-      return { rows: ledger.rows };
+      return { evidence, rows: ledger.rows };
     }
     const schema = await client.query(`
       SELECT
@@ -167,7 +186,11 @@ async function readHostedSchemaState(environment, { ledgerOnly = false } = {}) {
           ) AS available
     `);
     await client.query("ROLLBACK");
-    return { rows: ledger.rows, available: schema.rows[0]?.available };
+    return {
+      evidence,
+      rows: ledger.rows,
+      available: schema.rows[0]?.available,
+    };
   } finally {
     await client.end().catch(() => {});
   }
@@ -193,9 +216,12 @@ export async function runHostedSchemaGate({
   let state;
   let report;
   try {
-    verifyHostedRuntimeTarget(environment);
-    state = await readState(environment);
-    report = assessMigrationLedger(readExpected(), state.rows);
+    const staging = verifyHostedRuntimeTarget(environment) === stagingRef;
+    state = await readState(environment, { staging });
+    const expected = readExpected();
+    report = staging
+      ? assessStagingHistory(expected, state, "postflight")
+      : assessMigrationLedger(expected, state.rows);
   } catch {
     throw new Error("Hosted schema gate could not verify migration readiness.");
   }
@@ -246,9 +272,15 @@ async function runMigrationGate({
       throw new Error("Invalid production target.");
     }
 
-    state = await readState(environment, { ledgerOnly: phase === "preflight" });
+    const staging = target === "staging";
+    state = await readState(environment, {
+      ledgerOnly: phase === "preflight",
+      staging,
+    });
     const expected = readExpected();
-    report = assessMigrationLedger(expected, state.rows);
+    report = staging
+      ? assessStagingHistory(expected, state, phase)
+      : assessMigrationLedger(expected, state.rows);
     // This is an upgrade gate for an existing production database, not
     // authorization to initialize a new database from an empty ledger.
     if (

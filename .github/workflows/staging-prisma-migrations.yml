@@ -4,13 +4,24 @@ on:
   workflow_dispatch:
     inputs:
       confirm_staging_migration:
-        description: "Type yes to apply pending Prisma migrations to DentalFlow staging"
+        description: "No runs read-only preflight. Yes applies the reviewed ten staging migrations."
         required: true
         type: choice
         options:
           - "no"
           - "yes"
 
+      confirm_verified_recovery:
+        description: "Yes attests staging writes frozen, encrypted backup independently verified, restore and rollback tested"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+      backup_started_utc:
+        description: "Required for writes. Actual snapshot start in UTC (YYYY-MM-DDTHH:MM:SSZ)"
+        required: false
+        type: string
       reviewed_commit:
         description: "Exact 40-character master commit reviewed for this migration"
         required: true
@@ -29,11 +40,13 @@ concurrency:
 
 jobs:
   migrate:
-    if: ${{ inputs.confirm_staging_migration == 'yes' && github.ref == 'refs/heads/master' }}
+    if: ${{ github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: staging
     env:
+      CONFIRM_VERIFIED_RECOVERY: ${{ inputs.confirm_verified_recovery }}
+      BACKUP_STARTED_UTC: ${{ inputs.backup_started_utc }}
       STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
       DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
       DIRECT_URL: ${{ secrets.STAGING_DATABASE_URL }}
@@ -101,10 +114,19 @@ jobs:
           node --import tsx scripts/reviewed-migration-preflight.mjs --staging-migration-preflight
 
       - name: Apply pending Prisma migrations
-        run: npx prisma migrate deploy
+        if: inputs.confirm_staging_migration == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)" = "$GITHUB_SHA"
+          unset GH_TOKEN
+          node scripts/staging-recovery-check.mjs
+          npx prisma migrate deploy
 
       - name: Verify migration status
+        if: inputs.confirm_staging_migration == 'yes'
         run: npx prisma migrate status
 
       - name: Verify exact migration ledger and security objects after deployment
+        if: inputs.confirm_staging_migration == 'yes'
         run: npx tsx scripts/hosted-schema-gate.mjs --staging-migration-postflight

@@ -11,22 +11,40 @@ repo=$(realpath -- "$(dirname -- "$0")/..")
 [[ $2 =~ ^[A-F0-9]{40}$ ]] || fail 'Expected a complete uppercase OpenPGP fingerprint.'
 [[ -s $3 && -f $3 && -s $4 && -f $4 && ! -L $4 && $(stat -c '%u:%a' "$4") == "$(id -u):600" ]] || fail 'Require CA and owner-only password file.'
 # Clear inherited libpq options, including PGHOSTADDR, PGSERVICE and PGOPTIONS.
-pg=(env -i PATH="$PATH" LC_ALL=C PGHOST=db.zlloccntplmjtmqpntiy.supabase.co
-    PGPORT=5432 PGDATABASE=postgres PGUSER=postgres PGSSLMODE=verify-full
+case ${STAGING_SNAPSHOT_CONNECTION-direct} in
+  direct)
+    host=db.zlloccntplmjtmqpntiy.supabase.co
+    role=postgres
+    options=(PGOPTIONS=-cdefault_transaction_read_only=on)
+    ;;
+  session)
+    host=aws-0-ap-northeast-2.pooler.supabase.com
+    role=postgres.zlloccntplmjtmqpntiy
+    # Supavisor may reject startup options. Use explicit read-only transactions
+    # for the probes. PostgreSQL 17 pg_dump starts its own READ ONLY transaction.
+    options=()
+    ;;
+  *) fail 'Expected direct or session staging connection.' ;;
+esac
+pg=(env -i PATH="$PATH" LC_ALL=C PGHOST="$host"
+    PGPORT=5432 PGDATABASE=postgres PGUSER="$role" PGSSLMODE=verify-full
     PGSSLROOTCERT="$(realpath -- "$3")" PGPASSFILE="$(realpath -- "$4")"
-    PGCONNECT_TIMEOUT=10 PGOPTIONS=-cdefault_transaction_read_only=on)
+    PGCONNECT_TIMEOUT=10 "${options[@]}")
 gpg_options=(--no-options --batch --no-tty --no-auto-key-locate --trust-model always --recipient "$2" --encrypt)
 # Check that the locally pinned recipient actually supports encryption.
 gpg "${gpg_options[@]}" </dev/null >/dev/null 2>/dev/null || fail 'Encryption recipient unavailable.'
 check_storage() {
   local status
-  status=$("${pg[@]}" psql -XAtw -v ON_ERROR_STOP=1 -c "
-    select current_setting('server_version_num')::int / 10000 = 17
+  status=$("${pg[@]}" psql -XqAtw -v ON_ERROR_STOP=1 -c "
+    begin read only;
+    select current_user = 'postgres' and current_database() = 'postgres'
+      and current_setting('server_version_num')::int / 10000 = 17
       and current_setting('transaction_read_only') = 'on'
       and not exists (select from storage.objects)
       and (select count(*) from storage.buckets) = 1
       and exists (select from storage.buckets where id='dentalflow-insurance-private' and public is false)
-      and to_regclass('public._prisma_migrations') is not null" 2>/dev/null) || fail 'Staging precondition query failed.'
+      and to_regclass('public._prisma_migrations') is not null;
+    commit;" 2>/dev/null) || fail 'Staging precondition query failed.'
   [[ $status == t ]] || fail 'Unexpected staging state or private files require a coordinated object backup.'
 }
 check_storage

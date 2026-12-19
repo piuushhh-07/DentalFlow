@@ -16,15 +16,23 @@ The workflow validates that the connection identifies project ref
 `zlloccntplmjtmqpntiy` and uses port `5432` before it can run Prisma migrations.
 It refuses other projects and transaction-pooler URLs.
 
+## Approved staging history review (19 December 2026)
+
+The baseline is revision 87f5df8. The standalone canonical diagnostic continues to report 29 differences. The staging gate additionally binds the entire repository and the two reviewed historical inventories in scripts/staging-history.json. Each ledger digest hashes UTF-8 name:checksum pairs in sorted order joined by commas. The two rolled-back attempts have a separate digest. The preflight requires the original 70 completions and postflight requires those same 70 plus exactly ten new entries. No migration file or Prisma record is rewritten. Production retains its existing strict comparison.
+
+Each phase verifies the seven catalog fingerprints, private function bodies and permissions, Storage policies and API grants in the same read-only snapshot. The catalog digest hashes the ordered category|count|digest lines joined by LF without a final newline. Future inventory changes require new review. Stop on any drift or partial deployment. Never automatically retry a partial migration.
+
 ## Run
 
+For a read-only inspection leave both confirmations at **no**, enter the exact current master SHA and 10 pending, and leave backup time blank. For writes first freeze all staging writers. Capture and verify a [session pooler snapshot](STAGING_POOLER_BACKUP.md), independently check the off-device copy and confirm rollback access. Keep the freeze through postflight. Only then set both confirmations to **yes** with the actual UTC capture start to the second. The workflow checks the master head and rejects a snapshot at least one hour old immediately before Prisma starts. This operator attestation cannot independently prove backup contents. The capture must cover the entire frozen interval. No secrets or archive names belong in workflow inputs.
+
 1. Open **Actions → Staging Prisma Migrations → Run workflow**.
-2. Select `yes` only after the staging rollout review.
+2. Select the confirmations appropriate to the operation above.
 3. Enter the exact reviewed 40-character master commit and positive pending
    migration count from the fresh reviewed inventory.
 4. Review the run logs. A changed commit, wrong count or inconsistent ledger
    fails before migration writes. The URL and password are never printed.
-5. Confirm the final `prisma migrate status` reports no pending migrations.
+5. For writes confirm that Prisma reports no pending migrations and postflight succeeds. For read-only checks all three write-phase steps must be skipped.
 
 The workflow is manual-only and serialized to prevent concurrent migration runs.
 
