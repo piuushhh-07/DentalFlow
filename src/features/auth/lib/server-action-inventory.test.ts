@@ -575,7 +575,10 @@ test("suspended clinics keep billing and support recovery paths only", () => {
     ["src/features/support/actions.ts", 2],
   ];
   const exceptions: Record<string, number> = {};
-  for (const file of readdirSync("src", { recursive: true })) {
+  for (const file of readdirSync("src", {
+    recursive: true,
+    encoding: "utf8",
+  })) {
     if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) continue;
     const path = `src/${file.replaceAll("\\", "/")}`;
     if (path === "src/features/auth/lib/server-auth.ts") continue;
