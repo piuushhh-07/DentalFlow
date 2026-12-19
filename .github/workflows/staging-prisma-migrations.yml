@@ -40,7 +40,7 @@ concurrency:
 
 jobs:
   migrate:
-    if: ${{ github.ref == 'refs/heads/master' }}
+    if: ${{ inputs.confirm_staging_migration == 'yes' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: staging
@@ -130,3 +130,29 @@ jobs:
       - name: Verify exact migration ledger and security objects after deployment
         if: inputs.confirm_staging_migration == 'yes'
         run: npx tsx scripts/hosted-schema-gate.mjs --staging-migration-postflight
+
+  inspect:
+    if: ${{ inputs.confirm_staging_migration == 'no' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Read-only staging review
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          SUPABASE_CA_CERT: ${{ secrets.SUPABASE_CA_CERT }}
+          REVIEWED_MIGRATION_COMMIT: ${{ inputs.reviewed_commit }}
+          EXPECTED_PENDING_MIGRATIONS: ${{ inputs.expected_pending_migrations }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --import tsx scripts/reviewed-migration-preflight.mjs --staging-migration-preflight
