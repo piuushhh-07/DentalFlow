@@ -93,15 +93,27 @@ export function nextBillingSubscriptionState(
   const recovering =
     current.status === BillingSubscriptionStatus.PAST_DUE ||
     current.status === BillingSubscriptionStatus.GRACE_PERIOD;
-  const sameSecondCharge =
-    recovering &&
+  // Razorpay timestamps have second precision. A final cancellation wins
+  // ties. A verified new capture can roll the paid period forward after an
+  // active notice or recover a failure. Replays and older periods are
+  // filtered by the webhook transaction before this transition.
+  const cancellation =
+    event.eventType === "subscription.cancelled" ||
+    (event.eventType === "subscription.updated" &&
+      event.providerStatus === "cancelled");
+  const renewal =
     hasCapturedPayment &&
     event.eventType === "subscription.charged" &&
+    (recovering ||
+      current.status === BillingSubscriptionStatus.ACTIVE ||
+      current.status === BillingSubscriptionStatus.CANCEL_AT_PERIOD_END);
+  const winsTie =
+    (cancellation || renewal) &&
     current.lastProviderEventCreatedAt?.getTime() ===
       event.eventCreatedAt.getTime();
   if (
     current.status === BillingSubscriptionStatus.CANCELLED ||
-    (!sameSecondCharge &&
+    (!winsTie &&
       !canApplyRazorpayEvent(
         current.lastProviderEventCreatedAt,
         event.eventCreatedAt,

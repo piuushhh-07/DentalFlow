@@ -3146,7 +3146,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           afterRenewalCharge,
         );
 
-        const cancellationTime = new Date(+renewalTime + 1_000);
+        // Terminal cancellation and capture may share the provider timestamp.
+        const cancellationTime = renewalTime;
         const cancellationOffset = +cancellationTime - +trialStartedAt;
         await submit("subscription.cancelled", "cancelled", cancellationOffset);
         await submit(
