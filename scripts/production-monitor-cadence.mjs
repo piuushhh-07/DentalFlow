@@ -45,16 +45,19 @@ export function describeMonitorCadence(runs, now = Date.now()) {
     return { status: "unavailable", reason: "invalid_run_status" };
   }
   scheduled.sort((a, b) => b.createdAt - a.createdAt);
-  const newest = scheduled[0];
-  // A stalled newer run must not be masked by an earlier green result.
+  const latest = scheduled.find(({ run }) => run.status === "completed");
+  // A fresh queue entry cannot clear a prior stall. Only a later
+  // completed probe supplies new evidence about service health.
   if (
-    newest &&
-    newest.run.status !== "completed" &&
-    now - newest.createdAt > 15 * 60_000
+    scheduled.some(
+      ({ run, createdAt }) =>
+        run.status !== "completed" &&
+        (!latest || createdAt >= latest.createdAt) &&
+        now - createdAt > 15 * 60_000,
+    )
   ) {
     return { status: "stale", reason: "scheduled_run_stalled" };
   }
-  const latest = scheduled.find(({ run }) => run.status === "completed");
   if (!latest) {
     return { status: "stale", reason: "no_completed_scheduled_run" };
   }
