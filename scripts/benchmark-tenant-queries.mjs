@@ -64,6 +64,60 @@ async function seed(from, to) {
   await pool.query("ANALYZE clinics; ANALYZE patients; ANALYZE appointments");
 }
 
+const queries = {
+  patients: `SELECT id, "clinicId" FROM patients
+     WHERE "clinicId" = $1 AND "archivedAt" IS NULL
+     ORDER BY "fullName", id LIMIT 25`,
+  appointments: `SELECT id, "clinicId" FROM appointments
+     WHERE "clinicId" = $1
+       AND "scheduledAt" >= '2026-12-16T18:30:00Z'
+       AND "scheduledAt" < '2026-12-17T18:30:00Z'
+     ORDER BY "scheduledAt", id LIMIT 25`,
+  foreign: 'SELECT id FROM patients WHERE id = $1 AND "clinicId" = $2',
+  foreignAppointment:
+    'SELECT id FROM appointments WHERE id = $1 AND "clinicId" = $2',
+};
+
+// Keep the plan shape and counters, never the SQL, predicates or fixture IDs.
+function summarizePlan(node) {
+  return {
+    type: node["Node Type"],
+    index: node["Index Name"],
+    rows: node["Actual Rows"],
+    children: node.Plans?.map(summarizePlan),
+  };
+}
+
+async function samplePlans(clinics) {
+  const plans = {};
+  const [clinic, other] = clinics;
+  const patients = await pool.query(queries.patients, [clinic.id]);
+  const appointments = await pool.query(queries.appointments, [clinic.id]);
+  const samples = [
+    ["patients", [clinic.id], 20],
+    ["appointments", [clinic.id], 10],
+    ["foreign", [patients.rows[0].id, other.id], 0],
+    ["foreignAppointment", [appointments.rows[0].id, other.id], 0],
+  ];
+  for (const [name, params, expectedRows] of samples) {
+    const sql = queries[name];
+    const result = await pool.query(
+      `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${sql}`,
+      params,
+    );
+    const [{ Plan: plan, "Execution Time": executionMs }] =
+      result.rows[0]["QUERY PLAN"];
+    assert.equal(plan["Actual Rows"], expectedRows);
+    plans[name] = {
+      executionMs,
+      sharedHits: plan["Shared Hit Blocks"],
+      sharedReads: plan["Shared Read Blocks"],
+      plan: summarizePlan(plan),
+    };
+  }
+  return plans;
+}
+
 async function benchmark(clinicCount) {
   const clinics = (await pool.query("SELECT id FROM clinics ORDER BY id")).rows;
   assert.equal(clinics.length, clinicCount);
@@ -85,32 +139,22 @@ async function benchmark(clinicCount) {
       try {
         client = await pool.connect();
         waits.push(performance.now() - started);
-        const patients = await client.query(
-          `SELECT id, "clinicId" FROM patients
-           WHERE "clinicId" = $1 AND "archivedAt" IS NULL
-           ORDER BY "fullName", id LIMIT 25`,
-          [clinic.id],
-        );
-        const appointments = await client.query(
-          `SELECT id, "clinicId" FROM appointments
-           WHERE "clinicId" = $1
-             AND "scheduledAt" >= '2026-12-16T18:30:00Z'
-             AND "scheduledAt" < '2026-12-17T18:30:00Z'
-           ORDER BY "scheduledAt", id LIMIT 25`,
-          [clinic.id],
-        );
+        const patients = await client.query(queries.patients, [clinic.id]);
+        const appointments = await client.query(queries.appointments, [
+          clinic.id,
+        ]);
         assert.equal(patients.rowCount, 20);
         assert.equal(appointments.rowCount, 10);
         for (const row of [...patients.rows, ...appointments.rows]) {
           assert.equal(row.clinicId, clinic.id);
         }
-        const foreign = await client.query(
-          'SELECT id FROM patients WHERE id = $1 AND "clinicId" = $2',
-          [patients.rows[0].id, other.id],
-        );
+        const foreign = await client.query(queries.foreign, [
+          patients.rows[0].id,
+          other.id,
+        ]);
         assert.equal(foreign.rowCount, 0);
         const foreignAppointment = await client.query(
-          'SELECT id FROM appointments WHERE id = $1 AND "clinicId" = $2',
+          queries.foreignAppointment,
           [appointments.rows[0].id, other.id],
         );
         assert.equal(foreignAppointment.rowCount, 0);
@@ -132,6 +176,7 @@ async function benchmark(clinicCount) {
     completed: latencies.length,
     uniqueClinicsExercised: visited.size,
     errors: errors.length,
+    errorRate: errors.length / requestCount,
     p95OperationMs: latencies.length ? rounded(p95(latencies)) : null,
     p95PoolWaitMs: waits.length ? rounded(p95(waits)) : null,
     p99OperationMs: latencies.length ? rounded(p99(latencies)) : null,
@@ -145,6 +190,9 @@ async function benchmark(clinicCount) {
   assert.equal(visited.size, clinicCount);
   assert.ok(p95(latencies) <= 2000, "Operation latency stop threshold");
   assert.ok(p95(waits) <= 1000, "Pool wait stop threshold");
+  console.log(
+    JSON.stringify({ clinics: clinicCount, plans: await samplePlans(clinics) }),
+  );
 }
 
 try {
