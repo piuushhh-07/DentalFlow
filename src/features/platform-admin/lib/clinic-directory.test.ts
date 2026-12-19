@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { operatorCookie } from "./operator-cookie";
 import {
   clinicDirectoryExportFilters,
   clinicDirectoryExportHref,
@@ -53,9 +54,10 @@ test("clinic exports preserve filters without including pagination", () => {
     page: "2",
   });
   const href = clinicDirectoryExportHref(filters);
+  assert.ok(href.startsWith(operatorCookie.path + "/"));
   assert.equal(
     href,
-    "/api/platform-admin/exports/clinics?q=A%26B&status=TRIALING&registered=30",
+    "/platform-admin/exports/clinics?q=A%26B&status=TRIALING&registered=30",
   );
   assert.deepEqual(
     clinicDirectoryExportFilters(

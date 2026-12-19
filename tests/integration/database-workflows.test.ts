@@ -863,6 +863,44 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
     },
   );
   await t.test(
+    "registration counts use adjacent complete IST windows",
+    async () => {
+      const rollback = new Error("Rollback registration fixture.");
+      await assert.rejects(
+        prisma.$transaction(async (tx) => {
+          const asOf = new Date("2031-03-02T12:00:00+05:30");
+          const before = await readPlatformOverview(tx, asOf);
+          const end = +new Date("2031-03-02T00:00:00+05:30");
+          const period = 30 * 86400000;
+          await tx.clinic.createMany({
+            data: [
+              end - 2 * period - 1,
+              end - 2 * period,
+              end - period,
+              end - 1,
+              end,
+            ].map((time) => ({
+              name: "Registration fixture",
+              publicBookingSlug: "registration-" + randomUUID(),
+              createdAt: new Date(time),
+            })),
+          });
+          const after = await readPlatformOverview(tx, asOf);
+          assert.equal(
+            after.registrations.prior - before.registrations.prior,
+            BigInt(1),
+          );
+          assert.equal(
+            after.registrations.current - before.registrations.current,
+            BigInt(2),
+          );
+          throw rollback;
+        }),
+        (error) => error === rollback,
+      );
+    },
+  );
+  await t.test(
     "platform overview counts each existing clinic once",
     async () => {
       const result = await readPlatformOverview(freshReader);

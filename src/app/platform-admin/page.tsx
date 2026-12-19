@@ -12,6 +12,9 @@ export const metadata: Metadata = {
 };
 
 const format = new Intl.NumberFormat("en-IN");
+const signedChange = new Intl.NumberFormat("en-IN", {
+  signDisplay: "exceptZero",
+});
 const dateFormat = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -146,6 +149,23 @@ export default async function PlatformAdminPage() {
                   </p>
                 </article>
               ))}
+            </section>
+            <section className="rounded-2xl border border-slate-200 bg-white p-5">
+              <h2 className="text-lg font-semibold">Clinic registrations</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-700">
+                <strong>{format.format(overview.registrations.current)}</strong>{" "}
+                in the last 30 complete days (IST), compared with{" "}
+                <strong>{format.format(overview.registrations.prior)}</strong>{" "}
+                in the previous 30 days. Change of{" "}
+                <strong>
+                  {signedChange.format(overview.registrations.change)}
+                </strong>{" "}
+                registrations.
+              </p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">
+                Includes retained accounts across all subscription statuses,
+                including demo clinics. Deleted accounts are excluded.
+              </p>
             </section>
             <div className="grid gap-5 xl:grid-cols-2">
               <section className="rounded-2xl border border-slate-200 bg-white p-5">

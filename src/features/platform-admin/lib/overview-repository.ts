@@ -1,5 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 
+import { paymentTrendWindow } from "./payment-trends";
+
 export const platformSubscriptionStates = [
   "ACTIVE",
   "TRIALING",
@@ -29,6 +31,7 @@ export function summarizePlatformOverview(
     if (
       !Object.prototype.hasOwnProperty.call(counts, status) ||
       seen.has(status) ||
+      typeof count !== "bigint" ||
       count < BigInt(0) ||
       count > BigInt(Number.MAX_SAFE_INTEGER)
     ) {
@@ -45,14 +48,46 @@ export function summarizePlatformOverview(
   return { total, counts };
 }
 
+type OverviewRow = {
+  status: string;
+  count: bigint;
+  prior: bigint;
+  current: bigint;
+};
+
+export function summarizeClinicRegistrations(rows: readonly OverviewRow[]) {
+  let prior = BigInt(0);
+  let current = BigInt(0);
+  for (const row of rows) {
+    if (
+      typeof row.prior !== "bigint" ||
+      typeof row.current !== "bigint" ||
+      row.prior < BigInt(0) ||
+      row.current < BigInt(0) ||
+      row.prior + row.current > row.count
+    ) {
+      throw new Error("Invalid registration aggregate.");
+    }
+    prior += row.prior;
+    current += row.current;
+  }
+  return { prior, current, change: current - prior };
+}
+
 // Aggregate only. The latest record uses the same ordering as clinic billing.
 // No clinic IDs, provider IDs, contact details or clinical data leave SQL.
 export async function readPlatformOverview(
   db: Pick<PrismaClient, "$queryRaw">,
+  asOf = new Date(),
 ) {
-  const rows = await db.$queryRaw<Array<{ status: string; count: bigint }>>`
+  const { start, currentStart, end } = paymentTrendWindow(asOf);
+  const rows = await db.$queryRaw<OverviewRow[]>`
     SELECT COALESCE(latest.status::text, 'NO_SUBSCRIPTION') AS status,
-           count(*) AS count
+           count(*) AS count,
+           count(*) FILTER (WHERE clinic."createdAt" >= ${start}
+                             AND clinic."createdAt" < ${currentStart}) AS prior,
+           count(*) FILTER (WHERE clinic."createdAt" >= ${currentStart}
+                             AND clinic."createdAt" < ${end}) AS current
     FROM public.clinics clinic
     LEFT JOIN LATERAL (
       SELECT subscription.status
@@ -63,5 +98,8 @@ export async function readPlatformOverview(
     ) latest ON true
     GROUP BY COALESCE(latest.status::text, 'NO_SUBSCRIPTION')
   `;
-  return summarizePlatformOverview(rows);
+  return {
+    ...summarizePlatformOverview(rows),
+    registrations: summarizeClinicRegistrations(rows),
+  };
 }

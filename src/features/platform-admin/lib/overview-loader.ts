@@ -12,7 +12,7 @@ export async function loadPlatformOverview() {
   const actor = await requirePlatformAdmin("VIEW_OVERVIEW");
   const asOf = new Date();
   const [overview, webhookBacklog, notificationHealth] = await Promise.all([
-    readPlatformOverview(prisma),
+    readPlatformOverview(prisma, asOf),
     readWebhookBacklog(prisma, asOf).catch(() => null),
     readBillingNotificationHealth(prisma, asOf).catch(() => null),
   ]);
