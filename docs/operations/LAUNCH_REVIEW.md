@@ -41,3 +41,19 @@ On a separately managed host with Node 24, install the reviewed scripts/producti
 ```
 
 Have the external supervisor record exit status and timestamp only. Page on failure or ten minutes without a successful heartbeat. Test failure and missing-heartbeat escalation on an isolated copy. Record delivery and human acknowledgement per the [runbook](../PRODUCTION_MONITORING_RUNBOOK.md). Keep the GitHub watchdog active. Its own schedule can also be delayed.
+
+## Evidence log · 19 December UTC
+
+- Merged [#625](https://github.com/piuushhh-07/DentalFlow/pull/625) after validation and the [isolated PostgreSQL 17 benchmark](https://github.com/piuushhh-07/DentalFlow/actions/runs/50440222691) passed. Eight workers shared four connections. All 11,256 operations passed tenant assertions with zero errors. These measurements exclude network and application request time.
+
+| Synthetic clinics | Operation p95 (ms) | Pool wait p95 (ms) |
+| ----------------: | -----------------: | -----------------: |
+|                10 |               7.83 |               5.28 |
+|               100 |               4.80 |               2.84 |
+|             1,000 |               3.62 |               1.93 |
+|            10,000 |               2.82 |               1.45 |
+
+- Merged [#624](https://github.com/piuushhh-07/DentalFlow/pull/624) after [CI](https://github.com/piuushhh-07/DentalFlow/actions/runs/50440217577), receiver validation and [disposable integration](https://github.com/piuushhh-07/DentalFlow/actions/runs/50440217551) passed. The latter ran 51 integration and two browser tests.
+- [Staging signing probe](https://github.com/piuushhh-07/DentalFlow/actions/runs/50440512968) rejected an invalid signature and reached event ID validation for the valid signature. The probe deliberately omitted an ID. Read-only counts in both production and staging were zero billing payments and zero webhook events. Actual delivery remains blocked.
+- Local PostgreSQL 17.12 recovery used an adapted native socket harness after the Docker pull exhausted local space. Two synthetic clinics and two linked synthetic documents restored from an encrypted archive in 14.395 seconds including validation. Corrupt archive and dump checks and conflict rollback passed. No hosted data was copied. This does not measure hosted recovery.
+- Track the operator changes in [#626](https://github.com/piuushhh-07/DentalFlow/pull/626), authorization and dependency checks in [#627](https://github.com/piuushhh-07/DentalFlow/pull/627), watchdog in [#628](https://github.com/piuushhh-07/DentalFlow/pull/628) and owner guidance in [#629](https://github.com/piuushhh-07/DentalFlow/pull/629). Check each linked PR for current status.
