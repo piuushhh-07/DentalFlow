@@ -660,15 +660,33 @@ export default async function InsuranceClaimDetailPage({
         <section className="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <h2 className="font-semibold text-slate-900">Payment history</h2>
           {claim.payments.length ? (
-            <div className="mt-4 overflow-x-auto">
+            <div
+              role="region"
+              aria-label="Insurance claim payment history"
+              tabIndex={0}
+              className="mt-4 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700"
+            >
               <table className="w-full min-w-[620px] text-left text-sm">
+                <caption className="sr-only">
+                  Insurance claim payment history
+                </caption>
                 <thead className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
-                    <th className="px-3 py-2 font-medium">Source</th>
-                    <th className="px-3 py-2 font-medium">Amount</th>
-                    <th className="px-3 py-2 font-medium">Paid at</th>
-                    <th className="px-3 py-2 font-medium">Reference</th>
-                    <th className="px-3 py-2 font-medium">Recorded by</th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      Source
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      Amount
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      Paid at
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      Reference
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      Recorded by
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

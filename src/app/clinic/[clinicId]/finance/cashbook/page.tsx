@@ -351,8 +351,14 @@ export default async function CashbookPage({
               No day closes recorded yet.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div
+              role="region"
+              aria-label="Cashbook day closes"
+              tabIndex={0}
+              className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700"
+            >
               <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <caption className="sr-only">Cashbook day closes</caption>
                 <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <tr>
                     {[
@@ -364,7 +370,11 @@ export default async function CashbookPage({
                       "Card",
                       "Bank transfer",
                     ].map((item) => (
-                      <th key={item} className="whitespace-nowrap px-4 py-3">
+                      <th
+                        scope="col"
+                        key={item}
+                        className="whitespace-nowrap px-4 py-3"
+                      >
                         {item}
                       </th>
                     ))}
