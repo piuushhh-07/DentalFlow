@@ -53,3 +53,11 @@ files=("$root/out/"*.dump.gpg)
 [[ ${#files[@]} == 1 && $(stat -c %a "${files[0]}") == 600 ]]
 [[ $(gpg --batch --decrypt "${files[0]}" 2>/dev/null) == 'synthetic dump' ]]
 echo 'Staging snapshot safeguards passed.'
+
+schema='4; 2615 2200 SCHEMA - public pg_database_owner'
+acl='5; 0 0 ACL - SCHEMA public pg_database_owner'
+filter=scripts/staging-snapshot-restore-list.sh
+[[ $(printf '%s\n' "$schema" "$acl" | bash "$filter") == "$acl" ]]
+for invalid in "$acl" "$schema"$'\n'"$schema" "${schema% *} other_role"; do
+  if bash "$filter" <<< "$invalid" >/dev/null; then exit 1; fi
+done

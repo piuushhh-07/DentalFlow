@@ -74,8 +74,12 @@ The script pins the direct staging host, verifies TLS and requests read-only ses
 ```bash
 set -euo pipefail
 printf '%s  %s\n' "$TRUSTED_SHA256" "$ARCHIVE" | sha256sum --check -
-gpg --batch --decrypt "$ARCHIVE" | pg_restore --list >/dev/null
+umask 077
+review=$(mktemp -d)
+gpg --batch --decrypt "$ARCHIVE" | pg_restore --list > "$review/full.list"
+bash scripts/staging-snapshot-restore-list.sh < "$review/full.list" > "$review/restore.list"
+diff -u "$review/full.list" "$review/restore.list" || test "$?" = 1
 ```
 
-6. Restore only to a network-isolated disposable PostgreSQL 17 instance with reviewed extensions and role prerequisites, outbound mail and payment delivery disabled. Use pg_restore with exit-on-error, a single transaction and no cleanup against existing data. Preserve grants and policies. Compare row counts, migration names and digests, catalog fingerprints, role permissions, Auth references, bucket privacy and object counts against the frozen source. Test owner, revoked and foreign-tenant access. Rehearse fallback from the same backup and record elapsed time and the responsible operator.
+6. Restore only to a network-isolated disposable PostgreSQL 17 instance with reviewed extensions and role prerequisites, outbound mail and payment delivery disabled. Confirm the target contains only the standard public schema owned by pg_database_owner with default permissions and the required role prerequisites. Check that the list comparison excludes only its duplicate creation. Dropping that schema first can change authenticated access. Stop if ownership differs, the filter fails, or any grant is omitted. Use pg_restore with --use-list="$review/restore.list", --exit-on-error and --single-transaction against that isolated instance. Never use --clean. Remove the sensitive list files after review. Preserve grants and policies. Compare row counts, migration names and digests, catalog fingerprints, role permissions, Auth references, bucket privacy and object counts against the frozen source. Test owner, revoked and foreign-tenant access. Rehearse fallback from the same backup and record elapsed time and the responsible operator.
 7. Any failure or change to the source invalidates approval to proceed. Keep the encrypted copy under restricted retention, resolve the discrepancy and repeat the capture if needed. Require the reviewed change-control outcome and a passing strict preflight before dispatch. No production operation is covered.
