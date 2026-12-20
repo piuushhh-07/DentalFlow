@@ -42,3 +42,23 @@ Production owner signup remains closed while the policy catalogue is pending,
 even if the registration environment flag is enabled. A reviewed policy
 publication revision must update this code gate; isolated Preview testing
 continues to require its separate explicit signup configuration.
+
+## Domain and support email handoff
+
+These checks prepare for publication but do not authorize purchases,
+transfers, DNS changes, email sending or clinical onboarding.
+
+| Decision or check            | Required owner evidence                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contracting identity         | Reviewed actual entity name, operator address, grievance and support contact details                                                              |
+| Branded web domain           | Owner-controlled registrar account, chosen hostname, registrar renewal owner and budget                                                           |
+| Deployment mapping           | Review exact Vercel project, verify domain control and TLS, and retain the prior working hostname until separately approved cutover               |
+| Support and grievance mail   | Confirm owner-controlled mailbox, backup access, published support hours and case intake process                                                  |
+| Transactional mail           | Review configured sender and authentication (SPF, DKIM, DMARC), provider limits and bounce handling before sending                                |
+| Privacy-safe mail smoke      | Use a synthetic recipient and opaque reference, verify receipt and sender authentication, and record acknowledgement without real patient content |
+| Publication and registration | Qualified reviewer approval, approved effective date and version, versioned acceptance record and hosted readiness evidence                       |
+
+Record each result in the restricted operator review record and link
+sanitized evidence from the launch tracker. A Vercel project hostname,
+draft policy page or unverified email address is not evidence of branded
+domain control, mail delivery, legal approval or paid onboarding readiness.
