@@ -52,6 +52,11 @@ test("support queue prioritizes high-priority tickets while preserving oldest-fi
         orderBy: unknown;
         take: number;
         skip: number;
+        select: {
+          replies: {
+            where: { senderRole: string };
+          };
+        };
       }) => {
         assert.deepEqual(args.orderBy, [
           { priority: "desc" },
@@ -60,6 +65,9 @@ test("support queue prioritizes high-priority tickets while preserving oldest-fi
         ]);
         assert.equal(args.take, 51);
         assert.equal(args.skip, 0);
+        assert.deepEqual(args.select.replies.where, {
+          senderRole: "OPERATOR",
+        });
         return [];
       },
     },

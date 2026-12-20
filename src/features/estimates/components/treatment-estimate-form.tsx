@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { useFormState } from "react-dom";
 
 import {
@@ -93,11 +93,7 @@ export function TreatmentEstimateForm({
         : addDays(today, 30)
       : addDays(today, 30),
   );
-  const [previewTotals, setPreviewTotals] = useState<
-    ReturnType<typeof calculateTreatmentEstimateTotals> | undefined
-  >();
-
-  useEffect(() => {
+  const previewTotals = useMemo(() => {
     try {
       if (
         rows.some(
@@ -106,56 +102,23 @@ export function TreatmentEstimateForm({
             !line.quantity ||
             !/^\d{1,10}(?:\.\d{1,2})?$/.test(line.unitPrice),
         )
-      ) {
-        setPreviewTotals(undefined);
-        return;
-      }
-      setPreviewTotals(
-        calculateTreatmentEstimateTotals(
-          rows.map((line) => ({
-            quantity: Number(line.quantity),
-            unitPrice: line.unitPrice,
-          })),
-          discountAmount,
-          taxRate,
-        ),
+      )
+        return undefined;
+      return calculateTreatmentEstimateTotals(
+        rows.map((line) => ({
+          quantity: Number(line.quantity),
+          unitPrice: line.unitPrice,
+        })),
+        discountAmount,
+        taxRate,
       );
     } catch {
-      setPreviewTotals(undefined);
+      return undefined;
     }
   }, [discountAmount, rows, taxRate]);
 
-  function updatePreview(
-    nextRows: EstimateProcedureRow[],
-    nextDiscount: string,
-    nextTaxRate: string,
-  ) {
+  function updatePreview(nextRows: EstimateProcedureRow[]) {
     setRows(nextRows);
-    try {
-      if (
-        nextRows.some(
-          (line) =>
-            !line.description.trim() ||
-            !line.quantity ||
-            !/^\d{1,10}(?:\.\d{1,2})?$/.test(line.unitPrice),
-        )
-      ) {
-        setPreviewTotals(undefined);
-        return;
-      }
-      setPreviewTotals(
-        calculateTreatmentEstimateTotals(
-          nextRows.map((line) => ({
-            quantity: Number(line.quantity),
-            unitPrice: line.unitPrice,
-          })),
-          nextDiscount,
-          nextTaxRate,
-        ),
-      );
-    } catch {
-      setPreviewTotals(undefined);
-    }
   }
 
   return (
@@ -250,9 +213,7 @@ export function TreatmentEstimateForm({
           <EstimateProcedureRows
             catalogue={catalogue}
             initialRows={initialRows}
-            onChange={(nextRows) =>
-              updatePreview(nextRows, discountAmount, taxRate)
-            }
+            onChange={(nextRows) => updatePreview(nextRows)}
           />
         </section>
 
@@ -270,7 +231,6 @@ export function TreatmentEstimateForm({
                 onChange={(event) => {
                   const value = event.currentTarget.value;
                   setDiscountAmount(value);
-                  updatePreview(rows, value, taxRate);
                 }}
                 required
                 value={discountAmount}
@@ -285,7 +245,6 @@ export function TreatmentEstimateForm({
                 onChange={(event) => {
                   const value = event.currentTarget.value;
                   setTaxRate(value);
-                  updatePreview(rows, discountAmount, value);
                 }}
                 required
                 value={taxRate}

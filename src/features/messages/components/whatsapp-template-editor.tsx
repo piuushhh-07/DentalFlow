@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useFormState } from "react-dom";
 
 import {
@@ -36,12 +36,12 @@ export function WhatsAppTemplateEditor({
   );
   const [content, setContent] = useState(initialContent);
 
-  useEffect(() => {
-    if (state.resetToDefault) setContent(DEFAULT_WHATSAPP_TEMPLATE);
-  }, [state.resetToDefault]);
+  const effectiveContent = state.resetToDefault
+    ? DEFAULT_WHATSAPP_TEMPLATE
+    : content;
 
   const preview = previewValues
-    ? renderMessageTemplate(content, previewValues)
+    ? renderMessageTemplate(effectiveContent, previewValues)
     : null;
 
   return (
@@ -57,7 +57,7 @@ export function WhatsAppTemplateEditor({
           name="content"
           onChange={(event) => setContent(event.target.value)}
           required
-          value={content}
+          value={effectiveContent}
         />
       </label>
       <p className="text-xs text-slate-500">

@@ -161,10 +161,6 @@ export function DemoClinicalWorkflow({
     };
   }, [printRequest]);
 
-  useEffect(() => {
-    if (!planId && plans[0]) setPlanId(plans[0].id);
-  }, [planId, plans]);
-
   function saveClinicalRecord(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextRecord = {
