@@ -392,6 +392,62 @@ test("cadence transport uses a fixed read-only endpoint and fails closed", async
   );
 });
 
+test("cadence retries only bounded transient GitHub inventory failures", async () => {
+  let calls = 0;
+  const healthy = await checkMonitorCadence({
+    token: "synthetic",
+    now: Date.parse("2026-12-17T10:00:00Z"),
+    retryDelayMs: 0,
+    fetchImpl: async () => {
+      calls++;
+      if (calls === 1) return { ok: false, status: 503 };
+      if (calls === 2) throw new Error("synthetic private transport detail");
+      return Response.json({
+        workflow_runs: [
+          {
+            event: "schedule",
+            head_branch: "master",
+            status: "completed",
+            conclusion: "success",
+            created_at: "2026-12-17T09:40:00Z",
+          },
+        ],
+      });
+    },
+  });
+  assert.equal(healthy, "healthy");
+  assert.equal(calls, 3);
+
+  calls = 0;
+  const definitive = await checkMonitorCadence({
+    token: "synthetic",
+    maxAttempts: 3,
+    retryDelayMs: 0,
+    fetchImpl: async () => {
+      calls++;
+      return { ok: false, status: 404 };
+    },
+  });
+  assert.equal(definitive, "unavailable");
+  assert.equal(calls, 1);
+
+  for (const invalid of [
+    { maxAttempts: 0 },
+    { maxAttempts: 6 },
+    { retryDelayMs: -1 },
+    { retryDelayMs: 5001 },
+  ]) {
+    assert.equal(
+      await checkMonitorCadence({
+        token: "synthetic",
+        fetchImpl: async () => Response.json({ workflow_runs: [] }),
+        ...invalid,
+      }),
+      "unavailable",
+    );
+  }
+});
+
 test("cadence detects a stalled newer run despite a recent successful result", () => {
   const now = Date.parse("2026-12-17T10:00:00Z");
   const success = {
