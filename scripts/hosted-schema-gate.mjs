@@ -260,6 +260,14 @@ async function runMigrationGate({
     if (
       !targetMatches ||
       !["postgres:", "postgresql:"].includes(url.protocol) ||
+      !url.password ||
+      // The verification client strips SSL parameters and validates TLS, but
+      // Prisma Migrate uses the original URL after preflight. Reject explicit
+      // downgrade/insecure modes before approving any migration inventory.
+      (url.searchParams.has("sslmode") &&
+        !["require", "verify-ca", "verify-full"].includes(
+          url.searchParams.get("sslmode"),
+        )) ||
       url.port !== "5432" ||
       url.pathname !== "/postgres" ||
       url.hash !== "" ||
