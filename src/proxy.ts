@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { shouldRedirectVerifiedAccountEntry } from "@/features/auth/lib/auth-entry";
 import { isExpectedUnauthenticatedAuthError } from "@/features/auth/lib/auth-session";
 import { isLocalDemoEnabled } from "@/features/demo/lib/demo-mode";
 import { platformAdminIds } from "@/features/platform-admin/lib/authorization";
@@ -134,6 +135,14 @@ export async function proxy(request: NextRequest) {
   }
   const isLoginPage = pathname === "/login" || pathname === "/register";
 
+  // Do not redirect a user away from sign-in based solely on stale or
+  // anonymous claims. The protected loader may reject that identity and
+  // otherwise send the user back here indefinitely.
+  const redirectAccountEntry =
+    isLoginPage && !error && hasVerifiedSession
+      ? await shouldRedirectVerifiedAccountEntry(() => supabase.auth.getUser())
+      : false;
+
   const destination = request.nextUrl.clone();
   destination.search = "";
   if (error && !isLoginPage) {
@@ -141,7 +150,7 @@ export async function proxy(request: NextRequest) {
     destination.searchParams.set("error", "verification");
   } else if (!hasVerifiedSession && !isLoginPage) {
     destination.pathname = login;
-  } else if (hasVerifiedSession && isLoginPage) {
+  } else if (redirectAccountEntry) {
     destination.pathname = "/";
   } else {
     return response;
