@@ -1,5 +1,16 @@
 import { AuthApiError, AuthError, type User } from "@supabase/supabase-js";
 
+// Only a Supabase-verified non-anonymous email identity can enter a private
+// workspace or activate an invitation. Provider configuration alone is not
+// an authorization boundary.
+export function confirmedEmailIdentity(
+  user: User | null,
+): user is User & { email: string } {
+  if (!user || user.is_anonymous === true || !user.email?.trim()) return false;
+  const confirmedAt = Date.parse(user.email_confirmed_at ?? "");
+  return Number.isFinite(confirmedAt) && confirmedAt <= Date.now();
+}
+
 type LoginRejection = "credentials" | "unconfirmed" | "unavailable";
 export type SignInFailureCode = LoginRejection | "rate-limited";
 
@@ -42,7 +53,7 @@ export async function completeVerifiedCallback(
   const persistVerifiedUser = async () => {
     const { data, error } = await verify();
     const user = data.user;
-    if (error || !user?.email || !user.email_confirmed_at) {
+    if (error || !confirmedEmailIdentity(user)) {
       throw error ?? new Error("Callback did not verify a confirmed user.");
     }
     stage = "database";
@@ -57,7 +68,7 @@ export function classifySignInResult(
   error: unknown,
 ): "success" | SignInFailureCode {
   if (!error && user) {
-    return "success";
+    return confirmedEmailIdentity(user) ? "success" : "unconfirmed";
   }
 
   const isRateLimited =
@@ -196,8 +207,17 @@ export function getSafeDatabaseErrorMetadata(error: unknown) {
   );
 
   return {
-    name: error instanceof Error ? error.name : "UnknownError",
-    code: typeof candidate.code === "string" ? candidate.code : "none",
+    name:
+      error instanceof TypeError
+        ? "TypeError"
+        : error instanceof Error
+          ? "Error"
+          : "UnknownError",
+    code:
+      typeof candidate.code === "string" &&
+      /^(?:P\d{4}|[0-9A-Z]{5})$/.test(candidate.code)
+        ? candidate.code
+        : "none",
     target,
     ...adapterDetails,
   };
