@@ -4,7 +4,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { WorkspaceHeader } from "@/components/layout/workspace-header";
-import { AppNavigation } from "@/components/layout/app-navigation";
+import {
+  AppNavigation,
+  type NavigationSection,
+} from "@/components/layout/app-navigation";
 import { signOut } from "@/features/auth/sign-out-action";
 import { notificationCentreEnabled } from "@/features/notifications/lib/notification-centre";
 import { readClinicSubscriptionAccess } from "@/features/billing/lib/subscription-access";
@@ -15,27 +18,7 @@ type AppShellProps = Readonly<{
   children: React.ReactNode;
   clinicId: string;
   allowUnpaid?: boolean;
-  activeSection?:
-    | "dashboard"
-    | "appointments"
-    | "patients"
-    | "leads"
-    | "treatments"
-    | "billing"
-    | "recalls"
-    | "templates"
-    | "reports"
-    | "insurance"
-    | "inventory"
-    | "lab"
-    | "sterilisation"
-    | "equipment"
-    | "expenses"
-    | "finance"
-    | "team"
-    | "leave"
-    | "branches"
-    | "support";
+  activeSection?: NavigationSection;
 }>;
 
 export async function AppShell({
@@ -116,7 +99,7 @@ export async function AppShell({
         </main>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 overflow-x-auto border-t border-slate-200 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 backdrop-blur lg:hidden print:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 backdrop-blur lg:hidden print:hidden">
         <AppNavigation
           clinicId={clinicId}
           activeSection={activeSection}
