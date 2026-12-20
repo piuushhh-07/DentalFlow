@@ -7,8 +7,11 @@ import {
   verifyEvidenceCaptureCount,
   verifyChargePeriod,
   verifyProviderCapturedCharge,
+  verifyProcessedAuthorization,
   verifyProcessedCancellation,
+  verifyProcessedCharge,
   verifyTrialCancellation,
+  verifyTrialSchedule,
 } from "./staging-charge-evidence";
 
 test("only an immediate, matching, unpaid trial cancellation counts", () => {
@@ -287,6 +290,161 @@ test("cancellation evidence requires one matching processed event before the fee
   ]) {
     assert.throws(() =>
       verifyProcessedCancellation([{ ...event, ...change }], expected),
+    );
+  }
+});
+
+test("all evidence phases require a scheduled seven-day trial and signed authorization record", () => {
+  const deadline = Date.parse("2026-12-20T10:15:00Z");
+  const firstChargeAt = deadline + 7 * 86_400_000;
+  const consent = { checkoutExpiresAt: deadline, firstChargeAt };
+  const local = {
+    status: "ACTIVE",
+    providerSubscriptionId: "sub_fixture",
+    providerCheckoutAttemptedAt: new Date(deadline - 15 * 60_000),
+    checkoutExpiresAt: new Date(deadline),
+    trialStartedAt: new Date(deadline - 60_000),
+    trialEndsAt: new Date(firstChargeAt),
+  };
+  const planId = "plan_fixture";
+  const event = {
+    eventType: "subscription.authenticated",
+    status: "PROCESSED",
+    attemptCount: 1,
+    eventCreatedAt: new Date(deadline - 60_000),
+    receivedAt: new Date(deadline - 58_000),
+    processedAt: new Date(deadline - 57_000),
+    processingStartedAt: null,
+    payload: {
+      eventType: "subscription.authenticated",
+      subscription: { id: "sub_fixture", planId, status: "authenticated" },
+    },
+  };
+  verifyTrialSchedule(local, consent);
+  verifyProcessedAuthorization([event], local, planId);
+  assert.throws(() =>
+    verifyTrialSchedule(local, {
+      ...consent,
+      firstChargeAt: firstChargeAt + 1000,
+    }),
+  );
+  for (const change of [
+    { checkoutExpiresAt: null },
+    { trialStartedAt: new Date(deadline + 1000) },
+    { trialStartedAt: new Date(deadline - 16 * 60_000) },
+    { providerCheckoutAttemptedAt: null },
+    { providerSubscriptionId: null },
+    { trialEndsAt: new Date(firstChargeAt + 1000) },
+  ]) {
+    assert.throws(() => verifyTrialSchedule({ ...local, ...change }, consent));
+  }
+  for (const events of [
+    [],
+    [event, event],
+    [{ ...event, status: "FAILED" }],
+    [{ ...event, attemptCount: 0 }],
+    [{ ...event, processedAt: null }],
+    [{ ...event, processingStartedAt: local.trialStartedAt }],
+    [{ ...event, eventCreatedAt: new Date(deadline + 1) }],
+    [{ ...event, eventCreatedAt: new Date(deadline - 16 * 60_000) }],
+    [
+      {
+        ...event,
+        payload: {
+          ...event.payload,
+          subscription: { ...event.payload.subscription, id: "sub_other" },
+        },
+      },
+    ],
+    [
+      {
+        ...event,
+        payload: {
+          ...event.payload,
+          subscription: { ...event.payload.subscription, planId: "plan_other" },
+        },
+      },
+    ],
+    [
+      {
+        ...event,
+        payload: {
+          ...event.payload,
+          subscription: { ...event.payload.subscription, status: "created" },
+        },
+      },
+    ],
+  ]) {
+    assert.throws(() => verifyProcessedAuthorization(events, local, planId));
+  }
+});
+
+test("charge evidence rejects duplicate, early, unprocessed and mismatched records", () => {
+  const start = Date.parse("2026-12-27T10:15:00Z");
+  const end = Date.parse("2027-01-27T10:15:00Z");
+  const expected = { id: "sub_fixture", planId: "plan_fixture" };
+  const receipt = {
+    providerPaymentId: "pay_fixture",
+    providerInvoiceId: "inv_fixture",
+    amountMinor: 49900,
+    currency: "INR",
+  };
+  const event = {
+    eventType: "subscription.charged",
+    status: "PROCESSED",
+    attemptCount: 1,
+    eventCreatedAt: new Date(start),
+    receivedAt: new Date(start + 1000),
+    processedAt: new Date(start + 2000),
+    processingStartedAt: null,
+    payload: {
+      eventType: "subscription.charged",
+      subscription: {
+        ...expected,
+        currentStart: new Date(start).toISOString(),
+        currentEnd: new Date(end).toISOString(),
+      },
+      payment: {
+        id: receipt.providerPaymentId,
+        invoiceId: receipt.providerInvoiceId,
+        status: "captured",
+        amount: receipt.amountMinor,
+        currency: receipt.currency,
+      },
+    },
+  };
+  assert.deepEqual(verifyProcessedCharge([event], expected, receipt, start), {
+    start,
+    end,
+  });
+  for (const events of [
+    [],
+    [event, event],
+    [{ ...event, eventType: "subscription.activated" }],
+    [
+      {
+        ...event,
+        payload: { ...event.payload, eventType: "subscription.activated" },
+      },
+    ],
+    [{ ...event, status: "PROCESSING" }],
+    [{ ...event, eventCreatedAt: new Date(start - 1) }],
+    [{ ...event, attemptCount: 0 }],
+    [{ ...event, processedAt: null }],
+    [{ ...event, processedAt: new Date(start - 1000) }],
+    [{ ...event, processingStartedAt: new Date(start) }],
+    [
+      {
+        ...event,
+        payload: {
+          ...event.payload,
+          payment: { ...event.payload.payment, amount: 99900 },
+        },
+      },
+    ],
+  ]) {
+    assert.throws(() =>
+      verifyProcessedCharge(events, expected, receipt, start),
     );
   }
 });

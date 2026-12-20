@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "../src/features/billing/lib/billing-commercial-plans";
+import {
+  TRIAL_DURATION,
+  isTrialAuthorizationTime,
+} from "../src/features/billing/lib/trial-window";
 import { compareProviderPayment } from "../src/features/platform-admin/lib/provider-payment-check";
 
 export function verifyTrialCancellation(
@@ -36,17 +40,81 @@ export function verifyTrialCancellation(
   );
 }
 
+type ProcessedEvent = {
+  eventType: string;
+  status: string;
+  attemptCount: number;
+  eventCreatedAt: Date;
+  receivedAt: Date;
+  processedAt: Date | null;
+  processingStartedAt: Date | null;
+  payload: unknown;
+};
+
+function verifyProcessedEvent(event: ProcessedEvent, eventType: string) {
+  assert.equal(event.eventType, eventType);
+  assert.equal(event.status, "PROCESSED");
+  assert.ok(Number.isSafeInteger(event.attemptCount) && event.attemptCount > 0);
+  assert.equal(event.processingStartedAt, null);
+  assert.ok(event.processedAt && event.processedAt >= event.receivedAt);
+  assert.ok(event.processedAt >= event.eventCreatedAt);
+}
+
+type ScheduledTrial = {
+  status: string;
+  providerSubscriptionId: string | null;
+  providerCheckoutAttemptedAt: Date | null;
+  checkoutExpiresAt: Date | null;
+  trialStartedAt: Date | null;
+  trialEndsAt: Date | null;
+};
+
+export function verifyTrialSchedule(
+  local: ScheduledTrial,
+  consent: { checkoutExpiresAt: number; firstChargeAt: number },
+) {
+  assert.equal(local.checkoutExpiresAt?.getTime(), consent.checkoutExpiresAt);
+  assert.equal(local.trialEndsAt?.getTime(), consent.firstChargeAt);
+  assert.equal(
+    consent.firstChargeAt - consent.checkoutExpiresAt,
+    TRIAL_DURATION,
+  );
+  assert.ok(
+    local.trialStartedAt &&
+      isTrialAuthorizationTime(local, local.trialStartedAt),
+    "Trial activation is outside the reviewed checkout window",
+  );
+}
+
+export function verifyProcessedAuthorization(
+  events: readonly ProcessedEvent[],
+  local: ScheduledTrial,
+  planId: string,
+) {
+  assert.equal(events.length, 1, "Expected one processed authorization event");
+  const event = events[0];
+  verifyProcessedEvent(event, "subscription.authenticated");
+  assert.ok(
+    isTrialAuthorizationTime(local, event.eventCreatedAt),
+    "Authorization event is outside the reviewed checkout window",
+  );
+  assert.ok(
+    z
+      .object({
+        eventType: z.literal("subscription.authenticated"),
+        subscription: z.object({
+          id: z.literal(local.providerSubscriptionId),
+          planId: z.literal(planId),
+          status: z.literal("authenticated"),
+        }),
+      })
+      .safeParse(event.payload).success,
+    "Authorization event does not match the reviewed mandate",
+  );
+}
+
 export function verifyProcessedCancellation(
-  events: ReadonlyArray<{
-    eventType: string;
-    status: string;
-    attemptCount: number;
-    eventCreatedAt: Date;
-    receivedAt: Date;
-    processedAt: Date | null;
-    processingStartedAt: Date | null;
-    payload: unknown;
-  }>,
+  events: readonly ProcessedEvent[],
   expected: {
     providerId: string;
     planId: string;
@@ -56,14 +124,9 @@ export function verifyProcessedCancellation(
 ) {
   assert.equal(events.length, 1, "Expected one processed cancellation event");
   const event = events[0];
-  assert.equal(event.eventType, "subscription.cancelled");
-  assert.equal(event.status, "PROCESSED");
-  assert.ok(Number.isSafeInteger(event.attemptCount) && event.attemptCount > 0);
-  assert.equal(event.processingStartedAt, null);
+  verifyProcessedEvent(event, "subscription.cancelled");
   assert.ok(+event.eventCreatedAt >= +expected.trialStartedAt);
   assert.ok(+event.eventCreatedAt < expected.firstChargeAt);
-  assert.ok(event.processedAt && event.processedAt >= event.receivedAt);
-  assert.ok(event.processedAt >= event.eventCreatedAt);
   assert.ok(
     z
       .object({
@@ -113,6 +176,33 @@ export function matchesCapturedCharge(
     payment.currency === receipt.currency &&
     payment.invoiceId === receipt.providerInvoiceId
   );
+}
+
+export function verifyProcessedCharge(
+  events: readonly ProcessedEvent[],
+  expected: { id: string; planId: string },
+  receipt: ChargeReceipt,
+  expectedStart: number,
+) {
+  assert.equal(
+    events.length,
+    1,
+    "Expected one matching processed charge webhook",
+  );
+  const event = events[0];
+  verifyProcessedEvent(event, "subscription.charged");
+  assert.ok(
+    +event.eventCreatedAt >= expectedStart,
+    "Charge event precedes the scheduled period",
+  );
+  assert.ok(
+    z
+      .object({ eventType: z.literal("subscription.charged") })
+      .safeParse(event.payload).success &&
+      matchesCapturedCharge(event.payload, expected, receipt),
+    "Processed charge does not match the provider receipt",
+  );
+  return verifyChargePeriod(event.payload, expectedStart);
 }
 
 // Reuse the same provider comparison as the operator reconciliation report.

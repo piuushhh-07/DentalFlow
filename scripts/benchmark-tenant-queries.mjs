@@ -2,6 +2,13 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
 import { Pool } from "pg";
+import {
+  CAPACITY_POOL_MAX,
+  CAPACITY_STAGES,
+  CAPACITY_WORKERS,
+  capacityRequestCount,
+  capacityTenantPair,
+} from "./synthetic-tenancy-capacity.mjs";
 
 // Fixed disposable target. Never read DATABASE_URL or hosted credentials.
 const pool = new Pool({
@@ -11,11 +18,10 @@ const pool = new Pool({
   user: "capacity_fixture",
   password: "capacity_fixture_only",
   ssl: false,
-  max: 4,
+  max: CAPACITY_POOL_MAX,
   connectionTimeoutMillis: 5000,
   statement_timeout: 5000,
 });
-const stages = [10, 100, 1000, 10000];
 const percentile = (values, fraction) =>
   [...values].sort((a, b) => a - b)[Math.ceil(values.length * fraction) - 1];
 const p95 = (values) => percentile(values, 0.95);
@@ -124,16 +130,17 @@ async function benchmark(clinicCount) {
   const latencies = [];
   const waits = [];
   const errors = [];
-  const requestCount = Math.max(128, clinicCount);
+  const requestCount = capacityRequestCount(clinicCount);
   const visited = new Set();
   let next = 0;
   async function worker() {
     for (;;) {
       const index = next++;
       if (index >= requestCount) return;
-      const clinic = clinics[(index * 7919) % clinicCount];
+      const pair = capacityTenantPair(clinicCount, index);
+      const clinic = clinics[pair.tenant];
       visited.add(clinic.id);
-      const other = clinics[(((index * 7919) % clinicCount) + 1) % clinicCount];
+      const other = clinics[pair.foreign];
       const started = performance.now();
       let client;
       try {
@@ -167,12 +174,12 @@ async function benchmark(clinicCount) {
     }
   }
   const stageStarted = performance.now();
-  await Promise.all(Array.from({ length: 8 }, () => worker()));
+  await Promise.all(Array.from({ length: CAPACITY_WORKERS }, () => worker()));
   const durationMs = performance.now() - stageStarted;
   const report = {
     clinics: clinicCount,
-    concurrency: 8,
-    poolMax: 4,
+    concurrency: CAPACITY_WORKERS,
+    poolMax: CAPACITY_POOL_MAX,
     completed: latencies.length,
     uniqueClinicsExercised: visited.size,
     errors: errors.length,
@@ -230,7 +237,7 @@ try {
   );
   await pool.query(schema);
   let previous = 0;
-  for (const count of stages) {
+  for (const count of CAPACITY_STAGES) {
     // Bound fixture inserts independently of measured query latency.
     for (let from = previous + 1; from <= count; from += 250) {
       await seed(from, Math.min(from + 249, count));

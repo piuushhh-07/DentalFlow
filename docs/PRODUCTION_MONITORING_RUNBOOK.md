@@ -255,3 +255,52 @@ The project owner accepted the incident lead role for this exercise at approxima
 - Check concurrent synthetic sign-in against the earlier profile persistence `P2002` case.
 
 Keep [issue #326](https://github.com/piuushhh-07/DentalFlow/issues/326) open for scheduled coverage, dependency signals, escalation, support intake and recovery verification.
+
+## 8. Independent host heartbeat — installable, not yet configured
+
+On an owner-approved, separately managed Linux host with Node 24, install
+the reviewed `production-health-monitor.mjs` and
+`independent-health-heartbeat.mjs` together under a read-only directory
+such as `/opt/dentalflow`. Run them as a dedicated unprivileged monitor
+user. Provision a private writable heartbeat directory for that user
+(for example, `/var/lib/dentalflow-monitor` with mode 0700). Do not use a
+directory shared with application users or backups.
+
+Example entries for the dedicated user's crontab:
+
+```cron
+*/5 * * * * PRODUCTION_BASE_URL=https://dental-flow-brown.vercel.app DENTALFLOW_HEARTBEAT_FILE=/var/lib/dentalflow-monitor/success.json /usr/bin/timeout 30s /usr/bin/node /opt/dentalflow/independent-health-heartbeat.mjs probe
+2-57/5 * * * * DENTALFLOW_HEARTBEAT_FILE=/var/lib/dentalflow-monitor/success.json /usr/bin/timeout 5s /usr/bin/node /opt/dentalflow/independent-health-heartbeat.mjs watch
+```
+
+Verify the executable paths and set up exit-status escalation with the
+approved supervisor; cron alone does not supply an acknowledged alert
+route. The probe performs only two public GET requests to its fixed
+reviewed production origin. It writes an atomic, private success
+timestamp only after both health contracts pass. It exits unsuccessfully
+on a failed probe or failed marker write. The separate watch command
+exits unsuccessfully if the marker is absent, invalid, future-dated or
+older than ten minutes. The marker is local operational metadata only.
+
+Before enabling standby or claiming coverage, verify each of these cases
+in a private test directory using an isolated synthetic probe:
+
+- Both contracts succeed; watch returns healthy.
+- One contract fails; probe returns failure and the earlier marker is
+  unchanged.
+- The marker becomes stale or is unavailable; watch returns failure.
+- The owner and backup responder acknowledge both failure and missing
+  heartbeat notifications, with timestamps and the associated check.
+- A separately managed supervisor notices loss of the monitor host
+  itself (the two local cron entries cannot detect their own host outage).
+
+Keep the GitHub cadence safeguard active. This implementation is an
+installable independent check relative to GitHub scheduling; without a
+stable external host, off-host supervision and acknowledged delivery, it
+does not close the monitoring gate or establish a service-level
+commitment. Do not enable production mutations, synthetic payments or
+patient-data access from the monitor.
+
+The repository unit tests exercise failure, stale and invalid markers in a
+temporary directory with synthetic probes. No external host has been
+provisioned and no new production setting has been changed.

@@ -95,7 +95,7 @@ export function expectedMigrationChecksums() {
 
 async function readHostedSchemaState(
   environment,
-  { ledgerOnly = false, staging = false } = {},
+  { ledgerOnly = false, staging = false, snapshotStorage = false } = {},
 ) {
   if (!environment.DATABASE_URL) throw new Error("Missing runtime database.");
   const url = new URL(environment.DATABASE_URL);
@@ -118,7 +118,8 @@ async function readHostedSchemaState(
       FROM public._prisma_migrations
     `);
     const evidence = staging ? await readStagingEvidence(client) : undefined;
-    if (ledgerOnly && staging) {
+    let snapshotStorageReady;
+    if (snapshotStorage) {
       // The approved snapshot contains Storage metadata only.
       const storage = await client.query(`
         SELECT NOT EXISTS (SELECT FROM storage.objects)
@@ -126,11 +127,11 @@ async function readHostedSchemaState(
           AND EXISTS (SELECT FROM storage.buckets
             WHERE id = 'dentalflow-insurance-private' AND public IS FALSE) AS ready
       `);
-      if (storage.rows[0]?.ready !== true) throw new Error();
+      snapshotStorageReady = storage.rows[0]?.ready === true;
     }
     if (ledgerOnly) {
       await client.query("ROLLBACK");
-      return { evidence, rows: ledger.rows };
+      return { evidence, rows: ledger.rows, snapshotStorageReady };
     }
     const schema = await client.query(`
       SELECT
@@ -190,6 +191,7 @@ async function readHostedSchemaState(
       evidence,
       rows: ledger.rows,
       available: schema.rows[0]?.available,
+      snapshotStorageReady,
     };
   } finally {
     await client.end().catch(() => {});
@@ -276,6 +278,7 @@ async function runMigrationGate({
     state = await readState(environment, {
       ledgerOnly: phase === "preflight",
       staging,
+      snapshotStorage: staging,
     });
     const expected = readExpected();
     report = staging
@@ -295,6 +298,7 @@ async function runMigrationGate({
 
   if (
     report.status === "blocked" ||
+    (target === "staging" && state.snapshotStorageReady !== true) ||
     (phase === "postflight" &&
       (report.status !== "current" || state.available !== true))
   ) {

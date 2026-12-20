@@ -75,6 +75,7 @@ const rollback = [
 function fixture(phase) {
   return {
     available: true,
+    snapshotStorageReady: true,
     rows: [...completed.slice(0, phase === "preflight" ? 70 : 80), ...rollback],
     evidence: {
       catalogue: pins[phase].catalogue,
@@ -363,7 +364,11 @@ test("staging preflight rejects production and inconsistent migration history", 
     runStagingMigrationGate({
       phase,
       environment: { DATABASE_URL: url, DIRECT_URL: url },
-      readState: async () => state,
+      readState: async (_env, options) => {
+        assert.equal(options.snapshotStorage, true);
+        assert.equal(options.ledgerOnly, phase === "preflight");
+        return state;
+      },
       readExpected: () => repository,
     });
   assert.deepEqual(await run("preflight", fixture("preflight")), {
@@ -382,6 +387,16 @@ test("staging preflight rejects production and inconsistent migration history", 
     run("postflight", { ...staged, available: false }),
     /blocked an inconsistent schema or ledger/,
   );
+  // The metadata-only staging backup cannot cover a newly created object
+  // or a changed bucket. Reject either before and after migration writes.
+  for (const phase of ["preflight", "postflight"]) {
+    for (const snapshotStorageReady of [false, undefined]) {
+      await assert.rejects(
+        run(phase, { ...fixture(phase), snapshotStorageReady }),
+        /blocked an inconsistent schema or ledger/,
+      );
+    }
+  }
 });
 
 test("staging deploy requires preflight before migration writes", () => {
@@ -401,7 +416,10 @@ test("staging receiver production deployments may connect only to staging", asyn
   assert.equal(
     await runHostedSchemaGate({
       environment: receiver,
-      readState: async () => staged,
+      readState: async (_env, options) => {
+        assert.equal(options.snapshotStorage, undefined);
+        return { ...staged, snapshotStorageReady: false };
+      },
       readExpected: () => repository,
     }),
     "ready",

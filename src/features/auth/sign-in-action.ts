@@ -107,6 +107,19 @@ export async function signIn(formData: FormData) {
       getSafeAuthErrorMetadata(authResult.error),
     );
 
+    // Even if a provider unexpectedly issues a session for an unverified
+    // identity, never retain it or persist a profile from it.
+    if (authResult.data.session) {
+      try {
+        const { error } = await supabase.auth.signOut({ scope: "local" });
+        if (error) throw error;
+      } catch (error) {
+        console.error(
+          "Rejected sign-in session cleanup failed",
+          getSafeAuthErrorMetadata(error),
+        );
+      }
+    }
     const failure = signInOutcome === "success" ? "unavailable" : signInOutcome;
     redirect(`/login?error=${failure}`);
   }
@@ -166,7 +179,6 @@ export async function signIn(formData: FormData) {
       });
       throw new Error(
         "Your sign-in succeeded, but clinic invitation access could not be activated. Contact the clinic owner.",
-        { cause: error },
       );
     }
   }

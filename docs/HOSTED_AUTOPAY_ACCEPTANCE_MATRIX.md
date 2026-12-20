@@ -17,11 +17,16 @@ the specific approval required in the commercial launch gates.
 The **Guarded Staging AutoPay Charge Evidence** workflow accepts the exact
 plan code and phase. Configure the existing protected synthetic owner
 reference for the approved fixture. A run for a different plan fails.
+Every phase requires the original seven-day schedule and a matching processed
+`subscription.authenticated` event; a provider lookup alone does not count.
 Cancellation requires no successful payments and a confirmed immediate
 provider cancellation before the first charge. First capture requires
 exactly one successful payment; renewal requires at least two distinct
 successful payments. Both charged phases reconcile provider captures,
-processed webhooks, local entitlement dates and provider billing periods.
+processed webhooks, local entitlement dates and provider billing periods. Each capture requires a
+matching processed event with a cleared lease and valid processing timestamps.
+Duplicate or ambiguous processed events fail the evidence check and require
+review; they are not counted as multiple completed captures.
 
 For every completed cell, link the reviewed workflow run and provider
 dashboard evidence, and record the fixture's non-sensitive reference

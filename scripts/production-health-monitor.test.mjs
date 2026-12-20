@@ -507,3 +507,72 @@ test("malformed scheduled status cannot be masked by an earlier success", () => 
     );
   }
 });
+
+test("independent heartbeat detects missed, corrupt and future success records", async () => {
+  const { classifyHeartbeat } =
+    await import("./independent-health-heartbeat.mjs");
+  const now = Date.parse("2026-12-20T10:00:00Z");
+  const marker = { version: 1, completedAt: now - 10 * 60_000 };
+  assert.equal(classifyHeartbeat(marker, now), "healthy");
+  assert.equal(
+    classifyHeartbeat({ ...marker, completedAt: marker.completedAt - 1 }, now),
+    "stale",
+  );
+  for (const invalid of [
+    null,
+    {},
+    { ...marker, version: 0 },
+    { ...marker, completedAt: now + 1 },
+    { ...marker, completedAt: "2026-12-20" },
+    { ...marker, unknown: true },
+  ]) {
+    assert.equal(classifyHeartbeat(invalid, now), "invalid");
+  }
+});
+
+test("independent watch fails closed and only complete successful probes refresh its private marker", async () => {
+  const { mkdtemp, readFile, rm, writeFile, symlink } =
+    await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { inspectHealthHeartbeat, recordHealthHeartbeat } =
+    await import("./independent-health-heartbeat.mjs");
+  const dir = await mkdtemp(join(tmpdir(), "dentalflow-heartbeat-"));
+  const path = join(dir, "success.json");
+  const now = Date.parse("2026-12-20T10:00:00Z");
+  try {
+    assert.equal(await inspectHealthHeartbeat({ path, now }), "missing");
+    await recordHealthHeartbeat({
+      path,
+      probe: async () => {},
+      clock: () => now,
+    });
+    const before = await readFile(path, "utf8");
+    assert.equal(await inspectHealthHeartbeat({ path, now }), "healthy");
+
+    await assert.rejects(
+      recordHealthHeartbeat({
+        path,
+        probe: async () => {
+          throw new Error("synthetic readiness failure");
+        },
+        clock: () => now + 60_000,
+      }),
+    );
+    assert.equal(await readFile(path, "utf8"), before);
+    assert.equal(
+      await inspectHealthHeartbeat({ path, now: now + 11 * 60_000 }),
+      "stale",
+    );
+    await writeFile(path, "partial-json");
+    assert.equal(await inspectHealthHeartbeat({ path, now }), "invalid");
+    await writeFile(path, "x".repeat(129));
+    assert.equal(await inspectHealthHeartbeat({ path, now }), "invalid");
+
+    const link = join(dir, "symlink.json");
+    await symlink(path, link);
+    assert.equal(await inspectHealthHeartbeat({ path: link, now }), "invalid");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

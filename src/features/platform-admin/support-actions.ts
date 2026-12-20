@@ -7,7 +7,10 @@ import { prisma } from "@/lib/db/prisma";
 import { matchesSupportReply } from "@/features/support/lib/reply-idempotency";
 
 import { requirePlatformAdmin } from "./lib/server-auth";
-import { supportOperatorIds } from "./lib/support-queue";
+import {
+  supportOperatorIds,
+  supportTicketResultHref,
+} from "./lib/support-queue";
 import {
   supportTransitionInput,
   transitionSupportTicket,
@@ -27,8 +30,7 @@ export async function updateSupportTicketStatus(formData: FormData) {
     fromStatus: formData.get("fromStatus"),
     toStatus: formData.get("toStatus"),
   });
-  const base = "/platform-admin/support?status=ALL&result=";
-  if (!parsed.success) redirect(base + "invalid");
+  if (!parsed.success) redirect(supportTicketResultHref("", "invalid"));
 
   let result: string;
   try {
@@ -38,7 +40,7 @@ export async function updateSupportTicketStatus(formData: FormData) {
   } catch {
     result = "unavailable";
   }
-  redirect(base + result);
+  redirect(supportTicketResultHref(parsed.data.ticketId, result));
 }
 
 export async function addSupportTicketReply(formData: FormData) {
@@ -62,8 +64,7 @@ export async function addSupportTicketReply(formData: FormData) {
       body: formData.get("body"),
       idempotencyKey: formData.get("idempotencyKey"),
     });
-  const base = "/platform-admin/support?status=ALL&result=";
-  if (!parsed.success) redirect(base + "invalid");
+  if (!parsed.success) redirect(supportTicketResultHref("", "invalid"));
 
   let result: string;
   try {
@@ -119,5 +120,5 @@ export async function addSupportTicketReply(formData: FormData) {
   } catch {
     result = "unavailable";
   }
-  redirect(base + result);
+  redirect(supportTicketResultHref(parsed.data.ticketId, result));
 }

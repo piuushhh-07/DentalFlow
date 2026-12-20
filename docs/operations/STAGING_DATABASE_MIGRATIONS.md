@@ -20,7 +20,7 @@ It refuses other projects and transaction-pooler URLs.
 
 The baseline is revision 87f5df8. The standalone canonical diagnostic continues to report 29 differences. The staging gate additionally binds the entire repository and the two reviewed historical inventories in scripts/staging-history.json. Each ledger digest hashes UTF-8 name:checksum pairs in sorted order joined by commas. The two rolled-back attempts have a separate digest. The preflight requires the original 70 completions and postflight requires those same 70 plus exactly ten new entries. No migration file or Prisma record is rewritten. Production retains its existing strict comparison.
 
-Each phase verifies the seven catalog fingerprints, private function bodies and permissions, Storage policies and API grants in the same read-only snapshot. The catalog digest hashes the ordered category|count|digest lines joined by LF without a final newline. Future inventory changes require new review. Stop on any drift or partial deployment. Never automatically retry a partial migration.
+Each phase verifies the seven catalog fingerprints, private function bodies and permissions, Storage policies and API grants in the same read-only snapshot. Both phases also require the single private insurance bucket to remain empty, because this backup covers Storage metadata only; subsequent application deployment checks do not require an empty bucket. The catalog digest hashes the ordered category|count|digest lines joined by LF without a final newline. Future inventory changes require new review. Stop on any drift or partial deployment. Never automatically retry a partial migration.
 
 ## Run
 

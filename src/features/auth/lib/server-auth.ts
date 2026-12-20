@@ -33,9 +33,7 @@ export const getAuthenticatedUser = cache(
           redirect("/login");
         }
 
-        throw new Error("Unable to verify the Supabase session.", {
-          cause: error,
-        });
+        return { data: { user: null }, error };
       }),
     );
 

@@ -40,7 +40,8 @@ test("classifies confirmed-user requirement separately", () => {
 });
 
 test("accepts only a successful result containing an authenticated user", () => {
-  assert.equal(classifySignInResult(authenticatedUser, null), "success");
+  assert.equal(classifySignInResult(confirmedCallbackUser, null), "success");
+  assert.equal(classifySignInResult(authenticatedUser, null), "unconfirmed");
   assert.equal(classifySignInResult(null, null), "unavailable");
 });
 
@@ -326,4 +327,38 @@ test("callback rejects a confirmed user returned with a verification error", asy
   });
   assert.equal(cleaned, 1);
   assert.equal(persisted, 0);
+});
+
+test("rejects anonymous, malformed and future email confirmation on sign-in and callback", async () => {
+  for (const user of [
+    { ...confirmedCallbackUser, is_anonymous: true },
+    { ...confirmedCallbackUser, email: " " },
+    { ...confirmedCallbackUser, email_confirmed_at: "invalid" },
+    { ...confirmedCallbackUser, email_confirmed_at: "2999-01-01T00:00:00Z" },
+  ]) {
+    assert.equal(classifySignInResult(user, null), "unconfirmed");
+    let cleared = 0;
+    const result = await completeVerifiedCallback(
+      async () => ({ data: { user }, error: null }),
+      async () => assert.fail("unverified callback must not persist a profile"),
+      async () => {
+        cleared += 1;
+        return null;
+      },
+    );
+    assert.equal(result.status, "failed");
+    assert.equal(cleared, 1);
+  }
+});
+
+test("redacts arbitrary database error names and codes", () => {
+  const error = Object.assign(new Error("private message"), {
+    name: "private@example.com",
+    code: "private@example.com",
+  });
+  assert.deepEqual(getSafeDatabaseErrorMetadata(error), {
+    name: "Error",
+    code: "none",
+    target: [],
+  });
 });

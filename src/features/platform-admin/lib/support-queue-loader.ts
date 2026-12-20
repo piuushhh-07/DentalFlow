@@ -21,5 +21,5 @@ export async function loadSupportQueue(values: Record<string, unknown>) {
   } catch {
     notFound();
   }
-  return { filters, rows: await readSupportQueue(prisma, filters) };
+  return { filters, ...(await readSupportQueue(prisma, filters)) };
 }

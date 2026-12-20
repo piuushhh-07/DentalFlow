@@ -21,13 +21,31 @@ Do not put credentials in workflow inputs, source files, PR comments, or logs. U
 
 ## Run procedure
 
-1. Confirm the staging deployment is current and uses the staging Supabase project.
+1. Independently inspect the Vercel deployment record. Require a READY
+   main-project Preview at the exact full master revision, not a branch
+   alias, custom domain, production target, or old deployment. Verify its
+   staging Supabase target, its Test Mode configuration, and protected
+   access. Record the immutable deployment URL, full Git SHA, and metadata
+   review evidence.
 2. Confirm the target clinic contains only synthetic test data and the OWNER/STAFF accounts belong to that clinic.
 3. Open **Actions → Guarded Staging Playwright E2E → Run workflow**.
-4. Run from `master`, select `yes` for the dedicated staging target, and leave resource mutations disabled for the normal read-only suite.
+4. Run from `master`, select `yes` for the dedicated staging target, enter
+   the independently reviewed immutable deployment URL and full Git SHA,
+   and leave resource mutations disabled for the normal read-only suite.
+   The URL and SHA are operational metadata, not credentials. Do not
+   enter a bypass secret, access token, or signed URL.
 5. Review the complete Playwright report and deployment logs. Record the workflow run URL and commit SHA in the progress tracker.
 
-The workflow requires a clean HTTPS origin with no embedded credentials, non-default port, path, query, or fragment. It requires an exact host match, explicitly rejects `dental-flow-brown.vercel.app`, validates the clinic UUID, and requires distinct synthetic OWNER and STAFF accounts and their credentials. It does not print secret values. Before entering credentials, each authenticated browser suite also requires a successful direct response from the exact allow-listed HTTPS login URL without redirects. Local invocations of authenticated suites require `E2E_ALLOWED_HOST` as well. Owner and staff tests check direct platform-admin denial. A matching host alone does not prove the deployment uses staging data; independently verify that before dispatch.
+The workflow requires a clean HTTPS origin with no embedded credentials, non-default port, path, query, or fragment. It requires an exact host match, explicitly rejects `dental-flow-brown.vercel.app`, validates the clinic UUID, and requires distinct synthetic OWNER and STAFF accounts and their credentials. It does not print secret values. Before entering credentials, each authenticated browser suite also requires a successful direct response from the exact allow-listed HTTPS login URL without redirects. Local invocations of authenticated suites require `E2E_ALLOWED_HOST` as well. Owner and staff tests check direct platform-admin denial. The workflow also binds the reviewed immutable Preview URL to the exact
+configured origin and allow-listed host, and requires the complete
+reviewed deployment SHA to equal the workflow's Git SHA. A stale Preview,
+branch alias or mismatched commit is rejected before browser tests.
+These checks validate the provided review inputs; they do not query
+Vercel's deployment metadata or prove the supplied SHA belongs to
+that URL. Keep the independently reviewed Vercel record with the run.
+A matching host alone does not prove the deployment uses staging data;
+the billing verification marker before authentication is a separate
+runtime isolation safeguard.
 
 ## Optional resource mutation suite
 

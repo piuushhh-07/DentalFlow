@@ -1061,7 +1061,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
             priority: "HIGH",
           },
         });
-        const rows = await readSupportQueue(
+        const { rows } = await readSupportQueue(
           tx,
           supportQueueFilters({ clinicId: clinicAId, priority: "HIGH" }),
         );
@@ -1141,7 +1141,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           userId: userBId,
         });
         assert.ok(foreign.every((row) => row.id !== ticket.id));
-        const queue = await readSupportQueue(
+        const { rows: queue } = await readSupportQueue(
           tx,
           supportQueueFilters({ ticketId: ticket.id, status: "ALL" }),
         );
