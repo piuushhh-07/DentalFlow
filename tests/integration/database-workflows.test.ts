@@ -1,4 +1,5 @@
 import { exerciseAutoPayLifecycle } from "./autopay-lifecycle";
+import { exerciseDiscountedPaymentRecovery } from "./discounted-payment-recovery";
 import { exercisePatientDirectoryLoad } from "./patient-directory-load";
 import { activatePendingClinicInvitations } from "@/features/auth/lib/invitation-repository";
 import {
@@ -1427,6 +1428,10 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
   );
   await t.test("AutoPay lifecycle across six commercial plans", (context) =>
     exerciseAutoPayLifecycle(context),
+  );
+  await t.test(
+    "discounted first payment failure and exact receipt recovery",
+    () => exerciseDiscountedPaymentRecovery(userAId),
   );
   await t.test("AutoPay consent and unique claims", async () => {
     const deadline = Math.floor(Date.now() / 1000) * 1000 + 900000;
