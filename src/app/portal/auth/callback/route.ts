@@ -1,45 +1,51 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import {
-  completeVerifiedCallback,
-  getSafeAuthErrorMetadata,
-} from "@/features/auth/lib/auth-login";
-import { createSupabaseServerActionClient } from "@/lib/supabase/server";
+import { completeSignInCallback } from "@/features/auth/lib/auth-callback";
+import { getSafeAuthErrorMetadata } from "@/features/auth/lib/auth-login";
+import { parseSignInCallback } from "@/features/auth/lib/auth-callback-query";
+import { createSupabaseDeferredCallbackClient } from "@/lib/supabase/server";
+
+function redirectCallback(destination: URL) {
+  const response = NextResponse.redirect(destination);
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
+}
 
 export async function GET(request: NextRequest) {
-  const code = request.nextUrl.searchParams.get("code");
+  const callback = parseSignInCallback(request.nextUrl.searchParams);
   const failureUrl = new URL("/portal?error=verification", request.url);
-  if (!code) {
-    return NextResponse.redirect(failureUrl);
-  }
+  if (callback?.kind !== "code") return redirectCallback(failureUrl);
 
-  const supabase = await createSupabaseServerActionClient();
-  try {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) {
-      throw error;
-    }
-  } catch (error) {
-    const metadata = getSafeAuthErrorMetadata(error);
-    console.error("Patient portal callback exchange failed.", metadata);
-    return NextResponse.redirect(failureUrl);
-  }
-
-  const result = await completeVerifiedCallback(
-    () => supabase.auth.getUser(),
-    async () => undefined,
-    async () => (await supabase.auth.signOut({ scope: "local" })).error,
-  );
+  const { supabase, publish } = await createSupabaseDeferredCallbackClient();
+  const result = await completeSignInCallback(callback, {
+    exchangeCode: (code) => supabase.auth.exchangeCodeForSession(code),
+    verifyOtp: (token_hash, type) =>
+      supabase.auth.verifyOtp({ token_hash, type }),
+    verifyUser: () => supabase.auth.getUser(),
+    persist: async () => undefined,
+    clearSession: async () =>
+      (await supabase.auth.signOut({ scope: "local" })).error,
+  });
 
   if (result.status === "failed") {
-    const metadata = getSafeAuthErrorMetadata(result.persistenceError);
-    console.error("Patient portal callback verification failed.", metadata);
+    console.error(
+      "Patient portal callback could not complete.",
+      getSafeAuthErrorMetadata(result.persistenceError),
+    );
     if (result.cleanupError) {
-      const cleanup = getSafeAuthErrorMetadata(result.cleanupError);
-      console.error("Patient portal callback session cleanup failed.", cleanup);
+      console.error(
+        "Patient portal callback session cleanup failed.",
+        getSafeAuthErrorMetadata(result.cleanupError),
+      );
     }
-    return NextResponse.redirect(failureUrl);
+    return redirectCallback(failureUrl);
   }
 
-  return NextResponse.redirect(new URL("/portal", request.url));
+  const response = redirectCallback(new URL("/portal", request.url));
+  publish(
+    ({ name, value, options }) => response.cookies.set(name, value, options),
+    (name, value) => response.headers.set(name, value),
+  );
+  return response;
 }

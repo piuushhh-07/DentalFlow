@@ -315,3 +315,27 @@ test("marketing SEO is closed by default without exposing protected routes", asy
     assert.match(await response.text(), /noindex/);
   }
 });
+
+test("generic sign-in callbacks refuse recovery and ambiguous credentials without setting session cookies", async () => {
+  for (const [callback, destination] of [
+    ["/auth/callback", "/login"],
+    ["/portal/auth/callback", "/portal"],
+  ]) {
+    for (const query of [
+      "token_hash=fixture&type=recovery",
+      "code=fixture&type=recovery",
+      "code=first&code=second",
+    ]) {
+      const response = await fetch(origin + callback + "?" + query, {
+        redirect: "manual",
+      });
+      assert.equal(response.status, 307);
+      const target = new URL(response.headers.get("location"), origin);
+      assert.equal(target.pathname, destination);
+      assert.equal(target.search, "?error=verification");
+      assert.equal(response.headers.get("set-cookie"), null);
+      assert.match(response.headers.get("cache-control"), /no-store/);
+      assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    }
+  }
+});

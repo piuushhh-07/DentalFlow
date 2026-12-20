@@ -20,6 +20,14 @@ const nextConfig = {
           },
         ],
       },
+      // Callback/reset URLs can contain one-time credentials. The last
+      // matching header rule must override the general site referrer policy.
+      ...["/auth/callback", "/portal/auth/callback", "/reset-password"].map(
+        (source) => ({
+          source,
+          headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+        }),
+      ),
     ];
   },
 };
