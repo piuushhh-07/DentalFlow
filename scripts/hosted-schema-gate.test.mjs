@@ -346,6 +346,58 @@ test("production migration gate rejects incorrect targets before reading", async
   }
 });
 
+test("migration gates reject explicit TLS downgrades before any read", async () => {
+  for (const [run, projectRef] of [
+    [runProductionMigrationGate, "paelfcdieccydwvtcyeq"],
+    [runStagingMigrationGate, "zlloccntplmjtmqpntiy"],
+  ]) {
+    const base = new URL(
+      fixtureUrl.replace("paelfcdieccydwvtcyeq", projectRef),
+    );
+    // Preserve order to catch ambiguous direct CLI interpretations, even if
+    // URLSearchParams.get() returns a secure first value.
+    for (const query of [
+      "sslmode=disable",
+      "sslmode=allow",
+      "sslmode=prefer",
+      "sslmode=",
+      "sslmode=unknown",
+      "sslmode=require&sslmode=disable",
+      "sslmode=disable&sslmode=require",
+      "sslmode=require&sslmode=require",
+      "sslmode=require&sslaccept=accept_invalid_certs",
+      "sslaccept=accept_invalid_certs",
+    ]) {
+      const url = new URL(base);
+      url.search = query;
+      await assert.rejects(
+        run({
+          phase: "preflight",
+          environment: {
+            DATABASE_URL: url.toString(),
+            DIRECT_URL: url.toString(),
+          },
+          readState: () => assert.fail("Unexpected connection"),
+        }),
+        /could not verify readiness/,
+      );
+    }
+    const missingPassword = new URL(base);
+    missingPassword.password = "";
+    await assert.rejects(
+      run({
+        phase: "preflight",
+        environment: {
+          DATABASE_URL: missingPassword.toString(),
+          DIRECT_URL: missingPassword.toString(),
+        },
+        readState: () => assert.fail("Unexpected connection"),
+      }),
+      /could not verify readiness/,
+    );
+  }
+});
+
 test("staging preflight rejects production and inconsistent migration history", async () => {
   const url = fixtureUrl.replace(
     "paelfcdieccydwvtcyeq",
