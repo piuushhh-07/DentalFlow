@@ -1358,6 +1358,92 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         assert.ok(
           history.some((row) => row.permission === "VIEW_AUDIT_HISTORY"),
         );
+        const ticket = await tx.supportTicket.create({
+          data: {
+            clinicId: clinicAId,
+            requesterUserId: userAId,
+            category: "ACCOUNT",
+          },
+        });
+        const operatorReply = await tx.supportTicketReply.create({
+          data: {
+            ticketId: ticket.id,
+            clinicId: clinicAId,
+            actorUserId: actor,
+            senderRole: "OPERATOR",
+            idempotencyKey: randomUUID(),
+            body: "Synthetic private operator audit fixture.",
+          },
+        });
+        const customerReply = await tx.supportTicketReply.create({
+          data: {
+            ticketId: ticket.id,
+            clinicId: clinicAId,
+            actorUserId: userAId,
+            senderRole: "CUSTOMER",
+            idempotencyKey: randomUUID(),
+            body: "Synthetic private customer audit fixture.",
+          },
+        });
+        const couponTerms = {
+          code: "AUDIT-" + randomUUID().slice(0, 8).toUpperCase(),
+          version: 1,
+          actorUserId: actor,
+          planCodes: ["STARTER_MONTHLY"],
+          percent: 10,
+          startsAt: new Date(),
+          endsAt: new Date(Date.now() + 86_400_000),
+          maxRedemptions: 10,
+          firstSubscriptionOnly: true,
+        };
+        const draft = await tx.platformCouponDraft.create({
+          data: { ...couponTerms, state: "DRAFT" },
+        });
+        const coupon = await tx.platformCoupon.create({
+          data: {
+            ...couponTerms,
+            state: "ACTIVE",
+            providerOfferId: "offer_AuditFixture",
+          },
+        });
+        const asOf = new Date(Date.now() + 1_000);
+        const baseHistory = await readAuditHistory(
+          tx,
+          "MUTATIONS",
+          false,
+          asOf,
+        );
+        const extended = await readAuditHistory(
+          tx,
+          "MUTATIONS",
+          false,
+          asOf,
+          true,
+        );
+        const ids = [
+          "support-reply:" + operatorReply.id,
+          "coupon-draft:" + draft.id,
+          "coupon:" + coupon.id,
+        ];
+        for (const id of ids) {
+          assert.ok(!baseHistory.some((row) => row.id === id));
+          assert.ok(
+            extended.some((row) => row.id === id && row.actorUserId === actor),
+          );
+        }
+        assert.ok(
+          !extended.some(
+            (row) => row.id === "support-reply:" + customerReply.id,
+          ),
+        );
+        for (const privateValue of [
+          operatorReply.body,
+          customerReply.body,
+          couponTerms.code,
+          coupon.providerOfferId,
+        ]) {
+          assert.ok(!JSON.stringify(extended).includes(privateValue));
+        }
         throw rollback;
       }),
       (error) => error === rollback,

@@ -19,5 +19,7 @@ export async function loadAuditHistory(outcome: unknown) {
     prisma,
     auditHistoryFilter(outcome),
     process.env.DENTALFLOW_PLATFORM_AUDIT_COMMERCIAL_HISTORY_ENABLED === "true",
+    new Date(),
+    process.env.DENTALFLOW_PLATFORM_AUDIT_EXTENDED_HISTORY_ENABLED === "true",
   );
 }

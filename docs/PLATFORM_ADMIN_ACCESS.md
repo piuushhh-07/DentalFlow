@@ -170,7 +170,18 @@ it does not read or display ticket content, patient data or campaign copy.
 Feature-flag and campaign revisions are excluded unless
 `DENTALFLOW_PLATFORM_AUDIT_COMMERCIAL_HISTORY_ENABLED=true`. Set that option
 only after the commercial-controls migration is deployed and verified. When
-disabled, the SQL does not reference those migration-71 tables. The report
+disabled, the SQL does not reference those migration-71 tables.
+
+The independent `DENTALFLOW_PLATFORM_AUDIT_EXTENDED_HISTORY_ENABLED=true`
+setting includes immutable operator reply records and coupon draft/activation
+revision metadata only after all their migrations are deployed and verified.
+The report does not select reply bodies, customer authors, coupon codes,
+provider offer IDs, or redemption/checkout data. Each coupon revision is
+identified by its stored UUID and version; it is not proof of redemption,
+settlement or eligibility. Both history flags default off and retain the
+existing AAL2, audit permission and allowlist requirements.
+
+The report
 records stored application transitions only; access decisions do not prove
 report delivery, and no source is independently verified against an external
 provider.
