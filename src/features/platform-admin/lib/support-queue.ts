@@ -12,8 +12,18 @@ export function supportOperatorIds(env: Record<string, string | undefined>) {
   });
 }
 
+const PAGE_SIZE = 50;
+const MAX_PAGE = 1000;
+
+function supportQueuePage(value: unknown) {
+  return typeof value === "string" && /^[1-9][0-9]{0,3}$/.test(value)
+    ? Math.min(MAX_PAGE, Number(value))
+    : 1;
+}
+
 export function supportQueueFilters(values: Record<string, unknown>) {
   return {
+    page: supportQueuePage(values.page),
     status: z
       .enum(["ALL", "OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"])
       .catch("OPEN")
@@ -34,11 +44,34 @@ export function supportQueueFilters(values: Record<string, unknown>) {
   };
 }
 
+export function supportQueueHref(
+  filters: ReturnType<typeof supportQueueFilters>,
+  page: number,
+) {
+  const params = new URLSearchParams({
+    status: filters.status,
+    priority: filters.priority,
+    category: filters.category,
+    page: String(supportQueuePage(String(page))),
+  });
+  if (filters.clinicId) params.set("clinicId", filters.clinicId);
+  if (filters.ticketId) params.set("ticketId", filters.ticketId);
+  return "/platform-admin/support?" + params.toString();
+}
+
+export function supportTicketResultHref(ticketId: string, result: string) {
+  const params = new URLSearchParams({ status: "ALL", result });
+  const ticket = z.string().uuid().safeParse(ticketId);
+  if (ticket.success) params.set("ticketId", ticket.data);
+  return "/platform-admin/support?" + params.toString();
+}
+
 export async function readSupportQueue(
   db: Pick<PrismaClient, "supportTicket">,
   filters: ReturnType<typeof supportQueueFilters>,
 ) {
-  return db.supportTicket.findMany({
+  const page = supportQueuePage(String(filters.page));
+  const rows = await db.supportTicket.findMany({
     where: {
       ...(filters.status === "ALL" ? {} : { status: filters.status }),
       ...(filters.priority === "ALL" ? {} : { priority: filters.priority }),
@@ -47,7 +80,8 @@ export async function readSupportQueue(
       ...(filters.ticketId ? { id: filters.ticketId } : {}),
     },
     orderBy: [{ priority: "desc" }, { createdAt: "asc" }, { id: "asc" }],
-    take: 50,
+    take: PAGE_SIZE + 1,
+    skip: (page - 1) * PAGE_SIZE,
     select: {
       id: true,
       clinicId: true,
@@ -78,4 +112,9 @@ export async function readSupportQueue(
       },
     },
   });
+  return {
+    rows: rows.slice(0, PAGE_SIZE),
+    page,
+    hasNext: rows.length > PAGE_SIZE && page < MAX_PAGE,
+  };
 }

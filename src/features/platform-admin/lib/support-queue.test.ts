@@ -6,6 +6,8 @@ import {
   readSupportQueue,
   supportOperatorIds,
   supportQueueFilters,
+  supportQueueHref,
+  supportTicketResultHref,
 } from "./support-queue";
 
 test("support queue requires its own valid allowlist", () => {
@@ -25,6 +27,7 @@ test("support queue requires its own valid allowlist", () => {
 
 test("support filters default to open and reject malformed clinic identifiers", () => {
   assert.deepEqual(supportQueueFilters({}), {
+    page: 1,
     status: "OPEN",
     priority: "ALL",
     category: "ALL",
@@ -45,18 +48,27 @@ test("latest reply windows keep recent messages in chronological order", async (
 test("support queue prioritizes high-priority tickets while preserving oldest-first order", async () => {
   const db = {
     supportTicket: {
-      findMany: async (args: { orderBy: unknown; take: number }) => {
+      findMany: async (args: {
+        orderBy: unknown;
+        take: number;
+        skip: number;
+      }) => {
         assert.deepEqual(args.orderBy, [
           { priority: "desc" },
           { createdAt: "asc" },
           { id: "asc" },
         ]);
-        assert.equal(args.take, 50);
+        assert.equal(args.take, 51);
+        assert.equal(args.skip, 0);
         return [];
       },
     },
   } as unknown as Pick<PrismaClient, "supportTicket">;
-  assert.deepEqual(await readSupportQueue(db, supportQueueFilters({})), []);
+  assert.deepEqual(await readSupportQueue(db, supportQueueFilters({})), {
+    rows: [],
+    page: 1,
+    hasNext: false,
+  });
 });
 
 test("support category filter is allowlisted and combined with queue scope", async () => {
@@ -85,5 +97,54 @@ test("support category filter is allowlisted and combined with queue scope", asy
       priority: "HIGH",
       category: "SUBSCRIPTION",
     }),
+  );
+});
+
+test("bounded support pagination preserves validated filters and hides the sentinel", async () => {
+  const ticketId = "10000000-0000-4000-8000-000000000001";
+  const filters = supportQueueFilters({
+    page: "2",
+    status: "ALL",
+    priority: "HIGH",
+    category: "TECHNICAL",
+    ticketId,
+  });
+  assert.equal(filters.page, 2);
+  assert.equal(supportQueueFilters({ page: "9999" }).page, 1000);
+  for (const page of ["0", "-1", "2.5", ["2"], "99999"]) {
+    assert.equal(supportQueueFilters({ page }).page, 1);
+  }
+  assert.equal(
+    supportQueueHref(filters, 3),
+    "/platform-admin/support?status=ALL&priority=HIGH&category=TECHNICAL&page=3&ticketId=" +
+      ticketId,
+  );
+  const rows = Array.from({ length: 51 }, (_, index) => ({
+    id: String(index),
+  }));
+  const db = {
+    supportTicket: {
+      findMany: async (args: { take: number; skip: number }) => {
+        assert.equal(args.take, 51);
+        assert.equal(args.skip, 50);
+        return rows;
+      },
+    },
+  } as unknown as Pick<PrismaClient, "supportTicket">;
+  const result = await readSupportQueue(db, filters);
+  assert.equal(result.rows.length, 50);
+  assert.equal(result.hasNext, true);
+  assert.equal(result.page, 2);
+});
+
+test("support action result focuses the exact ticket without accepting redirect paths", () => {
+  const ticketId = "10000000-0000-4000-8000-000000000001";
+  assert.equal(
+    supportTicketResultHref(ticketId, "updated"),
+    "/platform-admin/support?status=ALL&result=updated&ticketId=" + ticketId,
+  );
+  assert.equal(
+    supportTicketResultHref("https://evil.test", "invalid"),
+    "/platform-admin/support?status=ALL&result=invalid",
   );
 });
