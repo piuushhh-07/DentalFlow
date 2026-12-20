@@ -1,63 +1,29 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { z } from "zod";
 
-import {
-  completeVerifiedCallback,
-  getSafeAuthErrorMetadata,
-} from "@/features/auth/lib/auth-login";
-import { createSupabaseServerActionClient } from "@/lib/supabase/server";
+import { completeSignInCallback } from "@/features/auth/lib/auth-callback";
+import { getSafeAuthErrorMetadata } from "@/features/auth/lib/auth-login";
+import { parseSignInCallback } from "@/features/auth/lib/auth-callback-query";
+import { createSupabaseDeferredCallbackClient } from "@/lib/supabase/server";
 
-const otpTypeSchema = z.enum([
-  "signup",
-  "invite",
-  "magiclink",
-  "recovery",
-  "email_change",
-  "email",
-]);
+function redirectCallback(destination: URL) {
+  const response = NextResponse.redirect(destination);
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
+}
 
 export async function GET(request: NextRequest) {
-  const code = request.nextUrl.searchParams.get("code");
-  const tokenHash = request.nextUrl.searchParams.get("token_hash");
-  const otpType = otpTypeSchema.safeParse(
-    request.nextUrl.searchParams.get("type"),
-  );
-  const supabase = await createSupabaseServerActionClient();
+  const callback = parseSignInCallback(request.nextUrl.searchParams);
+  const failureUrl = new URL("/login?error=verification", request.url);
+  if (!callback) return redirectCallback(failureUrl);
 
-  if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) {
-      console.error(
-        "Email verification callback failed.",
-        getSafeAuthErrorMetadata(error),
-      );
-      return NextResponse.redirect(
-        new URL("/login?error=verification", request.url),
-      );
-    }
-  } else if (tokenHash && otpType.success) {
-    const { error } = await supabase.auth.verifyOtp({
-      token_hash: tokenHash,
-      type: otpType.data,
-    });
-    if (error) {
-      console.error(
-        "Email verification callback failed.",
-        getSafeAuthErrorMetadata(error),
-      );
-      return NextResponse.redirect(
-        new URL("/login?error=verification", request.url),
-      );
-    }
-  } else {
-    return NextResponse.redirect(
-      new URL("/login?error=verification", request.url),
-    );
-  }
-
-  const result = await completeVerifiedCallback(
-    () => supabase.auth.getUser(),
-    async (user, email) => {
+  const { supabase, publish } = await createSupabaseDeferredCallbackClient();
+  const result = await completeSignInCallback(callback, {
+    exchangeCode: (code) => supabase.auth.exchangeCodeForSession(code),
+    verifyOtp: (token_hash, type) =>
+      supabase.auth.verifyOtp({ token_hash, type }),
+    verifyUser: () => supabase.auth.getUser(),
+    persist: async (user, email) => {
       const normalizedEmail = email.trim().toLowerCase();
       // Defer database modules until the verified callback runs.
       const [{ prisma }, { activatePendingClinicInvitations }] =
@@ -72,12 +38,13 @@ export async function GET(request: NextRequest) {
       });
       await activatePendingClinicInvitations(user.id, normalizedEmail);
     },
-    async () => (await supabase.auth.signOut({ scope: "local" })).error,
-  );
+    clearSession: async () =>
+      (await supabase.auth.signOut({ scope: "local" })).error,
+  });
 
   if (result.status === "failed") {
     console.error(
-      "Verified authentication callback could not complete.",
+      "Authentication callback could not complete.",
       getSafeAuthErrorMetadata(result.persistenceError),
     );
     if (result.cleanupError) {
@@ -86,10 +53,15 @@ export async function GET(request: NextRequest) {
         getSafeAuthErrorMetadata(result.cleanupError),
       );
     }
-    return NextResponse.redirect(
+    return redirectCallback(
       new URL(`/login?error=${result.stage}`, request.url),
     );
   }
 
-  return NextResponse.redirect(new URL("/", request.url));
+  const response = redirectCallback(new URL("/", request.url));
+  publish(
+    ({ name, value, options }) => response.cookies.set(name, value, options),
+    (name, value) => response.headers.set(name, value),
+  );
+  return response;
 }
