@@ -2,7 +2,6 @@
 
 import { ClinicInvitationStatus, ClinicRole, Prisma } from "@prisma/client";
 import { z } from "zod";
-import { redirect } from "next/navigation";
 
 import { prisma } from "@/lib/db/prisma";
 import { createSupabaseAdminClient } from "@/features/auth/lib/supabase-admin";

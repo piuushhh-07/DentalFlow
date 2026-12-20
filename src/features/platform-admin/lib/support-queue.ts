@@ -100,6 +100,7 @@ export async function readSupportQueue(
         },
       },
       replies: {
+        where: { senderRole: "OPERATOR" },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 21,
         select: {

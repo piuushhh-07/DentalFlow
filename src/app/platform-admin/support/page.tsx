@@ -183,7 +183,7 @@ export default async function SupportQueuePage({
                   {row.replies.length > 0 && (
                     <details>
                       <summary className="cursor-pointer font-medium">
-                        Latest conversation replies
+                        Latest operator replies
                       </summary>
                       {row.replies.length > 20 && (
                         <p className="mt-2 text-xs text-slate-600">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useFormState } from "react-dom";
 import Link from "next/link";
 
@@ -41,9 +41,7 @@ export function TreatmentPlanForm({
   const [totalVisits, setTotalVisits] = useState(initialTotalVisits);
   const isEditing = Boolean(treatmentPlanId);
 
-  useEffect(() => {
-    setTotalVisits((count) => Math.max(existingVisitCount, count));
-  }, [existingVisitCount]);
+  const effectiveTotalVisits = Math.max(existingVisitCount, totalVisits);
 
   function changeTotalVisits(value: string) {
     const parsed = Number.parseInt(value, 10);
@@ -53,8 +51,8 @@ export function TreatmentPlanForm({
   }
 
   const numberOfDates = isEditing
-    ? totalVisits - existingVisitCount
-    : totalVisits;
+    ? effectiveTotalVisits - existingVisitCount
+    : effectiveTotalVisits;
 
   return (
     <form action={formAction} className="space-y-6">

@@ -35,18 +35,22 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       if (stored) {
         const parsed: unknown = JSON.parse(stored);
         if (isDemoData(parsed)) {
-          setData(parsed);
+          queueMicrotask(() => setData(parsed));
         } else if (isPreviousDemoData(parsed)) {
-          setData(migratePreviousDemoData(parsed));
+          queueMicrotask(() => setData(migratePreviousDemoData(parsed)));
         } else {
-          setStorageWarning(
-            "Saved demo data is invalid. Reset the demo to restore its fictional sample data.",
+          queueMicrotask(() =>
+            setStorageWarning(
+              "Saved demo data is invalid. Reset the demo to restore its fictional sample data.",
+            ),
           );
         }
       }
     } catch {
-      setStorageWarning(
-        "Browser storage is unavailable. Changes will remain only for this tab session.",
+      queueMicrotask(() =>
+        setStorageWarning(
+          "Browser storage is unavailable. Changes will remain only for this tab session.",
+        ),
       );
     } finally {
       setReady(true);
@@ -57,10 +61,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     if (!ready) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      setStorageWarning(null);
     } catch {
-      setStorageWarning(
-        "Could not save to browser storage. Changes will remain only for this tab session.",
+      queueMicrotask(() =>
+        setStorageWarning(
+          "Could not save to browser storage. Changes will remain only for this tab session.",
+        ),
       );
     }
   }, [data, ready]);

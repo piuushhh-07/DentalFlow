@@ -246,7 +246,6 @@ export function AppointmentCalendar({
     if (!prefill) return;
 
     let cancelled = false;
-    setOptionsLoading(true);
     loadAppointmentOptionsAction(clinicId)
       .then((options) => {
         if (cancelled) return;
