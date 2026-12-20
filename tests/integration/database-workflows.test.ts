@@ -745,15 +745,95 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           });
           const unpaid = await readRecurringEstimates(tx, now);
           assert.equal(unpaid.annualMinor, baseline.annualMinor);
+          const paymentData = {
+            clinicId: clinicAId,
+            subscriptionId: subscription.id,
+            currency: "INR",
+            status: BillingPaymentStatus.SUCCEEDED,
+          };
           await tx.billingPayment.create({
             data: {
+              ...paymentData,
+              providerPaymentId: "pay_" + randomUUID(),
+              amountMinor: 44910,
+              paidAt: start,
+            },
+          });
+          assert.equal(
+            (await readRecurringEstimates(tx, now)).annualMinor,
+            baseline.annualMinor,
+          );
+          const coupon = await tx.platformCoupon.create({
+            data: {
+              code: "RUNRATE-" + randomUUID().slice(0, 8).toUpperCase(),
+              version: 1,
+              actorUserId: randomUUID(),
+              planCodes: ["STARTER_MONTHLY"],
+              percent: 10,
+              startsAt: new Date(now.getTime() - 86_400_000),
+              endsAt: new Date(now.getTime() + 86_400_000),
+              maxRedemptions: 10,
+              firstSubscriptionOnly: false,
+              state: "ACTIVE",
+              providerOfferId: "offer_RunRateFixture",
+            },
+          });
+          const redeemed = await tx.platformCouponRedemption.create({
+            data: {
+              couponCode: coupon.code,
+              couponVersion: coupon.version,
               clinicId: clinicAId,
+              ownerUserId: userAId,
               subscriptionId: subscription.id,
+              redemptionKey: "a".repeat(64),
+              planCode: "STARTER_MONTHLY",
+              percent: coupon.percent,
+              startsAt: coupon.startsAt,
+              endsAt: coupon.endsAt,
+              originalMinor: 49900,
+              discountMinor: 4990,
+              expectedMinor: 44910,
+              providerOfferId: coupon.providerOfferId,
+              termHash: "b".repeat(64),
+              status: "RESERVED",
+            },
+          });
+          assert.equal(
+            (await readRecurringEstimates(tx, now)).annualMinor,
+            baseline.annualMinor,
+          );
+          await tx.platformCouponRedemption.update({
+            where: { id: redeemed.id },
+            data: { status: "REDEEMED", redeemedAt: start },
+          });
+          const discounted = await readRecurringEstimates(tx, now);
+          assert.equal(
+            discounted.annualMinor - baseline.annualMinor,
+            BigInt(598800),
+          );
+          const nextPeriodStart = new Date(now.getTime() - 30_000);
+          await tx.clinicSubscription.update({
+            where: { id: subscription.id },
+            data: { currentPeriodStart: nextPeriodStart },
+          });
+          await tx.billingPayment.create({
+            data: {
+              ...paymentData,
+              providerPaymentId: "pay_" + randomUUID(),
+              amountMinor: 44910,
+              paidAt: nextPeriodStart,
+            },
+          });
+          assert.equal(
+            (await readRecurringEstimates(tx, now)).annualMinor,
+            baseline.annualMinor,
+          );
+          await tx.billingPayment.create({
+            data: {
+              ...paymentData,
               providerPaymentId: "pay_" + randomUUID(),
               amountMinor: 49900,
-              currency: "INR",
-              status: BillingPaymentStatus.SUCCEEDED,
-              paidAt: start,
+              paidAt: nextPeriodStart,
             },
           });
           const paid = await readRecurringEstimates(tx, now);
