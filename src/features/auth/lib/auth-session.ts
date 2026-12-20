@@ -4,7 +4,10 @@ import {
   type User,
 } from "@supabase/supabase-js";
 
-import { getSafeAuthErrorMetadata } from "@/features/auth/lib/auth-login";
+import {
+  confirmedEmailIdentity,
+  getSafeAuthErrorMetadata,
+} from "@/features/auth/lib/auth-login";
 
 const unauthenticatedSessionCodes = new Set([
   "bad_jwt",
@@ -34,13 +37,14 @@ export function resolveAuthenticatedUser(
       return null;
     }
 
-    throw new Error("Unable to verify the Supabase session.", {
-      cause: error,
-    });
+    console.error(
+      "Session verification failed",
+      getSafeAuthErrorMetadata(error),
+    );
+    throw new Error("Unable to verify the Supabase session.");
   }
 
-  // Supabase anonymous sign-ins are not private clinic accounts.
-  return user?.is_anonymous === true ? null : user;
+  return confirmedEmailIdentity(user) ? user : null;
 }
 
 export async function endAuthSession(

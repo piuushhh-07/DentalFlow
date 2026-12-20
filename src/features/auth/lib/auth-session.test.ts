@@ -18,6 +18,8 @@ const authenticatedUser: User = {
   app_metadata: {},
   user_metadata: {},
   aud: "authenticated",
+  email: "synthetic@example.com",
+  email_confirmed_at: "2026-01-01T00:00:00.000Z",
   created_at: "2026-01-01T00:00:00.000Z",
 };
 
@@ -67,7 +69,7 @@ test("does not treat unexpected authentication and network errors as unauthentic
       (thrown: unknown) =>
         thrown instanceof Error &&
         thrown.message === "Unable to verify the Supabase session." &&
-        thrown.cause === error,
+        thrown.cause === undefined,
     );
   }
 });
@@ -113,4 +115,16 @@ test("a Supabase anonymous identity cannot enter the private clinic app", () => 
   );
   const verified = { ...authenticatedUser, is_anonymous: false };
   assert.equal(resolveAuthenticatedUser(verified, null), verified);
+});
+
+test("denies unconfirmed, malformed and future email identity records", () => {
+  for (const user of [
+    { ...authenticatedUser, email: undefined },
+    { ...authenticatedUser, email: " " },
+    { ...authenticatedUser, email_confirmed_at: undefined },
+    { ...authenticatedUser, email_confirmed_at: "invalid" },
+    { ...authenticatedUser, email_confirmed_at: "2999-01-01T00:00:00Z" },
+  ]) {
+    assert.equal(resolveAuthenticatedUser(user, null), null);
+  }
 });
