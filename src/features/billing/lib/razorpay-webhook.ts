@@ -1,7 +1,5 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
-
 import {
   BillingPaymentStatus,
   BillingSubscriptionStatus,
@@ -12,7 +10,7 @@ import { z } from "zod";
 
 import { prisma } from "@/lib/db/prisma";
 import { webhookLeaseMs } from "./webhook-lease";
-import { capturedCouponTermsMatch } from "./coupon-renewal-terms";
+import { expectedCouponPaymentAmount } from "./coupon-renewal-terms";
 import {
   canApplyRazorpayEvent,
   effectiveRenewalPlan,
@@ -469,87 +467,52 @@ async function persistPayment(
     );
   }
 
-  const couponRedemption =
-    paymentStatus === BillingPaymentStatus.SUCCEEDED
-      ? await transaction.platformCouponRedemption.findFirst({
-          where: {
-            subscriptionId: subscription.id,
-            status: { in: ["RESERVED", "REDEEMED"] },
-          },
-          orderBy: [{ redeemedAt: "desc" }, { createdAt: "desc" }],
-          select: {
-            couponCode: true,
-            couponVersion: true,
-            planCode: true,
-            percent: true,
-            discountDurationCycles: true,
-            startsAt: true,
-            endsAt: true,
-            originalMinor: true,
-            discountMinor: true,
-            expectedMinor: true,
-            providerOfferId: true,
-            termHash: true,
-          },
-        })
-      : null;
-  const priorSuccessfulPayments =
-    paymentStatus === BillingPaymentStatus.SUCCEEDED
-      ? await transaction.billingPayment.count({
-          where: {
-            subscriptionId: subscription.id,
-            status: BillingPaymentStatus.SUCCEEDED,
-          },
-        })
-      : 0;
-  if (couponRedemption) {
-    const recomputedHash = createHash("sha256")
-      .update(
-        JSON.stringify({
-          code: couponRedemption.couponCode,
-          version: couponRedemption.couponVersion,
-          planCode: couponRedemption.planCode,
-          percent: couponRedemption.percent,
-          startsAt: couponRedemption.startsAt.toISOString(),
-          endsAt: couponRedemption.endsAt.toISOString(),
-          duration: couponRedemption.discountDurationCycles,
-          providerOfferId: couponRedemption.providerOfferId,
-          originalMinor: couponRedemption.originalMinor,
-          discountMinor: couponRedemption.discountMinor,
-          expectedMinor: couponRedemption.expectedMinor,
-        }),
-      )
-      .digest("hex");
-    if (
-      couponRedemption.expectedMinor !==
-        couponRedemption.originalMinor - couponRedemption.discountMinor ||
-      couponRedemption.discountDurationCycles !== 1 ||
-      recomputedHash !== couponRedemption.termHash
-    ) {
-      throw new InvalidRazorpayPaymentError(
-        "The provider discount does not match the immutable checkout terms.",
-      );
-    }
-  }
-
-  if (
-    couponRedemption &&
-    !capturedCouponTermsMatch(
-      couponRedemption,
-      subscription.planVersion,
-      priorSuccessfulPayments,
-      event.subscription?.offerId ?? null,
-      payment.offerIds,
-    )
-  ) {
+  // Failed first-cycle attempts have the same immutable discount as a
+  // capture. Looking up only successful captures rejects discounted failures,
+  // loses the failed receipt and prevents exact-ID recovery.
+  const couponBindings = await transaction.platformCouponRedemption.findMany({
+    where: {
+      subscriptionId: subscription.id,
+      status: { in: ["RESERVED", "REDEEMED"] },
+    },
+    take: 2,
+    select: {
+      clinicId: true,
+      couponCode: true,
+      couponVersion: true,
+      planCode: true,
+      percent: true,
+      discountDurationCycles: true,
+      startsAt: true,
+      endsAt: true,
+      originalMinor: true,
+      discountMinor: true,
+      expectedMinor: true,
+      providerOfferId: true,
+      termHash: true,
+    },
+  });
+  const priorSuccessfulPayments = couponBindings.length
+    ? await transaction.billingPayment.count({
+        where: {
+          subscriptionId: subscription.id,
+          status: BillingPaymentStatus.SUCCEEDED,
+        },
+      })
+    : 0;
+  const expectedAmount = expectedCouponPaymentAmount(
+    couponBindings,
+    subscription.clinicId,
+    subscription.planVersion,
+    priorSuccessfulPayments,
+    event.subscription?.offerId ?? null,
+    payment.offerIds,
+  );
+  if (expectedAmount === null) {
     throw new InvalidRazorpayPaymentError(
       "The provider payment offer does not match the immutable checkout terms.",
     );
   }
-  const expectedAmount =
-    couponRedemption && priorSuccessfulPayments === 0
-      ? couponRedemption.expectedMinor
-      : subscription.planVersion.amountMinor;
   if (
     payment.amount !== expectedAmount ||
     payment.currency !== subscription.planVersion.currency
@@ -596,7 +559,11 @@ async function persistPayment(
   return false;
 }
 
-async function applySubscriptionEvent(
+// Internal transaction step. The receiver verifies the signature, then
+// processRazorpayWebhook claims the event before invoking this function.
+// Rollback-only integration fixtures may
+// exercise the same transaction without committing immutable coupon history.
+export async function applyClaimedSubscriptionEvent(
   transaction: Prisma.TransactionClient,
   event: ParsedRazorpayEvent,
 ): Promise<void> {
@@ -811,7 +778,7 @@ export async function processRazorpayWebhook(
   try {
     await prisma.$transaction(
       async (transaction) => {
-        await applySubscriptionEvent(transaction, event);
+        await applyClaimedSubscriptionEvent(transaction, event);
         const finalized = await transaction.billingWebhookEvent.updateMany({
           where: {
             providerEventId: eventId,
