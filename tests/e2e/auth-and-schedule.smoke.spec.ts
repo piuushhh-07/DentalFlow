@@ -1,3 +1,4 @@
+import { checkClinicHelp } from "./check-clinic-help";
 import { expectClinicDenial } from "./expect-clinic-denial";
 import type { Page } from "@playwright/test";
 
@@ -95,6 +96,7 @@ test("owner can open guided setup and schedule resource controls (read-only)", a
   await expect(
     page.getByRole("heading", { name: "Schedule resources" }),
   ).toBeVisible();
+  await checkClinicHelp(page, clinicPath);
 });
 
 const staffEmail = process.env.E2E_STAFF_EMAIL;
@@ -162,6 +164,8 @@ test("staff can use clinic operations but not owner administration", async ({
   await expect(
     page.getByRole("heading", { name: "Schedule resources" }),
   ).toHaveCount(0);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await checkClinicHelp(page, clinicPath);
 });
 
 for (const role of ["OWNER", "STAFF"] as const) {
