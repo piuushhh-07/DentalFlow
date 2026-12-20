@@ -5,6 +5,7 @@ on:
     branches: [master]
     paths:
       - "scripts/benchmark-tenant-queries.mjs"
+      - "scripts/synthetic-tenancy-capacity.mjs"
       - "prisma/schema.prisma"
       - "package-lock.json"
       - ".github/workflows/synthetic-tenant-benchmark.yml"
