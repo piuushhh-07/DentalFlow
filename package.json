@@ -23,6 +23,7 @@
     "db:seed:billing-plans": "tsx scripts/seed-billing-plans.ts",
     "postinstall": "prisma generate",
     "test:e2e": "playwright test",
+    "test:e2e:browser": "playwright test --config=playwright.browser.config.ts",
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
