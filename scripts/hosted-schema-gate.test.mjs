@@ -354,9 +354,22 @@ test("migration gates reject explicit TLS downgrades before any read", async () 
     const base = new URL(
       fixtureUrl.replace("paelfcdieccydwvtcyeq", projectRef),
     );
-    for (const mode of ["disable", "allow", "prefer", "", "unknown"]) {
+    // Preserve order to catch ambiguous direct CLI interpretations, even if
+    // URLSearchParams.get() returns a secure first value.
+    for (const query of [
+      "sslmode=disable",
+      "sslmode=allow",
+      "sslmode=prefer",
+      "sslmode=",
+      "sslmode=unknown",
+      "sslmode=require&sslmode=disable",
+      "sslmode=disable&sslmode=require",
+      "sslmode=require&sslmode=require",
+      "sslmode=require&sslaccept=accept_invalid_certs",
+      "sslaccept=accept_invalid_certs",
+    ]) {
       const url = new URL(base);
-      url.searchParams.set("sslmode", mode);
+      url.search = query;
       await assert.rejects(
         run({
           phase: "preflight",
