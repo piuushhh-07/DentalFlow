@@ -764,6 +764,19 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           });
           const cancelled = await readRecurringEstimates(tx, now);
           assert.equal(cancelled.annualMinor, baseline.annualMinor);
+          assert.equal(
+            cancelled.scheduledCount - baseline.scheduledCount,
+            BigInt(1),
+          );
+          assert.equal(
+            cancelled.scheduledAnnualMinor - baseline.scheduledAnnualMinor,
+            BigInt(598800),
+          );
+          await tx.clinicSubscription.update({
+            where: { id: subscription.id },
+            data: { status: BillingSubscriptionStatus.CANCEL_AT_PERIOD_END },
+          });
+          assert.deepEqual(await readRecurringEstimates(tx, now), cancelled);
           throw rollback;
         }),
         (error) => error === rollback,
