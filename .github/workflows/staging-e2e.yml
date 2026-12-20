@@ -10,6 +10,14 @@ on:
         options:
           - "no"
           - "yes"
+      reviewed_deployment_url:
+        description: "Independently verified immutable Vercel Preview URL"
+        required: true
+        type: string
+      reviewed_deployment_sha:
+        description: "Independently verified full 40-character Git commit of that Preview"
+        required: true
+        type: string
       include_resource_mutations:
         description: "Opt in to creating and deactivating synthetic dentists and chairs"
         required: true
@@ -56,54 +64,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify dedicated staging target
-        shell: bash
-        run: |
-          node <<'NODE'
-          let target;
-          try {
-            target = new URL(process.env.PLAYWRIGHT_BASE_URL);
-          } catch {
-            throw new Error("E2E target is not a valid URL.");
-          }
-          const allowedHost = process.env.E2E_ALLOWED_HOST;
-          const productionHost = "dental-flow-brown.vercel.app";
-
-          if (target.protocol !== "https:" || target.username || target.password ||
-              target.port || target.pathname !== "/" || target.search || target.hash) {
-            throw new Error("E2E target must be a clean HTTPS origin.");
-          }
-          if (!allowedHost || target.hostname !== allowedHost) {
-            throw new Error("E2E target host does not match E2E_ALLOWED_HOST.");
-          }
-          if (target.hostname === productionHost) {
-            throw new Error("Production host is explicitly forbidden for E2E.");
-          }
-          for (const name of [
-            "VERCEL_AUTOMATION_BYPASS_SECRET",
-            "E2E_OWNER_EMAIL",
-            "E2E_OWNER_PASSWORD",
-            "E2E_STAFF_EMAIL",
-            "E2E_STAFF_PASSWORD",
-            "E2E_TEST_CLINIC_ID",
-          ]) {
-            if (!process.env[name]) {
-              throw new Error(`Missing required E2E environment secret: ${name}`);
-            }
-          }
-          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(process.env.E2E_TEST_CLINIC_ID)) {
-            throw new Error("E2E clinic ID must be a UUID.");
-          }
-          if (process.env.E2E_OWNER_EMAIL.trim().toLowerCase() ===
-              process.env.E2E_STAFF_EMAIL.trim().toLowerCase()) {
-            throw new Error("E2E requires distinct synthetic OWNER and STAFF accounts.");
-          }
-          if (process.env.E2E_ALLOW_RESOURCE_MUTATIONS === "1" &&
-              process.env.E2E_RESOURCE_TEST_CLINIC_ID !== process.env.E2E_TEST_CLINIC_ID) {
-            throw new Error("Resource mutation clinic must match the dedicated synthetic E2E clinic.");
-          }
-          console.log("Verified dedicated HTTPS staging host and synthetic clinic configuration.");
-          NODE
+      - name: Verify dedicated staging target and reviewed revision
+        env:
+          E2E_REVIEWED_DEPLOYMENT_URL: ${{ inputs.reviewed_deployment_url }}
+          E2E_REVIEWED_DEPLOYMENT_SHA: ${{ inputs.reviewed_deployment_sha }}
+        run: node --import tsx scripts/staging-e2e-target.ts
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
