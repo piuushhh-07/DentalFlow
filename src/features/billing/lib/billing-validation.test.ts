@@ -686,3 +686,74 @@ test("an active status notice cannot consume the same-second renewal capture", (
   });
   assert.equal(nextBillingSubscriptionState(paused, charge, 7, true), paused);
 });
+
+test("a completed mandate cannot regain access from later billing notifications", () => {
+  for (const [eventType, providerStatus] of [
+    ["subscription.completed", "completed"],
+    ["subscription.updated", "completed"],
+    ["subscription.updated", "expired"],
+  ]) {
+    const terminal = nextBillingSubscriptionState(
+      snapshot({
+        status: BillingSubscriptionStatus.ACTIVE,
+        currentPeriodEnd: new Date(+baseTime + 86_400_000),
+      }),
+      { eventType, providerStatus, eventCreatedAt: baseTime },
+      7,
+      true,
+    );
+    assert.equal(terminal.status, BillingSubscriptionStatus.EXPIRED);
+    for (const [type, status] of [
+      ["subscription.pending", "pending"],
+      ["subscription.halted", "halted"],
+      ["subscription.charged", "active"],
+      ["subscription.updated", "active"],
+    ]) {
+      const later = new Date(+baseTime + 1_000);
+      const next = nextBillingSubscriptionState(
+        terminal,
+        { eventType: type, providerStatus: status, eventCreatedAt: later },
+        7,
+        true,
+      );
+      assert.equal(canUsePaidEntitlements(next, later), false);
+      assert.equal(next, terminal);
+    }
+  }
+});
+
+test("a pause and resume cannot restart an expired payment grace window", () => {
+  const deadline = new Date(+baseTime + 7 * 86_400_000);
+  const failed = snapshot({
+    status: BillingSubscriptionStatus.PAST_DUE,
+    lastProviderEventCreatedAt: baseTime,
+    graceUntil: deadline,
+  });
+  const transition = (
+    current: typeof failed,
+    eventType: string,
+    providerStatus: string,
+    offset: number,
+  ) =>
+    nextBillingSubscriptionState(
+      current,
+      {
+        eventType,
+        providerStatus,
+        eventCreatedAt: new Date(+deadline + offset),
+      },
+      7,
+      true,
+    );
+  const paused = transition(failed, "subscription.paused", "paused", 1000);
+  const resumed = transition(paused, "subscription.resumed", "active", 2000);
+  const retry = transition(resumed, "subscription.pending", "pending", 3000);
+  assert.equal(retry.graceUntil, deadline);
+  assert.equal(
+    canUsePaidEntitlements(retry, new Date(+deadline + 4000)),
+    false,
+  );
+  const paid = transition(retry, "subscription.charged", "active", 5000);
+  assert.equal(paid.status, BillingSubscriptionStatus.ACTIVE);
+  assert.equal(paid.graceUntil, null);
+});

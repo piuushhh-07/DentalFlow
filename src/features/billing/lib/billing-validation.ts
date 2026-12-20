@@ -112,6 +112,9 @@ export function nextBillingSubscriptionState(
     current.lastProviderEventCreatedAt?.getTime() ===
       event.eventCreatedAt.getTime();
   if (
+    // Provider completion is terminal. Late receipts are recorded separately
+    // by the webhook and must not reopen this mandate or start fresh grace.
+    current.status === BillingSubscriptionStatus.EXPIRED ||
     current.status === BillingSubscriptionStatus.CANCELLED ||
     (!winsTie &&
       !canApplyRazorpayEvent(
@@ -124,7 +127,11 @@ export function nextBillingSubscriptionState(
 
   const next = providerSubscriptionState(current, event, graceDays);
   if (
-    recovering &&
+    // Pausing retains a failed payment's deadline. Resuming without a new
+    // capture must not erase it and let the next retry restart grace.
+    (recovering ||
+      (current.status === BillingSubscriptionStatus.PAUSED &&
+        current.graceUntil !== null)) &&
     event.eventType !== "subscription.charged" &&
     (next.status === BillingSubscriptionStatus.ACTIVE ||
       next.status === BillingSubscriptionStatus.CANCEL_AT_PERIOD_END)

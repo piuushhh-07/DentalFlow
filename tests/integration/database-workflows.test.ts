@@ -2989,7 +2989,16 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           graceUntil.getTime(),
         );
 
-        await submit("subscription.halted", "halted", 3_000, {
+        await submit("subscription.paused", "paused", 3_000);
+        await submit("subscription.resumed", "active", 4_000);
+        const unpaidResume =
+          await freshReader.clinicSubscription.findUniqueOrThrow({
+            where: { id: subscriptionA.id },
+          });
+        assert.equal(unpaidResume.status, BillingSubscriptionStatus.PAUSED);
+        assert.equal(unpaidResume.graceUntil?.getTime(), graceUntil.getTime());
+
+        await submit("subscription.halted", "halted", 5_000, {
           id: failedPayment,
           status: "failed",
           errorCode: "PAYMENT_FAILED",
@@ -3008,7 +3017,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         await submit(
           "subscription.charged",
           "active",
-          3_000,
+          5_000,
           { id: failedPayment, status: "captured" },
           recoveryEventId,
         );
@@ -3040,7 +3049,7 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           submit(
             "subscription.charged",
             "active",
-            4_000,
+            6_000,
             {
               id: failedPayment,
               status: "captured",
