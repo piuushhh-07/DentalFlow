@@ -17,7 +17,15 @@ const PAGE_SIZE = 50;
 
 export type AuditHistoryRow = {
   id: string;
-  kind: "ACCESS" | "CLINIC_ACCESS" | "SUPPORT" | "FEATURE_FLAG" | "CAMPAIGN";
+  kind:
+    | "ACCESS"
+    | "CLINIC_ACCESS"
+    | "SUPPORT"
+    | "FEATURE_FLAG"
+    | "CAMPAIGN"
+    | "SUPPORT_REPLY"
+    | "COUPON_DRAFT"
+    | "COUPON";
   actorUserId: string;
   permission: string | null;
   action: string;
@@ -36,6 +44,7 @@ export async function readAuditHistory(
   filter: ReturnType<typeof auditHistoryFilter>,
   includeCommercialHistory = false,
   asOf = new Date(),
+  includeExtendedHistory = false,
 ) {
   if (!Number.isFinite(+asOf)) throw new Error("Invalid audit date.");
   const start = new Date(+asOf - 30 * 24 * 60 * 60 * 1000);
@@ -66,6 +75,47 @@ export async function readAuditHistory(
                  ' · v' || revision.version::text AS detail,
                revision."createdAt"
         FROM public.platform_campaign_revisions revision
+      `
+    : Prisma.empty;
+
+  // Newer ledgers are independently gated; never select reply copy, coupon
+  // codes, provider offer IDs, or customer actors in the operator audit.
+  const extendedEvents = includeExtendedHistory
+    ? Prisma.sql`
+        UNION ALL
+        SELECT 'SUPPORT_REPLY'::text AS kind,
+               'support-reply:' || reply.id::text AS id,
+               reply."actorUserId",
+               NULL::text AS permission,
+               'UPDATE_SUPPORT_TICKET'::text AS action,
+               'REPLY_RECORDED'::text AS outcome,
+               reply."ticketId"::text AS "targetId",
+               NULL::text AS detail,
+               reply."createdAt"
+        FROM public.support_ticket_replies reply
+        WHERE reply."senderRole" = 'OPERATOR'
+        UNION ALL
+        SELECT 'COUPON_DRAFT'::text AS kind,
+               'coupon-draft:' || draft.id::text AS id,
+               draft."actorUserId",
+               NULL::text AS permission,
+               'MANAGE_PLATFORM_CAMPAIGNS'::text AS action,
+               draft.state AS outcome,
+               draft.id::text AS "targetId",
+               'v' || draft.version::text AS detail,
+               draft."createdAt"
+        FROM public.platform_coupon_drafts draft
+        UNION ALL
+        SELECT 'COUPON'::text AS kind,
+               'coupon:' || coupon.id::text AS id,
+               coupon."actorUserId",
+               NULL::text AS permission,
+               'MANAGE_PLATFORM_CAMPAIGNS'::text AS action,
+               coupon.state AS outcome,
+               coupon.id::text AS "targetId",
+               'v' || coupon.version::text AS detail,
+               coupon."createdAt"
+        FROM public.platform_coupons coupon
       `
     : Prisma.empty;
 
@@ -106,6 +156,7 @@ export async function readAuditHistory(
              transition."createdAt"
       FROM public.support_ticket_transitions transition
       ${commercialEvents}
+      ${extendedEvents}
     )
     SELECT id, kind, "actorUserId", permission, action, outcome, "targetId",
            detail, "createdAt"

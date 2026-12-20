@@ -30,8 +30,10 @@ export default async function PlatformAuditPage({ searchParams }: Props) {
           Latest 50 records from the past 30 days, including access decisions
           and immutable clinic-access and support transitions. Commercial
           feature-flag and campaign transitions appear only when explicitly
-          enabled after their database migration is deployed. Ticket content and
-          clinical data are not included.
+          enabled after their database migration is deployed. Extended history
+          can additionally include operator reply metadata and coupon draft and
+          activation revisions after their migrations are verified. Reply text,
+          customer actors, discount codes and clinical data are not included.
         </p>
         <nav className="mt-5 flex flex-wrap gap-4" aria-label="Audit filters">
           <Link href="/platform-admin/audit">All</Link>

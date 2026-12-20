@@ -47,8 +47,24 @@ test("commercial audit tables are queried only behind their explicit gate", asyn
   assert.match(queryText, /support_ticket_transitions/);
   assert.doesNotMatch(queryText, /platform_feature_flag_transitions/);
   assert.doesNotMatch(queryText, /platform_campaign_revisions/);
+  assert.doesNotMatch(queryText, /support_ticket_replies|platform_coupon/);
 
   await readAuditHistory(db, "MUTATIONS", true, asOf);
   assert.match(queryText, /platform_feature_flag_transitions/);
   assert.match(queryText, /platform_campaign_revisions/);
+  assert.doesNotMatch(queryText, /support_ticket_replies|platform_coupon/);
+
+  await readAuditHistory(db, "MUTATIONS", false, asOf, true);
+  assert.match(queryText, /support_ticket_replies/);
+  assert.match(queryText, /platform_coupon_drafts/);
+  assert.match(queryText, /platform_coupons/);
+  assert.match(queryText, /reply\."senderRole" = 'OPERATOR'/);
+  assert.doesNotMatch(
+    queryText,
+    /platform_feature_flag_transitions|platform_campaign_revisions/,
+  );
+  assert.doesNotMatch(
+    queryText,
+    /reply\.body|coupon\.code|draft\.code|providerOfferId|platform_coupon_redemptions/,
+  );
 });
