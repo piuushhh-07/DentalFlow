@@ -85,6 +85,7 @@ export async function readBillingReconciliation(
       WHERE event.status = 'PROCESSED'
         AND event."eventType" = 'subscription.charged'
         AND event.payload->>'eventType' = 'subscription.charged'
+        AND event."eventCreatedAt" >= ${start}
         AND event."eventCreatedAt" < ${end}
         AND event."processedAt" < ${end}
     ),
