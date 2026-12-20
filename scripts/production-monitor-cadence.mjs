@@ -78,26 +78,59 @@ export async function checkMonitorCadence({
   fetchImpl = fetch,
   now = Date.now(),
   log = () => {},
+  maxAttempts = 3,
+  retryDelayMs = 250,
 }) {
   if (!token) return "unavailable";
-  try {
-    const response = await fetchImpl(runsUrl, {
-      headers: {
-        accept: "application/vnd.github+json",
-        authorization: `Bearer ${token}`,
-        "x-github-api-version": "2022-11-28",
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) return "unavailable";
-    const data = await response.json();
-    const result = describeMonitorCadence(data?.workflow_runs, now);
-    log(`Scheduled health-monitor reason: ${result.reason}`);
-    return result.status;
-  } catch {
+  if (
+    !Number.isInteger(maxAttempts) ||
+    maxAttempts < 1 ||
+    maxAttempts > 5 ||
+    !Number.isFinite(retryDelayMs) ||
+    retryDelayMs < 0 ||
+    retryDelayMs > 5_000
+  ) {
     return "unavailable";
   }
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const response = await fetchImpl(runsUrl, {
+        headers: {
+          accept: "application/vnd.github+json",
+          authorization: `Bearer ${token}`,
+          "x-github-api-version": "2022-11-28",
+        },
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        const result = describeMonitorCadence(data?.workflow_runs, now);
+        log(`Scheduled health-monitor reason: ${result.reason}`);
+        return result.status;
+      }
+      if (
+        attempt < maxAttempts &&
+        (response.status === 429 ||
+          (response.status >= 500 && response.status <= 599))
+      ) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, retryDelayMs * attempt),
+        );
+        continue;
+      }
+      return "unavailable";
+    } catch {
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, retryDelayMs * attempt),
+        );
+        continue;
+      }
+      return "unavailable";
+    }
+  }
+  return "unavailable";
 }
 
 if (
