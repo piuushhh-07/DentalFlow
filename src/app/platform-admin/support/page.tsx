@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { latestReplies } from "@/features/support/lib/latest-replies";
 
@@ -7,6 +8,7 @@ import {
   updateSupportTicketStatus,
 } from "@/features/platform-admin/support-actions";
 import { nextSupportStatus } from "@/features/platform-admin/lib/support-transition";
+import { supportQueueHref } from "@/features/platform-admin/lib/support-queue";
 import { loadSupportQueue } from "@/features/platform-admin/lib/support-queue-loader";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +31,7 @@ export default async function SupportQueuePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const values = await searchParams;
-  const { filters, rows } = await loadSupportQueue(values);
+  const { filters, rows, page, hasNext } = await loadSupportQueue(values);
   const canWrite =
     process.env.DENTALFLOW_PLATFORM_SUPPORT_WRITES_ENABLED === "true";
   const messages: Record<string, string> = {
@@ -55,7 +57,8 @@ export default async function SupportQueuePage({
           <h1 className="mt-2 text-3xl font-semibold">Support queue</h1>
           <p className="mt-2 text-sm text-slate-600">
             Verified support agent and MFA required. No clinical records or
-            requester contact details are shown.
+            requester contact fields are selected. Do not include patient
+            information, contact details or credentials in replies.
           </p>
         </header>
         <form
@@ -131,9 +134,10 @@ export default async function SupportQueuePage({
           </button>
         </form>
         <section className="rounded-xl border bg-white p-5">
-          <h2 className="font-semibold">First 50 matching tickets</h2>
+          <h2 className="font-semibold">Matching tickets · Page {page}</h2>
           <p className="mt-1 text-sm text-slate-600">
-            High priority first, then oldest tickets within each priority.
+            Up to 50 tickets per page. High priority first, then oldest tickets
+            within each priority.
           </p>
           {message && (
             <p role="status" className="mt-3 text-sm">
@@ -256,6 +260,30 @@ export default async function SupportQueuePage({
               ))}
             </ul>
           )}
+          <nav
+            aria-label="Support queue pagination"
+            className="mt-4 flex flex-wrap items-center gap-4 text-sm"
+          >
+            {page > 1 && (
+              <Link
+                href={supportQueueHref(filters, page - 1)}
+                className="underline"
+              >
+                Previous page
+              </Link>
+            )}
+            {hasNext && (
+              <Link
+                href={supportQueueHref(filters, page + 1)}
+                className="underline"
+              >
+                Next page
+              </Link>
+            )}
+            <Link href="/platform-admin/support" className="underline">
+              Reset filters
+            </Link>
+          </nav>
           <p className="mt-4 text-sm text-slate-600">
             {canWrite
               ? "Status changes and operator replies are append-only and audited."

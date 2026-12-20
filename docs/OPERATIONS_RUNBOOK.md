@@ -124,11 +124,14 @@ before real-patient launch.
 
 ## 7. Structured support queue acceptance
 
-The support centre uses structured categories and priorities only. No free-text
-clinical notes, attachments, or customer replies are collected. The requester
-can review their own tickets and recorded status transitions; other clinic
-members cannot read them. Operator IDs appear only in the protected support
-queue, not in the customer timeline.
+The support centre uses structured ticket categories and priorities and permits
+bounded in-app text replies. Do not enter patient information, contact details,
+credentials or clinical notes; no attachments are supported. The requester can
+review their own ticket, transitions and replies. Other clinic members cannot
+read that conversation. Operator IDs are not exposed in the customer timeline.
+The operator queue provides at most 50 tickets per page in high-priority,
+oldest-first order, with bounded navigation and validated filters. After a
+write, the result screen focuses on the affected ticket across all statuses.
 
 Before enabling support:
 
@@ -141,7 +144,9 @@ Before enabling support:
   `/platform-admin/support?status=ALL` and the clinic support page using
   synthetic accounts. Verify cross-clinic, revoked and non-MFA denial.
 - Verify customer history excludes operator identity; confirm operator history
-  contains only structured transitions, actor references and timestamps.
+  contains scoped conversation replies and structured transitions, actor
+  references and timestamps. Validate pagination beyond 50 tickets, filters,
+  and the focused result after a status change or reply.
 - Enable ticket writes only after acceptance. Check stale submissions,
   disallowed transitions, audit persistence and the complete
   OPEN → IN_PROGRESS → RESOLVED → CLOSED sequence. Closing is terminal.
