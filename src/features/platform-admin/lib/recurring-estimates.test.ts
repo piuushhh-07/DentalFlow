@@ -81,7 +81,7 @@ test("scheduled cancellations stay outside all six recurring plan totals", () =>
 test("discounted estimates require scoped immutable one-cycle evidence and reject prior payments", async () => {
   let sql = "";
   const db = {
-    $queryRaw: async (strings: TemplateStringsArray, ..._values: unknown[]) => {
+    $queryRaw: async (strings: TemplateStringsArray) => {
       sql = strings.join("?");
       return [];
     },
