@@ -114,7 +114,55 @@ export async function readRecurringEstimates(
           AND payment."clinicId" = clinic.id
           AND payment.status = 'SUCCEEDED'
           AND payment.currency = 'INR'
-          AND payment."amountMinor" = plan."amountMinor"
+          AND (
+            payment."amountMinor" = plan."amountMinor"
+            OR EXISTS (
+              SELECT 1
+              FROM public.platform_coupon_redemptions redemption
+              JOIN public.platform_coupons coupon
+                ON coupon.code = redemption."couponCode"
+                AND coupon.version = redemption."couponVersion"
+              WHERE redemption."clinicId" = clinic.id
+                AND redemption."subscriptionId" = current_subscription.id
+                AND redemption.status = 'REDEEMED'
+                AND redemption."redeemedAt" <= ${asOf}
+                AND redemption."planCode" = plan.code
+                AND plan.code = ANY(coupon."planCodes")
+                AND coupon.state = 'ACTIVE'
+                AND coupon.percent = redemption.percent
+                AND coupon."startsAt" = redemption."startsAt"
+                AND coupon."endsAt" = redemption."endsAt"
+                AND coupon."providerOfferId" = redemption."providerOfferId"
+                AND coupon."discountDurationCycles" = redemption."discountDurationCycles"
+                AND redemption."originalMinor" = plan."amountMinor"
+                AND redemption."discountDurationCycles" = 1
+                AND redemption."expectedMinor" = payment."amountMinor"
+                AND redemption."expectedMinor" > 0
+                AND redemption."discountMinor" > 0
+                AND redemption."originalMinor" - redemption."discountMinor" =
+                    redemption."expectedMinor"
+                AND redemption."discountMinor" =
+                    (redemption."originalMinor"::bigint * redemption.percent / 100)
+                -- Only the first cleared payment is eligible for a one-cycle
+                -- discount. Any other succeeded payment at the same or earlier
+                -- timestamp makes the discounted record ambiguous.
+                AND NOT EXISTS (
+                  SELECT 1 FROM public.billing_payments earlier
+                  WHERE earlier."clinicId" = clinic.id
+                    AND earlier."subscriptionId" = current_subscription.id
+                    AND earlier.id <> payment.id
+                    AND earlier.status = 'SUCCEEDED'
+                    AND (earlier."paidAt" IS NULL OR earlier."paidAt" <= payment."paidAt")
+                )
+                AND NOT EXISTS (
+                  SELECT 1 FROM public.platform_coupon_redemptions competing
+                  WHERE competing."clinicId" = clinic.id
+                    AND competing."subscriptionId" = current_subscription.id
+                    AND competing.id <> redemption.id
+                    AND competing.status = 'REDEEMED'
+                )
+            )
+          )
           AND payment."paidAt" >= current_subscription."currentPeriodStart"
           AND payment."paidAt" <= ${asOf}
           AND payment."paidAt" < current_subscription."currentPeriodEnd"

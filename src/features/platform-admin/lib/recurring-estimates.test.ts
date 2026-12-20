@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { summarizeRecurringEstimates } from "./recurring-estimates";
+import type { PrismaClient } from "@prisma/client";
+
+import {
+  readRecurringEstimates,
+  summarizeRecurringEstimates,
+} from "./recurring-estimates";
 
 test("recurring estimates normalize annual and monthly amounts exactly", () => {
   const result = summarizeRecurringEstimates([
@@ -71,4 +76,26 @@ test("scheduled cancellations stay outside all six recurring plan totals", () =>
   assert.throws(() =>
     summarizeRecurringEstimates([{ ...rows[0], count: BigInt(0) }]),
   );
+});
+
+test("discounted estimates require scoped immutable one-cycle evidence and reject prior payments", async () => {
+  let sql = "";
+  const db = {
+    $queryRaw: async (strings: TemplateStringsArray) => {
+      sql = strings.join("?");
+      return [];
+    },
+  } as unknown as Pick<PrismaClient, "$queryRaw">;
+  await readRecurringEstimates(db);
+  assert.match(sql, /redemption\."clinicId" = clinic.id/);
+  assert.match(sql, /redemption\."subscriptionId" = current_subscription.id/);
+  assert.match(sql, /redemption.status = 'REDEEMED'/);
+  assert.match(sql, /redemption\."discountDurationCycles" = 1/);
+  assert.match(sql, /redemption\."planCode" = plan.code/);
+  assert.match(sql, /coupon.version = redemption\."couponVersion"/);
+  assert.match(sql, /coupon.percent = redemption.percent/);
+  assert.match(sql, /earlier\."paidAt" IS NULL/);
+  assert.match(sql, /redemption\."expectedMinor" = payment\."amountMinor"/);
+  assert.match(sql, /earlier\."paidAt" <= payment\."paidAt"/);
+  assert.match(sql, /competing.status = 'REDEEMED'/);
 });

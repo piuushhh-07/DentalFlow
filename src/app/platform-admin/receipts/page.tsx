@@ -183,8 +183,11 @@ export default async function PlatformReceiptsPage() {
           </h2>
           <p className="mt-3 text-sm leading-6 text-slate-600">
             Includes active subscriptions with matching stored payment evidence.
-            Excludes expired periods, scheduled cancellations and unpaid trials.
-            These estimates use local records only and may include test data.
+            A first-period discount counts only when a redeemed one-cycle coupon
+            snapshot matches the stored payment. Later periods require the
+            contracted price. Excludes expired periods, scheduled cancellations
+            and unpaid trials. These estimates use local records only and may
+            include test data.
           </p>
           <dl className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
@@ -220,8 +223,9 @@ export default async function PlatformReceiptsPage() {
             ))}
           </ul>
           <p className="mt-3 text-sm text-slate-600">
-            ARR annualizes current contracted prices. MRR divides the total by
-            12 and rounds once to the nearest paise.
+            ARR annualizes current contracted recurring prices, not temporarily
+            discounted receipts. MRR divides the total by 12 and rounds once to
+            the nearest paise.
           </p>
           <h3 className="mt-5 font-semibold">Scheduled cancellations</h3>
           <p className="mt-2 text-sm leading-6 text-slate-600">
