@@ -31,7 +31,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: dentalflow-disposable-supabase-integration
+  # Each GitHub-hosted runner provisions its own localhost-only stack. Do not
+  # let unrelated pull requests replace each other in the pending queue.
+  group: dentalflow-disposable-supabase-integration-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
