@@ -3,14 +3,15 @@ import { createPrismaClient } from "../src/lib/db/prisma-client";
 import { storedTrialConsentSchema } from "../src/features/billing/lib/trial-consent";
 import { isStagingWebhookTarget } from "../src/features/billing/lib/staging-webhook-target";
 import {
-  matchesCapturedCharge,
   selectEvidencePlan,
   verifyActiveAutoPayEvidence,
-  verifyChargePeriod,
   verifyEvidenceCaptureCount,
   verifyProviderCapturedCharge,
+  verifyProcessedAuthorization,
   verifyProcessedCancellation,
+  verifyProcessedCharge,
   verifyTrialCancellation,
+  verifyTrialSchedule,
 } from "./staging-charge-evidence";
 
 function required(key: string) {
@@ -74,8 +75,7 @@ async function main() {
     assert.equal(subscription.planVersion.amountMinor, plan.amountMinor);
     assert.equal(subscription.planVersion.interval, plan.interval);
     assert.ok(subscription.trialStartedAt && subscription.trialEndsAt);
-    assert.equal(+subscription.trialEndsAt, consent.firstChargeAt);
-    assert.ok(+subscription.trialStartedAt <= consent.checkoutExpiresAt);
+    verifyTrialSchedule(subscription, consent);
     const providerId = subscription.providerSubscriptionId;
     const planId = subscription.planVersion.providerPlanId;
     assert.ok(providerId && planId);
@@ -87,6 +87,21 @@ async function main() {
     assert.equal(remote.notes?.clinic_id, claim.clinicId);
     assert.equal(remote.notes?.local_subscription_id, subscription.id);
     assert.equal(remote.start_at * 1000, consent.firstChargeAt);
+    assert.equal(remote.expire_by * 1000, consent.checkoutExpiresAt);
+    assert.equal(remote.notes?.plan_code, plan.code);
+    assert.equal(
+      remote.notes?.plan_version,
+      String(subscription.planVersion.version),
+    );
+    const authorizations = await db.billingWebhookEvent.findMany({
+      where: {
+        eventType: "subscription.authenticated",
+        status: "PROCESSED",
+        payload: { path: ["subscription", "id"], equals: providerId },
+      },
+      take: 2,
+    });
+    verifyProcessedAuthorization(authorizations, subscription, planId);
     verifyEvidenceCaptureCount(
       phase,
       subscription.payments.map((payment) => payment.providerPaymentId),
@@ -164,17 +179,14 @@ async function main() {
           ],
         },
         orderBy: { eventCreatedAt: "asc" },
+        take: 2,
       });
-      const event = events.find((entry) =>
-        matchesCapturedCharge(
-          entry.payload,
-          { id: providerId, planId },
-          payment,
-        ),
+      latestPeriod = verifyProcessedCharge(
+        events,
+        { id: providerId, planId },
+        payment,
+        latestPeriod.end,
       );
-      assert.ok(event, "Missing matching processed charge webhook");
-      assert.ok(+event.eventCreatedAt >= consent.firstChargeAt);
-      latestPeriod = verifyChargePeriod(event.payload, latestPeriod.end);
     }
     assert.equal(
       subscription.currentPeriodStart?.getTime(),
