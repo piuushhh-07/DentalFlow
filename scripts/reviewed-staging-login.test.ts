@@ -187,3 +187,53 @@ test("staging clinic navigation rejects absolute and malformed paths", () => {
     false,
   );
 });
+
+test("hosted E2E dispatcher binds immutable reviewed Preview and full workflow revision", async () => {
+  const { validateStagingE2eTarget } = await import("./staging-e2e-target");
+  const preview =
+    "https://dental-flow-1l5evo9mi-piuushhh-07s-projects.vercel.app";
+  const sha = "a".repeat(40);
+  const clinic = "10000000-0000-4000-8000-000000000001";
+  const env = {
+    E2E_REVIEWED_DEPLOYMENT_URL: preview,
+    PLAYWRIGHT_BASE_URL: preview + "/",
+    E2E_ALLOWED_HOST: new URL(preview).hostname,
+    E2E_REVIEWED_DEPLOYMENT_SHA: sha,
+    GITHUB_SHA: sha,
+    VERCEL_AUTOMATION_BYPASS_SECRET: "synthetic",
+    E2E_OWNER_EMAIL: "owner@example.test",
+    E2E_OWNER_PASSWORD: "synthetic",
+    E2E_STAFF_EMAIL: "staff@example.test",
+    E2E_STAFF_PASSWORD: "synthetic",
+    E2E_TEST_CLINIC_ID: clinic,
+  };
+  assert.equal(validateStagingE2eTarget(env), sha);
+
+  for (const change of [
+    { E2E_REVIEWED_DEPLOYMENT_SHA: "a".repeat(7) },
+    { E2E_REVIEWED_DEPLOYMENT_SHA: "b".repeat(40) },
+    { E2E_REVIEWED_DEPLOYMENT_URL: "https://dental-flow-brown.vercel.app" },
+    {
+      E2E_REVIEWED_DEPLOYMENT_URL:
+        "https://dental-flow-git-master-piuushhh-07s-projects.vercel.app",
+    },
+    { E2E_REVIEWED_DEPLOYMENT_URL: preview + "?private=synthetic" },
+    { PLAYWRIGHT_BASE_URL: preview.replace("1l5evo9mi", "000000000") },
+    { E2E_ALLOWED_HOST: "other.test" },
+    { E2E_OWNER_PASSWORD: "" },
+    { E2E_STAFF_EMAIL: "OWNER@example.test" },
+    { E2E_TEST_CLINIC_ID: "malformed" },
+    { E2E_ALLOW_RESOURCE_MUTATIONS: "1" },
+  ]) {
+    assert.throws(() => validateStagingE2eTarget({ ...env, ...change }));
+  }
+  assert.equal(
+    validateStagingE2eTarget({
+      ...env,
+      E2E_ALLOW_RESOURCE_MUTATIONS: "1",
+      E2E_RESOURCE_TEST_CLINIC_ID: clinic,
+      E2E_RESOURCE_TEST_ALLOWED_HOST: new URL(preview).hostname,
+    }),
+    sha,
+  );
+});
