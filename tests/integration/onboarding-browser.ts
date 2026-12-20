@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect, type Browser, type Page } from "@playwright/test";
 import { exerciseOperatorSignIn } from "./operator-browser";
+import { checkClinicHelp } from "../e2e/check-clinic-help";
 import { expectClinicDenial } from "../e2e/expect-clinic-denial";
 import { createPrismaClient } from "../../src/lib/db/prisma-client";
 import { DENTALFLOW_COMMERCIAL_PLANS } from "../../src/features/billing/lib/billing-commercial-plans";
@@ -274,6 +275,9 @@ if (!process.argv.includes("--check-target")) {
         ).toBeVisible();
         await expectClinicDenial(staff, url);
       }
+      await checkClinicHelp(owner, home);
+      await staff.setViewportSize({ width: 375, height: 812 });
+      await checkClinicHelp(staff, home);
       await owner.goto(billing);
       // Unlike a streamed page, a denied download must have an HTTP 404.
       const download = await staff.request.get(
@@ -293,6 +297,12 @@ if (!process.argv.includes("--check-target")) {
       await expectClinicDenial(staff, billing);
       await expectClinicDenial(staff, home);
       await expectClinicDenial(staff, home + "/setup");
+      await expectClinicDenial(staff, home + "/support");
+      await expect(
+        staff.getByRole("searchbox", {
+          name: "Search help and common questions",
+        }),
+      ).toHaveCount(0);
       await staff.goto(app + "/onboarding");
       await expect(staff).toHaveURL(app + "/onboarding");
       await owner.reload();
