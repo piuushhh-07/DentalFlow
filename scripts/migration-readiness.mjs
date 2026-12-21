@@ -5,6 +5,11 @@ import { fileURLToPath } from "node:url";
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
+export function canonicalMigrationSqlBytes(bytes) {
+  // Match the LF representation committed by the migration .gitattributes rule.
+  return Buffer.from(bytes.toString("latin1").replace(/\r\n/g, "\n"), "latin1");
+}
+
 // Diagnostic only. Pin both sides of the reviewed 68cc3e9 -> 40ce000
 // change. A known ledger digest cannot explain a later edit to the SQL.
 const conversion = "20261118170000_patient_lead_conversion";
@@ -152,7 +157,7 @@ if (
         `../prisma/migrations/${name}/migration.sql`,
         import.meta.url,
       );
-      const bytes = readFileSync(file);
+      const bytes = canonicalMigrationSqlBytes(readFileSync(file));
       expectedSql.set(name, bytes);
       checksums.set(name, sha256(bytes));
     }

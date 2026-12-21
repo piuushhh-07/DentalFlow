@@ -11,6 +11,7 @@ import {
   runProductionMigrationGate,
   runStagingMigrationGate,
 } from "./hosted-schema-gate.mjs";
+import { canonicalMigrationSqlBytes } from "./migration-readiness.mjs";
 
 const checksum = "a".repeat(64);
 const readExpected = () => new Map([["001_initial", checksum]]);
@@ -33,13 +34,14 @@ const completed = [...repository]
   .sort()
   .map(([migration_name, checksum], i) => {
     if (windowsIndexes.has(i)) {
-      const sql = readFileSync(
-        new URL(
-          "../prisma/migrations/" + migration_name + "/migration.sql",
-          import.meta.url,
+      const sql = canonicalMigrationSqlBytes(
+        readFileSync(
+          new URL(
+            "../prisma/migrations/" + migration_name + "/migration.sql",
+            import.meta.url,
+          ),
         ),
-        "utf8",
-      );
+      ).toString("utf8");
       checksum = createHash("sha256")
         .update(sql.replace(/\n/g, "\r\n"))
         .digest("hex");

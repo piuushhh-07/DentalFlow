@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 
 import {
   assessMigrationLedger,
+  canonicalMigrationSqlBytes,
   classifyMigrationChecksums,
 } from "./migration-readiness.mjs";
 
@@ -17,6 +18,13 @@ const row = (migration_name, changes = {}) => ({
   finished_at: "2026-12-05T00:00:00Z",
   rolled_back_at: null,
   ...changes,
+});
+
+test("canonical SQL bytes match LF Git content from CRLF working trees", () => {
+  const lf = Buffer.from("SELECT 1;\nSELECT 2;\n");
+  const crlf = Buffer.from("SELECT 1;\r\nSELECT 2;\r\n");
+  assert.deepEqual(canonicalMigrationSqlBytes(lf), lf);
+  assert.deepEqual(canonicalMigrationSqlBytes(crlf), lf);
 });
 
 test("reports current only when all expected migrations are completed", () => {

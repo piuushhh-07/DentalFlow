@@ -10,7 +10,10 @@ import {
   assessStagingHistory,
   readStagingEvidence,
 } from "./staging-history.mjs";
-import { assessMigrationLedger } from "./migration-readiness.mjs";
+import {
+  assessMigrationLedger,
+  canonicalMigrationSqlBytes,
+} from "./migration-readiness.mjs";
 
 const mainProjectId = "prj_C2kvDBOvsOCRv5sNirIuqZmMxMj7";
 const stagingReceiverId = "prj_GDAQjCIJOoEOMUPpshCF2l2qhB31";
@@ -87,7 +90,11 @@ export function expectedMigrationChecksums() {
     names.map((name) => [
       name,
       createHash("sha256")
-        .update(readFileSync(new URL(`${name}/migration.sql`, root)))
+        .update(
+          canonicalMigrationSqlBytes(
+            readFileSync(new URL(`${name}/migration.sql`, root)),
+          ),
+        )
         .digest("hex"),
     ]),
   );
