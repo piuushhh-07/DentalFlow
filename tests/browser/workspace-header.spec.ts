@@ -28,7 +28,7 @@ test("clinic header keeps notification and sign-out controls usable across width
   await page.setContent('<div id="root"></div>');
   await page.addStyleTag({ content: styles.css });
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
-  for (const width of [320, 375, 768, 1280]) {
+  for (const width of [320, 375, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     const notifications = page.getByRole("link", { name: "Notifications" });
     await expect(notifications).toHaveAttribute(

@@ -33,7 +33,7 @@ test("mobile navigation exposes every clinic module without horizontal scrolling
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
   const nav = page.getByRole("navigation", { name: "Mobile navigation" });
   const more = nav.locator("summary");
-  for (const width of [320, 375, 768]) {
+  for (const width of [320, 375, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 700 });
     await expect(nav.getByRole("link")).toHaveCount(3);
     for (const control of [more, ...(await nav.getByRole("link").all())]) {
