@@ -24,6 +24,24 @@ FROM public."_prisma_migrations"
 ORDER BY migration_name;
 ```
 
+Copy the same query from
+`D:\DentalFlow-Private\export-migration-ledger.sql`. Run it once in each
+Supabase project using a read-only SQL-editor session. Export/download each
+result as CSV, then save it outside Git as:
+
+- `D:\DentalFlow-Private\staging-migration-ledger.csv`
+- `D:\DentalFlow-Private\production-migration-ledger.csv`
+
+Convert both CSV exports to the JSON format consumed by the repository checker:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+& "D:\DentalFlow-Private\convert-migration-ledgers.ps1"
+```
+
+The helper only converts local CSV files. It does not connect to Supabase,
+modify records, apply migrations or read credentials.
+
 Save the staging result as `staging-migration-ledger.json` and the production
 result as `production-migration-ledger.json`. Never upload connection
 strings, passwords or backup credentials.
