@@ -1,11 +1,36 @@
 # DentalFlow commercial launch gates
 
-Repository and GitHub evidence reviewed through 16 December 2026 IST. The
+Repository and GitHub evidence reviewed through 21 December 2026 IST. The
 hosted billing walkthrough below remains the separately reviewed 14 December
 staging observation at `a32447b`; it is not evidence from the current checkout.
 
 **Decision: NO-GO for paid-clinic onboarding.** Green repository CI does not
 establish hosted billing, recovery, migration or incident-response readiness.
+
+## Latest migration and recovery evidence — 21 December 2026
+
+- The 80-migration manifest recalculated from committed Git blobs is
+  `6eb2b1e6a9b123fbeb4cb88df57d107b0282c42b96b94889962856414e92b6f6`,
+  matching the existing owner-reviewed repository pin. No pin update or
+  migration-file change is required or made.
+- The owner-supplied read-only ledger exports contain 72 staging rows (70
+  applied, 2 rolled back) and 54 production rows (53 applied, 1 rolled back).
+  There are 10 pending repository migrations in staging and 27 in production;
+  neither export has an unfinished migration, unexpected record, duplicate
+  completion or applied-after-gap sequence.
+- Checksum diagnostics classify staging as 41 exact, 28 line-ending-only and
+  1 reviewed historical checksum; production is 2 exact, 50 line-ending-only
+  and 1 reviewed historical checksum. Neither has an unexplained mismatch.
+  The strict checker remains blocked for both ledgers; these classifications
+  do not authorize deployment or relax checksum enforcement. See the
+  [migration approval report](./MIGRATION_APPROVAL_REPORT.md) and
+  [manifest](./MIGRATION_MANIFEST.json).
+- The owner reports an encrypted staging snapshot and isolated restore passed.
+  No elapsed recovery measurements or independent evidence were supplied,
+  and no production recovery drill is verified. The one-hour RPO, eight-hour
+  RTO and 30-day recovery objectives therefore remain unproven.
+- No hosted migration, production configuration change, payment or paid
+  infrastructure activation was performed.
 
 ## Hosted launch blocker review — 18 December 2026 IST
 
@@ -392,10 +417,10 @@ criteria in [issue #387](https://github.com/piuushhh-07/DentalFlow/issues/387).
 
 ## P0 — Production recovery and migrations
 
-| Hosted migration ledger | Completed | Pending | Unfinished |
-| ----------------------- | --------: | ------: | ---------: |
-| Staging                 |        70 |       0 |          0 |
-| Production              |        53 |      17 |          0 |
+| Hosted migration ledger (21 Dec export) | Rows | Applied | Rolled-back | Pending repository migrations | Unfinished |
+| --------------------------------------- | ---: | ------: | ----------: | ----------------------------: | ---------: |
+| Staging                                 |   72 |      70 |           2 |                            10 |          0 |
+| Production                              |   54 |      53 |           1 |                            27 |          0 |
 
 On 14 December 2026 IST, the completed, active migration names matched the first 53 repository migrations in production and all 70 in staging. Production has a contiguous pending batch. Neither project had unfinished active entries.
 
@@ -425,7 +450,10 @@ The [recovery inventory](./DISASTER_RECOVERY_RUNBOOK.md) confirms Free-tier prod
 
 On 13 December 2026, Piyush Kolte approved the [recovery targets](./DISASTER_RECOVERY_RUNBOOK.md#2-approved-recovery-objectives-and-ownership) and became the initial recovery and escalation owner. The maximum data loss is one hour, the maximum outage is eight hours and both data sources require 30 days of recoverable history. The [populated upgrade drill](https://github.com/piuushhh-07/DentalFlow/actions/runs/49070209894) preserved both synthetic clinic histories through migrations 54–70, restored the migration 53 archive to an empty database and successfully reapplied the pending SQL.
 
-The off-site destination, isolated hosted target and any spending remain unapproved. Verify actual backup freshness, separate Storage recovery and measured service restoration before opening the migration gate.
+The owner-reported staging drill does not establish a production off-site
+destination, timed restore, Storage recovery, or approval for spending. Verify
+actual backup freshness, separate Storage recovery and measured service
+restoration before opening the migration gate.
 See [recovery issue #324](https://github.com/piuushhh-07/DentalFlow/issues/324)
 and [Storage migration issue #329](https://github.com/piuushhh-07/DentalFlow/issues/329).
 
