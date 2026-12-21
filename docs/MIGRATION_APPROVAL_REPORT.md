@@ -76,9 +76,9 @@ read-only checker. Rolled-back rows were preserved in the files and excluded
 from applied-migration and checksum classification as the checker specifies.
 
 | Environment | Ledger rows | Rolled back | Applied rows | Exact | Line-ending-only | Known historical | Unexplained | Pending | Checker result |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Staging | 72 | 2 | 70 | 41 | 28 | 1 | 0 | 10 | Blocked |
-| Production | 54 | 1 | 53 | 52 | 0 | 1 | 0 | 27 | Blocked |
+| ----------- | ----------: | ----------: | -----------: | ----: | ---------------: | ---------------: | ----------: | ------: | -------------- |
+| Staging     |          72 |           2 |           70 |    41 |               28 |                1 |           0 |      10 | Blocked        |
+| Production  |          54 |           1 |           53 |    52 |                0 |                1 |           0 |      27 | Blocked        |
 
 All line-ending-only results are byte-checksum differences explained by
 uniform LF/CRLF conversion. The known historical mismatch in each export is
