@@ -1,7 +1,7 @@
 ﻿{
-  "repository_commit": "f1da0b2d647c534b554360f855c313cc8845ed98",
+  "repository_commit": "01e0204c28417ca4bf73b2e6fda0784cdb698b87",
   "migration_count": 80,
-  "manifest": "53c97cbbf1db3261aa2a6e3687e260fb3f7c5856c893e128082d5d78e0331698",
+  "manifest": "6eb2b1e6a9b123fbeb4cb88df57d107b0282c42b96b94889962856414e92b6f6",
   "migrations": [
     {
       "migration_name": "20261015000000_initial",
@@ -9,31 +9,31 @@
     },
     {
       "migration_name": "20261015010000_preventive_recall_completion_and_deduplication",
-      "checksum": "b7d3c5e112fdd36640e8bab85b90ecdcb6894e6b516b72b20a44990b7fdfd266"
+      "checksum": "3673503fd4b9c73b6aac3e43372d995622d3023f2611e22d935a383bc375e7d1"
     },
     {
       "migration_name": "20261015020000_follow_up_message_lookup_index",
-      "checksum": "e6ac81db2ab180dd8960cd5fbdac783b32531c4d5a808f06e1e1f66199a4c6b9"
+      "checksum": "e68d414c69de133f8b12e80d8f6c9e22f3df805bcba2f2c5b5c409defc2b837c"
     },
     {
       "migration_name": "20261015030000_manual_whatsapp_confirmation",
-      "checksum": "edde92644f5eb7a1f34dbfa92caab53285ebf1c59fc78af81591ac2498a03601"
+      "checksum": "e88b0b6d7fc624f60104c29403a315aee5f366d90e6e34d045178087ba9d351c"
     },
     {
       "migration_name": "20261015040000_message_confirmation_consistency",
-      "checksum": "7d9400630fd848ebe36ca8b6c12ae9b9bab49fe7d08e23c82b3f8ae9ccf48e4d"
+      "checksum": "0fb2153c7406b24be8021df2625f9c7e7a32cb3432a87bcb0f8f38f5a44f7be4"
     },
     {
       "migration_name": "20261015050000_opened_at_is_optional",
-      "checksum": "6b9a746052b3ee68a7fdc3fcc3fbebdb4b8dfc4d4996c0560c1ebfd1c27f413c"
+      "checksum": "21ab8fad523dcee1dd167e59404f098c9463b92d553766e67f731d4991403da8"
     },
     {
       "migration_name": "20261015060000_treatment_plan_completion_timestamp",
-      "checksum": "4d82bd7d703522aad78d2a4dbdcf375edec63f1e73cb1eb2463cbf8698c9db7e"
+      "checksum": "8b91f54c34e2e43499d06a8ea2826acfe4b2a2434846275f2672fb89d44b3594"
     },
     {
       "migration_name": "20261015070000_clinic_report_indexes",
-      "checksum": "928fd5c34d8e432e1f807de12775b0453bbc9c82ca9ef36ff89f5b82c65930d5"
+      "checksum": "b2b7fcd0cf039107aaaea92e2d435e080abd9b64d56cea031666c7a16ddfba54"
     },
     {
       "migration_name": "20261016220000_insurance_management_mvp",
@@ -41,203 +41,203 @@
     },
     {
       "migration_name": "20261018010000_treatment_financial_management",
-      "checksum": "a8251f55ce24cd3bd3f00efea593b9205edb9e5eb931cadb9a789d9d7f3f9159"
+      "checksum": "b7ad8fccbef17117e002e5dc39b8f4726c6bebb6f961d3627806e1bc187461ce"
     },
     {
       "migration_name": "20261020120000_appointments",
-      "checksum": "eaab11a843f641bf3417e0f8cb0566155d19de93a6dd22c9393a87d12f0b1fd1"
+      "checksum": "b15f77a10767e0b692563b45be17e839ee1de5edf3d8d1e7e33ad7e0d595915f"
     },
     {
       "migration_name": "20261020152000_insurance_workflow_completion",
-      "checksum": "e73bb07076af31bad6a42402456c88dfa2a29b09031dd5ca936ebfea5eb7488f"
+      "checksum": "954074de3c95c0d27ce8dd8de8887c1884bcea6a904296261699515f584dbbd8"
     },
     {
       "migration_name": "20261020160000_insurance_document_ai",
-      "checksum": "3e3f2642085d46f5d7ef495784a456dd0ae7fa97e453119e85960d61587c3463"
+      "checksum": "a71201798c151260d0ce94ddc276a6007fc48eec122c0c65a63e506a505aac15"
     },
     {
       "migration_name": "20261024130000_treatment_finance_row_level_security",
-      "checksum": "a3b527425a4124e9a51f529f579790f3d555934504c4be618f3d8f80569af6da"
+      "checksum": "08ad92c200b75d2134f7ed336c398c02c160c686b7ff22441244971ce212ed39"
     },
     {
       "migration_name": "20261024150000_unique_active_appointment_per_treatment_visit",
-      "checksum": "d79aed2cd16463dbfc8d017ac1be7cffdf18628a106194a65bfd5ada39a57db7"
+      "checksum": "4ba340cd79ada733ac623dbeaf6509d69894e56a2ddad35d060bec5b705e7219"
     },
     {
       "migration_name": "20261024160000_subscription_billing_foundation",
-      "checksum": "b79c278582fbe2f1a13ea680fe58f530b099d2db2e6a4685785a716c2d921cb0"
+      "checksum": "c5ec7ec21a0b222700f8ab0ad6a324dfa64b5ffbe0ff99a7fff420c5c189c626"
     },
     {
       "migration_name": "20261025100000_insurance_storage_exact_delete",
-      "checksum": "c64f7bdc2df02ad0e09fd741a86fbba45ff61392c26bdd67f969fa491ba421db"
+      "checksum": "d56e8a4e06fb3b183dae478504f834c6b7a771352b40b22ef6a8d250fab028be"
     },
     {
       "migration_name": "20261026120000_odontogram",
-      "checksum": "2463bcd554085944a6a6b5203c2f7cee0a30c1ef56eb14192fe3c9766a35d473"
+      "checksum": "15f938dad843eaede685e694850e01282946e614b0cf9026f52dc5a6847e8a61"
     },
     {
       "migration_name": "20261026130000_dental_clinical_records",
-      "checksum": "6b7f11e2316c0ff7c7c9c71fa83ddb75de4967a9220a5bbdc234e611d61c9581"
+      "checksum": "3c333327fe67ecdb4eb778b5871d09cf1c18a375679032fbebe06385c51066be"
     },
     {
       "migration_name": "20261102010000_digital_prescriptions",
-      "checksum": "2ab429c9ce0ff5dc155c38aecd8ac844233e0507585727cc12d9a2b514fcf2e8"
+      "checksum": "1988d31be8692e067c4c4bd1c14c538d79b36377e9f894f4c3002e33f36a1082"
     },
     {
       "migration_name": "20261102020000_treatment_estimates",
-      "checksum": "1ad505f66fb0dc071bce4f475abcd912804246644c7a20294aabe7132f8852e0"
+      "checksum": "2c177cc47f47411c58957dc8899e74e6dbbd689905c2701e7c83ce1695b87919"
     },
     {
       "migration_name": "20261102100000_schedule_resources_and_booking_requests",
-      "checksum": "af3a0f4e0f4c5c694fb31def47a95a9bb9048224b1cd95290f8d15a79618d5ce"
+      "checksum": "bc34b0ae4d617c4bf04b43b1e6f4b89f9bf1dc775fd4dca3a041e06c21b71e8f"
     },
     {
       "migration_name": "20261106190000_dentist_staff_profiles_and_permissions",
-      "checksum": "9eb18bfdfb071a837844af88e91d09776223eeb1da0789c2d6477e3cdbce1177"
+      "checksum": "75489596641b887b3edcf7e9be2f3d9412ab242e854c4bfd86455f0446e2642c"
     },
     {
       "migration_name": "20261109230000_clinic_membership_revocation",
-      "checksum": "2d0b4f458d191fc01a570da85156c91cf5bbed729c1021143d3317895f8be8c7"
+      "checksum": "42c4ff36449f1dcd68a21d0da89043e8dec660b011cce649a4e4f2ab0c8b70e6"
     },
     {
       "migration_name": "20261111190000_lock_down_staff_tables_and_storage_rpc",
-      "checksum": "2b5cacf9e94a66d1df44da860963a233b178fcbf48876693f8c7147e135bf734"
+      "checksum": "b68f0f66910e768cedfc8c61e1c7c87e390f67b546f5a4f28fc6dd486bbbd8b4"
     },
     {
       "migration_name": "20261111200000_optimize_owner_billing_rls_policies",
-      "checksum": "cb28e497a158812eefde0ce0e0e9a8c214e2e693875869b7e8e0eab2f43ba023"
+      "checksum": "9bde37d3d732b23163cff7831360dd7f14813b63c132e040d3fec0a9b7520b45"
     },
     {
       "migration_name": "20261111210000_add_missing_foreign_key_indexes",
-      "checksum": "810fc16a8c320fde76c050ea9e1550e763a3f269b935faf41ca112a1e78359c0"
+      "checksum": "9b5e8a176239650a1fa32507b44d70775805419c99eddfd368668e8370abd3a7"
     },
     {
       "migration_name": "20261111220000_fix_foreign_key_index_order",
-      "checksum": "d2e3f509eef69be3fada043beb7aafb2fcfe85e596b8bd67a0c65929f3cbd5ba"
+      "checksum": "2308de08ed6a74e2282c7d90a7dd59f1fd3d124d3dd0f1263193d276e7d4e71a"
     },
     {
       "migration_name": "20261111230000_revoke_insurance_storage_for_inactive_memberships",
-      "checksum": "6c4caa9fdc198990fb052b9917017b4a18632196e334fdca83333c353ad37e03"
+      "checksum": "d5e5e2939edca978768c241aaa4641ddae83022af25f452bddb3a69c1a159332"
     },
     {
       "migration_name": "20261112000000_clinic_inventory",
-      "checksum": "1c564d965d2139b815e5982eafe9a1e95f9257624346d0f6b9d94d5a4b38c149"
+      "checksum": "273723565626e822505bfc6785539257cd0f1f5b625cbf7e51032c8102d0ee2b"
     },
     {
       "migration_name": "20261112010000_clinic_expense_management",
-      "checksum": "14328df91b647fb4abbfd27aabdb32cb5043ceafea27ff96708dd9ab44b9e853"
+      "checksum": "3addaf9209b6818a336ec0d47680603df09cdc3865bcb31719e3c08ba3b06c19"
     },
     {
       "migration_name": "20261112020000_clinic_working_hours",
-      "checksum": "81bc29dcf25a031ef3fee2d6c69caba85964acfaf4efa52b2a26d4ebbfbcbe13"
+      "checksum": "6229782cc04d5f56043b2ef51df958bdac435aaf896fb936cd3492018aec2f77"
     },
     {
       "migration_name": "20261114090000_patient_archive",
-      "checksum": "c24e6f32b447842f5dbcfb3d2940f9347f9f8649d9a7a3384d2cff716ca20802"
+      "checksum": "58a5497aa3db6cf4b687aa400890779e89c1a7d2f1aca29e2ba985d65889ae7a"
     },
     {
       "migration_name": "20261116150000_billing_scheduled_plan_changes",
-      "checksum": "ce5fb9cf4b02d35fd71f1b6e818a05a7720a7061040a9f501848586d348dc0c0"
+      "checksum": "7a88e2b9ef94ee006214ddc20180951e527137ec681842b1a24124204af550a6"
     },
     {
       "migration_name": "20261116170000_dental_lab_management",
-      "checksum": "efb6c84b70b49d311212ffde032930d05f9d36f88e4167284783b4dfc2ab816c"
+      "checksum": "7d28a8a6b9f1cf735131d94197ba54d6b4a0966a202ab6ce3becc6acf3e3322d"
     },
     {
       "migration_name": "20261116190000_inventory_procurement",
-      "checksum": "f918edda2308f146fd8c457bd5f35a87321753b3ebe3f41c4a3d5abac4f7afd7"
+      "checksum": "1436d196293de60f46ade266c784684149000cc773ede6421c40485749d357c4"
     },
     {
       "migration_name": "20261116210000_sterilisation_infection_control",
-      "checksum": "8d197df1152271d2cb59b2b1cdc031c65d58f075c1c098a44fcc6a80c48882a2"
+      "checksum": "4e2d2cba4bec836a343ce9b55143eb53953382647c8b9721228cb7a2d2eca399"
     },
     {
       "migration_name": "20261116220000_equipment_maintenance",
-      "checksum": "66055ce10205057fbd1c6aae949b0c23401b277b0a02e21799c4d163fd27cf8a"
+      "checksum": "bd99206f42cd08e6d99c34bd2da0cf814f97421a7dca2713386e8a54070c36b6"
     },
     {
       "migration_name": "20261117180000_daily_cash_register",
-      "checksum": "5ae102846abe45b882f55482870e3f02c1a1961cf3304a4fbb0afa0818e90bce"
+      "checksum": "c22b70bfdd4ce777397a998e569e0b9325d6786f84cb6dcc52b49e04fdc87252"
     },
     {
       "migration_name": "20261117183000_vendor_bills_payables",
-      "checksum": "f78b8222af21c6936582277d8d55395df7a7ee5eee98f469e6aba242ee12118c"
+      "checksum": "fdf5eb3cde430e26d25590fb118993e324fb968d3e8b0d61ac20eed66d697f13"
     },
     {
       "migration_name": "20261117190000_dentist_payouts",
-      "checksum": "388507e9a7edf356fe839a77e487fe3002b7af90259a74040e64453d957ce908"
+      "checksum": "c6dbc0f27d86c692220216607bee25dcf4aeba1eb184279e21a64ef40c63fa6a"
     },
     {
       "migration_name": "20261117193000_staff_attendance_register",
-      "checksum": "e5b6f90522449bfc3306abb43ff271f1fe44fa0810afe9015c9d627551743978"
+      "checksum": "4411559067f10a8cdce4ab6b56c42282029c300f3294dd9fd6d5b0c4519fa3a0"
     },
     {
       "migration_name": "20261117200000_staff_leave_management",
-      "checksum": "47798f5f4d8f20265a339d0d5c4a76726c9c4c2e025b613cf999fe7a711e8b2e"
+      "checksum": "87ad33736849204364e55853025e090246329372531255da047b958767c8a47f"
     },
     {
       "migration_name": "20261118100000_patient_appointment_cancellation_requests",
-      "checksum": "d494eb2c573c6c0b781fe80c964389ec0fd717e2c14fe1f758bd86e60dea6ed0"
+      "checksum": "fc51bdaf279b27b0844b1849c970fa6f6abd82295ffb28bc163fa72f41ca7a7d"
     },
     {
       "migration_name": "20261118160000_patient_lead_crm",
-      "checksum": "ae357a331f9b32491127e12924e7c93919b651f9e56fdad29cd788c90eede0fa"
+      "checksum": "a8360e47ed7b27890895b78b9bfaa8cb36733b1e2fb7716f9b5d4b40440241a9"
     },
     {
       "migration_name": "20261118170000_patient_lead_conversion",
-      "checksum": "b5f535c298437b6d4119c0857115a3848c562071f3d7b28b88e95b4107ddf5c3"
+      "checksum": "66d14d1bf50ba36a2db5a283b8e08644c7ede281c73994e6fbd17c02f8dcecc6"
     },
     {
       "migration_name": "20261118170500_patient_lead_conversion_fields",
-      "checksum": "f5e71ee93c980133761f0093a2044a6cb2ff920a6c9a91d05fa529d147b29c19"
+      "checksum": "19d30648661edf6502c87b1d8b4438d95d4d41fb50c0aa34d3946acc6ee82be7"
     },
     {
       "migration_name": "20261118180000_patient_lead_activity_timeline",
-      "checksum": "8186f6db594747bd4cb21469d3d7ef0ad0695910c3e2fb93dec1f1c09e001699"
+      "checksum": "bd8e35950ef55fa7a93d5229185822061ebbe4f887e2995b4ca934eb2f2dc787"
     },
     {
       "migration_name": "20261118190000_multi_branch_clinic_groups",
-      "checksum": "490931e4db816cc0df726d4699a2cbe5a57a80ee61606c2bea1fa93c2b98d82a"
+      "checksum": "73f858139c2812a3cb2f9a164d9e5fa8f6debb2bf9d83bdd82c2795e0a4a314c"
     },
     {
       "migration_name": "20261120230000_finance_payment_idempotency_and_rls",
-      "checksum": "14b96035dbbc323e4ba1a55e59aabe3ef442ffd4f118420139881e70bf85c3d9"
+      "checksum": "854059c5124026958598c33b768823f4e1a4c87dbdbf647eba6484363ebb9b0c"
     },
     {
       "migration_name": "20261121120000_indian_insurance_policy_fields",
-      "checksum": "929b4df5164d0c40d070fde0e84b18eb59bf8bb1be35d43c37c81196d70ba259"
+      "checksum": "23344b42214e0cb63e4425cb76fa54c83761fdb5dd99b52c02fe5b87bf630867"
     },
     {
       "migration_name": "20261121120000_secure_clinic_operations_tables",
-      "checksum": "7ac19f58c5e2af72dd9982127c5c1b209e647fe877aa5471a160e072f15e3dc5"
+      "checksum": "a854f60353b927228e8b5a15cc99652f59a2489616dd778c05ba7779151f5814"
     },
     {
       "migration_name": "20261121150000_revoke_remaining_clinic_api_grants",
-      "checksum": "e9263c0b3091256afcff0b04106cf6d15c2cb9c68bfdea017605569405ac3b84"
+      "checksum": "ffbcf381ee41519973904ea1ffebc6bd3f5b6dda595837184f156b592e4a9ec1"
     },
     {
       "migration_name": "20261125100000_index_uncovered_foreign_keys",
-      "checksum": "8cbf19404198af003fa6fd85e42f90b0d9ffef33662d97dcbb9f0a8b5c54d5d7"
+      "checksum": "534e58de3000ad2d4da14209383459c61498492dbff63df5908ac987e63ed60e"
     },
     {
       "migration_name": "20261125203000_revoke_billing_data_api_grants",
-      "checksum": "61989c945509dd2207734eb33ffc95b1a721e77541939b1f83de8c74958f47f7"
+      "checksum": "e7bc5c15d5e9e93bce8ad7c606144f2317224eba70d4f1598285f3f10fc776ae"
     },
     {
       "migration_name": "20261129100000_dentist_payout_payment_idempotency",
-      "checksum": "d1b8f189dc209bf52f8fe98707e6aa8c9ad50eb4b02527c41035093f6f455553"
+      "checksum": "dc3d9cf7876df61cc4cbc349ad0faf5fdd70a94a2e43f56e6a04fc04b879b3ed"
     },
     {
       "migration_name": "20261130100000_move_insurance_storage_authorizer_private",
-      "checksum": "cdb587a5c0c5be40fc974d4b9ccc1b8bf3d149a632dff2c4feb06f00b6e0733a"
+      "checksum": "9b7387c14949fb29ee28d029a79b02cc8d37fef8ef06f90ce2acef09bdf54407"
     },
     {
       "migration_name": "20261203090000_track_provider_checkout_attempts",
-      "checksum": "9a871cd2b12007d8144378040cb15369d4136b9cdd0219bb03740c9188ae1ac1"
+      "checksum": "f8b29917302df550a57138fb8975eae2c91527612214d00901fea4a8ec183737"
     },
     {
       "migration_name": "20261203130000_card_free_trial_claims",
-      "checksum": "c41e80b3b2861ba6fcb00c9dd213085d9e89adf2517cb932263626a2266f5826"
+      "checksum": "8b510a9ac8e677ce88a8c56638c3ac889950d5f364ccf980aaa9c0c259df9810"
     },
     {
       "migration_name": "20261207120000_allow_scheduled_trial_reservation",
