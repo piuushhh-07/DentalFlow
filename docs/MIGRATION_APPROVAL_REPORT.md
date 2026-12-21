@@ -1,6 +1,6 @@
 # DentalFlow migration approval report
 
-**Reviewed repository state:** `3d9d96df`
+**Reviewed repository state:** `f1da0b2d647c534b554360f855c313cc8845ed98`
 
 ## Manifest classification
 
@@ -9,6 +9,36 @@
 - Owner-reviewed staging pin: `6eb2b1e6a9b123fbeb4cb88df57d107b0282c42b96b94889962856414e92b6f6`
 - Reviewed migration boundary: through `20261121150000_revoke_remaining_clinic_api_grants`
 - Pending migration count after boundary: 27
+
+The complete machine-readable manifest is in
+[`MIGRATION_MANIFEST.json`](./MIGRATION_MANIFEST.json).
+
+## Owner read-only ledger review
+
+Run this query in the staging and production Supabase SQL editors using an
+authorized read-only database session:
+
+```sql
+SELECT migration_name, checksum, finished_at, rolled_back_at
+FROM public."_prisma_migrations"
+ORDER BY migration_name;
+```
+
+Save the staging result as `staging-migration-ledger.json` and the production
+result as `production-migration-ledger.json`. Never upload connection
+strings, passwords or backup credentials.
+
+From the repository root, classify the exported staging ledger without
+connecting to Supabase:
+
+```powershell
+Get-Content -Raw .\staging-migration-ledger.json |
+  node scripts/migration-readiness.mjs --explain-checksums
+```
+
+For production, use the same read-only command with
+`production-migration-ledger.json`. The command must not show a successful
+result until ledger, migration ordering and checksums are reviewed.
 
 The mismatch is recorded as external evidence requiring owner review. No
 historical migration checksum or pinned manifest was modified.
