@@ -1,14 +1,22 @@
 # DentalFlow migration approval report
 
-**Reviewed repository state:** `f1da0b2d647c534b554360f855c313cc8845ed98`
+**Reviewed repository state:** `01e0204c28417ca4bf73b2e6fda0784cdb698b87`
 
 ## Manifest classification
 
 - Repository migration count: 80
-- Current repository manifest: `53c97cbb1db3261aa2a6e3687e260fb3f7c5856c893e128082d5d78e0331698`
+- Current repository manifest: `53c97cbbf1db3261aa2a6e3687e260fb3f7c5856c893e128082d5d78e0331698`
 - Owner-reviewed staging pin: `6eb2b1e6a9b123fbeb4cb88df57d107b0282c42b96b94889962856414e92b6f6`
 - Reviewed migration boundary: through `20261121150000_revoke_remaining_clinic_api_grants`
 - Pending migration count after boundary: 27
+
+The manifest was independently recalculated from the 80 current repository
+`migration.sql` files by hashing each file's exact bytes, sorting
+`migration_name:sha256` entries by migration name, joining them with commas,
+and hashing the resulting UTF-8 bytes with SHA-256. The computed value matches
+the 64-character manifest in [`MIGRATION_MANIFEST.json`](./MIGRATION_MANIFEST.json).
+The prior value in this report was missing the `f` after `53c97cbb`; no
+migration SQL or owner-reviewed pin was changed.
 
 The complete machine-readable manifest is in
 [`MIGRATION_MANIFEST.json`](./MIGRATION_MANIFEST.json).
@@ -50,13 +58,49 @@ From the repository root, classify the exported staging ledger without
 connecting to Supabase:
 
 ```powershell
-Get-Content -Raw .\staging-migration-ledger.json |
+Get-Content -Raw 'D:\DentalFlow-Private\staging-migration-ledger.json' |
   node scripts/migration-readiness.mjs --explain-checksums
 ```
 
-For production, use the same read-only command with
-`production-migration-ledger.json`. The command must not show a successful
-result until ledger, migration ordering and checksums are reviewed.
+For production, use:
+
+```powershell
+Get-Content -Raw 'D:\DentalFlow-Private\production-migration-ledger.json' |
+  node scripts/migration-readiness.mjs --explain-checksums
+```
+
+### Export classification recorded 21 December 2026
+
+The supplied JSON exports were parsed locally and passed to the existing
+read-only checker. Rolled-back rows were preserved in the files and excluded
+from applied-migration and checksum classification as the checker specifies.
+
+| Environment | Ledger rows | Rolled back | Applied rows | Exact | Line-ending-only | Known historical | Unexplained | Pending | Checker result |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Staging | 72 | 2 | 70 | 41 | 28 | 1 | 0 | 10 | Blocked |
+| Production | 54 | 1 | 53 | 52 | 0 | 1 | 0 | 27 | Blocked |
+
+All line-ending-only results are byte-checksum differences explained by
+uniform LF/CRLF conversion. The known historical mismatch in each export is
+`20261118170000_patient_lead_conversion`, which the checker recognizes only
+as one of its explicitly recorded historical checksums. These classifications
+explain the mismatches; they do not make either ledger pass the check or
+authorize a pin change. The checker reports 29 staging and 1 production
+checksum mismatches, so both results remain blocked. No pending migration was
+applied, and no row or pin was edited.
+
+### Migration rehearsal evidence
+
+The latest `Synthetic database restore` workflow on master completed
+successfully on 19 December 2026 at commit
+`34ddc77fe5feb3f953c7aea4d4a19c462fcdde5f`
+([run 81](https://github.com/piuushhh-07/DentalFlow/actions/runs/50517435542)).
+Its successful job ran `scripts/rehearse-database-restore.sh`, which includes
+the synthetic populated-migration upgrade, archive restore and fallback
+verification. This verifies the scripted synthetic rehearsal at that revision;
+it is not evidence of a Supabase backup restore, production Storage recovery,
+or achieved hosted RPO/RTO. Docker is unavailable on the current workstation,
+so the rehearsal was not repeated locally during this review.
 
 The mismatch is recorded as external evidence requiring owner review. No
 historical migration checksum or pinned manifest was modified.
