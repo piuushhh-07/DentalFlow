@@ -89,6 +89,37 @@ authorize a pin change. The checker reports 29 staging and 1 production
 checksum mismatches, so both results remain blocked. No pending migration was
 applied, and no row or pin was edited.
 
+The 28 staging line-ending-only migrations are:
+
+- `20261112000000_clinic_inventory`
+- `20261112010000_clinic_expense_management`
+- `20261112020000_clinic_working_hours`
+- `20261114090000_patient_archive`
+- `20261116150000_billing_scheduled_plan_changes`
+- `20261116170000_dental_lab_management`
+- `20261116190000_inventory_procurement`
+- `20261116210000_sterilisation_infection_control`
+- `20261116220000_equipment_maintenance`
+- `20261117180000_daily_cash_register`
+- `20261117183000_vendor_bills_payables`
+- `20261117190000_dentist_payouts`
+- `20261117193000_staff_attendance_register`
+- `20261117200000_staff_leave_management`
+- `20261118100000_patient_appointment_cancellation_requests`
+- `20261118160000_patient_lead_crm`
+- `20261118170500_patient_lead_conversion_fields`
+- `20261118180000_patient_lead_activity_timeline`
+- `20261118190000_multi_branch_clinic_groups`
+- `20261120230000_finance_payment_idempotency_and_rls`
+- `20261121120000_secure_clinic_operations_tables`
+- `20261121150000_revoke_remaining_clinic_api_grants`
+- `20261125100000_index_uncovered_foreign_keys`
+- `20261125203000_revoke_billing_data_api_grants`
+- `20261129100000_dentist_payout_payment_idempotency`
+- `20261130100000_move_insurance_storage_authorizer_private`
+- `20261203090000_track_provider_checkout_attempts`
+- `20261203130000_card_free_trial_claims`
+
 ### Migration rehearsal evidence
 
 The latest `Synthetic database restore` workflow on master completed
