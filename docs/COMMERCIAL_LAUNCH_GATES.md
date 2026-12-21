@@ -29,6 +29,15 @@ establish hosted billing, recovery, migration or incident-response readiness.
   No elapsed recovery measurements or independent evidence were supplied,
   and no production recovery drill is verified. The one-hour RPO, eight-hour
   RTO and 30-day recovery objectives therefore remain unproven.
+- GitHub reports the production health-monitor and cadence workflows as
+  active. Cadence run 26 failed closed at 09:40 UTC on 21 December with
+  `completed_run_too_old`; its latest preceding successful health-monitor
+  run was at 05:17 UTC. The next observed successful health check was at
+  13:12 UTC. The checked-in health schedule is every 15 minutes and the
+  cadence workflow is hourly. The cadence failure correctly records missing
+  scheduled evidence; no code defect or owner-approved hosted configuration
+  change was identified. Independent monitoring and schedule reliability
+  remain unverified.
 - No hosted migration, production configuration change, payment or paid
   infrastructure activation was performed.
 
