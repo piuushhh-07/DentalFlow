@@ -118,9 +118,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)" = "$GITHUB_SHA"
+          node scripts/check-migration-apply.mjs staging
           unset GH_TOKEN
-          node scripts/staging-recovery-check.mjs
           npx prisma migrate deploy
 
       - name: Verify migration status

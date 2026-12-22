@@ -19,6 +19,10 @@ on:
         description: "Exact positive pending migration count reviewed for this target"
         required: true
         type: string
+      recovery_point_utc:
+        description: "Verified common database and private file recovery point (YYYY-MM-DDTHH:MM:SSZ), less than 1 hour old at apply"
+        required: true
+        type: string
       confirm_recovery_and_staging_acceptance:
         description: "Confirm separately reviewed recovery point, rollback readiness and staging acceptance"
         required: true
@@ -108,7 +112,14 @@ jobs:
           node --import tsx scripts/reviewed-migration-preflight.mjs --production-migration-preflight
 
       - name: Apply pending Prisma migrations
-        run: npx prisma migrate deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECOVERY_POINT_UTC: ${{ inputs.recovery_point_utc }}
+          CONFIRM_RECOVERY_AND_STAGING_ACCEPTANCE: ${{ inputs.confirm_recovery_and_staging_acceptance }}
+        run: |
+          node scripts/check-migration-apply.mjs production
+          unset GH_TOKEN
+          npx prisma migrate deploy
 
       - name: Verify migration status
         run: npx prisma migrate status

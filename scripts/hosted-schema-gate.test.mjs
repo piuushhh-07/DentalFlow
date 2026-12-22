@@ -559,7 +559,7 @@ test("manual staging inspection cannot run the write steps without an explicit y
   );
   assert.match(
     write,
-    /if: inputs.confirm_staging_migration == 'yes'\s+env:\s+GH_TOKEN:[^\n]+\s+run: \|\s+test [^\n]+commits\/master[^\n]+\s+unset GH_TOKEN\s+node scripts\/staging-recovery-check.mjs\s+npx prisma migrate deploy/,
+    /if: inputs.confirm_staging_migration == 'yes'\s+env:\s+GH_TOKEN:[^\n]+\s+run: \|\s+node scripts\/check-migration-apply\.mjs staging\s+unset GH_TOKEN\s+npx prisma migrate deploy/,
   );
   assert.match(workflow, /BACKUP_STARTED_UTC: .*inputs.backup_started_utc/);
   assert.match(
