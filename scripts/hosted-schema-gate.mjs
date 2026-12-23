@@ -8,9 +8,9 @@ import { Client } from "pg";
 import { createPostgresConnectionOptions } from "../src/lib/db/prisma-client.ts";
 import {
   assessStagingHistory,
-  readStagingEvidence,
+  readHistoryEvidence,
+  assessProductionHistory,
 } from "./staging-history.mjs";
-import { assessMigrationLedger } from "./migration-readiness.mjs";
 
 const mainProjectId = "prj_C2kvDBOvsOCRv5sNirIuqZmMxMj7";
 const stagingReceiverId = "prj_GDAQjCIJOoEOMUPpshCF2l2qhB31";
@@ -117,7 +117,7 @@ async function readHostedSchemaState(
       SELECT migration_name, checksum, finished_at::text, rolled_back_at::text
       FROM public._prisma_migrations
     `);
-    const evidence = staging ? await readStagingEvidence(client) : undefined;
+    const evidence = await readHistoryEvidence(client, !staging && ledgerOnly);
     let snapshotStorageReady;
     if (snapshotStorage) {
       // The approved snapshot contains Storage metadata only.
@@ -223,7 +223,7 @@ export async function runHostedSchemaGate({
     const expected = readExpected();
     report = staging
       ? assessStagingHistory(expected, state, "postflight")
-      : assessMigrationLedger(expected, state.rows);
+      : assessProductionHistory(expected, state, "postflight");
   } catch {
     throw new Error("Hosted schema gate could not verify migration readiness.");
   }
@@ -291,7 +291,7 @@ async function runMigrationGate({
     const expected = readExpected();
     report = staging
       ? assessStagingHistory(expected, state, phase)
-      : assessMigrationLedger(expected, state.rows);
+      : assessProductionHistory(expected, state, phase);
     // This is an upgrade gate for an existing production database, not
     // authorization to initialize a new database from an empty ledger.
     if (

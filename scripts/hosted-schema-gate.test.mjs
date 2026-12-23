@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
-import { assessStagingHistory } from "./staging-history.mjs";
+import {
+  assessProductionHistory,
+  assessStagingHistory,
+} from "./staging-history.mjs";
 import { checkStagingRecovery } from "./staging-recovery-check.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -206,11 +209,8 @@ test("local and disposable builds do not read a hosted database", async () => {
 test("both hosted targets require the complete schema and ledger", async () => {
   for (const VERCEL_ENV of ["production", "preview"]) {
     const ready =
-      VERCEL_ENV === "preview" ? staged : { rows: [row], available: true };
-    const readExpected =
-      VERCEL_ENV === "preview"
-        ? () => repository
-        : () => new Map([[row.migration_name, checksum]]);
+      VERCEL_ENV === "preview" ? staged : productionFixture("postflight");
+    const readExpected = () => repository;
     assert.equal(
       await runHostedSchemaGate({
         environment: hostedEnvironment(VERCEL_ENV),
@@ -268,57 +268,116 @@ const productionEnvironment = {
   DIRECT_URL: fixtureUrl,
 };
 
-test("production preflight permits only exact current or contiguous pending history", async () => {
-  const run = (rows) =>
-    runProductionMigrationGate({
-      phase: "preflight",
-      environment: productionEnvironment,
-      readState: async (_environment, options) => {
-        assert.equal(options.ledgerOnly, true);
-        return { rows };
-      },
-      readExpected,
-    });
-
-  await assert.rejects(run([]), /could not verify readiness/);
-  assert.deepEqual(await run([row]), { status: "current", pending: 0 });
-  for (const rows of [
-    [{ ...row, checksum: "b".repeat(64) }],
-    [{ ...row, finished_at: null }],
-    [row, row],
-    [{ ...row, migration_name: "unknown" }],
-  ]) {
-    await assert.rejects(run(rows), /blocked an inconsistent schema or ledger/);
-  }
-});
-
-test("production postflight requires all migrations and security objects", async () => {
-  const run = (state) =>
-    runProductionMigrationGate({
-      phase: "postflight",
-      environment: productionEnvironment,
-      readState: async (_environment, options) => {
-        assert.equal(options.ledgerOnly, false);
-        return state;
-      },
-      readExpected,
-    });
-
-  assert.deepEqual(await run(ready), { status: "current", pending: 0 });
-  await assert.rejects(
-    run({ rows: [], available: true }),
-    /could not verify readiness/,
+// Reconstruct the reviewed bytes independently of the aggregate ledger pins.
+function productionFixture(phase) {
+  const pre = phase === "preflight";
+  const pins = JSON.parse(
+    readFileSync(new URL("production-history.json", import.meta.url)),
   );
-  for (const state of [
-    { ...ready, available: false },
-    { ...ready, rows: [{ ...row, checksum: "b".repeat(64) }] },
-  ]) {
-    await assert.rejects(
-      run(state),
-      /blocked an inconsistent schema or ledger/,
-    );
-  }
-});
+  const rows = [...repository]
+    .sort()
+    .slice(0, pre ? 53 : 80)
+    .map(([migration_name, checksum], i) => {
+      if (i < 53 && i !== 0 && i !== 8) {
+        const dir = i === 45 ? "fixtures/" : "../prisma/migrations/";
+        const sql = readFileSync(
+          new URL(dir + migration_name + "/migration.sql", import.meta.url),
+          "utf8",
+        );
+        checksum = createHash("sha256")
+          .update(sql.replace(/\n/g, "\r\n"))
+          .digest("hex");
+      }
+      return { ...row, migration_name, checksum };
+    });
+  rows.push({
+    migration_name: "20261102020000_treatment_estimates",
+    checksum:
+      "c02e3d654b55c053df55cfc492ce61d48bd903750e6ce0b7fa8d34d3620db875",
+    finished_at: null,
+    rolled_back_at: "2026-11-02",
+  });
+  return {
+    rows,
+    available: true,
+    evidence: {
+      catalogue: pins[phase].catalogue,
+      security: pins[phase].security,
+      grants: pre
+        ? "anon|3|3|0,authenticated|3|3|0,service_role|3|3|0"
+        : staged.evidence.grants,
+    },
+  };
+}
+
+for (const phase of ["preflight", "postflight"]) {
+  test(
+    "production accepts only the reviewed " + phase + " boundary",
+    async () => {
+      const pre = phase === "preflight";
+      const good = productionFixture(phase);
+      const run = (state, expected = repository) =>
+        runProductionMigrationGate({
+          phase,
+          environment: productionEnvironment,
+          readState: async (_, options) => {
+            assert.equal(options.ledgerOnly, pre);
+            return state;
+          },
+          readExpected: () => expected,
+        });
+      assert.deepEqual(await run(good), {
+        status: pre ? "pending" : "current",
+        pending: pre ? 27 : 0,
+      });
+      const rows = good.rows;
+      for (const invalid of [
+        [],
+        rows.slice(1),
+        rows.slice(0, -1),
+        [...rows, rows[0]],
+        [{ ...row, migration_name: "unknown" }, ...rows.slice(1)],
+        [{ ...rows[0], finished_at: null }, ...rows.slice(1)],
+        ...[0, 1, 45, rows.length - 2, rows.length - 1].map((i) =>
+          rows.map((r, j) =>
+            i === j ? { ...r, checksum: "b".repeat(64) } : r,
+          ),
+        ),
+      ]) {
+        await assert.rejects(
+          run({ ...good, rows: invalid }),
+          /blocked an inconsistent/,
+        );
+      }
+      for (const field of ["catalogue", "security", "grants"]) {
+        await assert.rejects(
+          run({ ...good, evidence: { ...good.evidence, [field]: "changed" } }),
+          /blocked an inconsistent/,
+        );
+      }
+      const altered = new Map(repository);
+      altered.set(rows[1].migration_name, rows[1].checksum);
+      await assert.rejects(run(good, altered), /blocked an inconsistent/);
+      assert.equal(
+        assessStagingHistory(repository, good, phase).status,
+        "blocked",
+      );
+      assert.equal(
+        assessProductionHistory(repository, fixture(phase), phase).status,
+        "blocked",
+      );
+      await assert.rejects(
+        run(productionFixture(pre ? "postflight" : "preflight")),
+        /blocked an inconsistent/,
+      );
+      if (!pre)
+        await assert.rejects(
+          run({ ...good, available: false }),
+          /blocked an inconsistent/,
+        );
+    },
+  );
+}
 
 test("production migration gate rejects incorrect targets before reading", async () => {
   for (const environment of [
