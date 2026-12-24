@@ -215,36 +215,41 @@ export async function readFailedPaymentRecoveryReconciliation(
 ): Promise<FailedPaymentRecoveryReconciliation> {
   const { start, end } = receiptWindow(asOf);
   const rows = await db.$queryRaw<FailedPaymentRecoveryRow[]>`
-    WITH failed_payments AS NOT MATERIALIZED (
-      SELECT payment."providerPaymentId"
-      FROM public.billing_payments payment
-      WHERE payment.status = 'FAILED'
-        AND payment.currency = 'INR'
-        AND payment."amountMinor" > 0
-        AND payment."createdAt" >= ${start}
-        AND payment."createdAt" < ${end}
+    WITH failed_payment_events AS NOT MATERIALIZED (
+      SELECT DISTINCT event.payload #>> '{payment,id}' AS "providerPaymentId"
+      FROM public.billing_webhook_events event
+      WHERE event.status = 'PROCESSED'
+        AND event."eventType" IN ('subscription.pending', 'subscription.halted')
+        AND event.payload #>> '{payment,status}' = 'failed'
+        AND event.payload #>> '{payment,currency}' = 'INR'
+        AND event."eventCreatedAt" >= ${start}
+        AND event."eventCreatedAt" < ${end}
     )
     SELECT
-      (SELECT count(*) FROM failed_payments)::bigint AS "failedPayments",
+      (SELECT count(*) FROM failed_payment_events)::bigint AS "failedPayments",
       (SELECT count(*)
-       FROM failed_payments failed
+       FROM failed_payment_events failed
        WHERE EXISTS (
          SELECT 1
-         FROM public.billing_payments recovered
-         WHERE recovered."providerPaymentId" = failed."providerPaymentId"
-           AND recovered.status = 'SUCCEEDED'
-           AND recovered.currency = 'INR'
-           AND recovered."paidAt" < ${end}
+         FROM public.billing_webhook_events recovered
+         WHERE recovered.status = 'PROCESSED'
+           AND recovered."eventType" = 'subscription.charged'
+           AND recovered.payload #>> '{payment,status}' = 'captured'
+           AND recovered.payload #>> '{payment,id}' =
+                 failed."providerPaymentId"
+           AND recovered."eventCreatedAt" < ${end}
        ))::bigint AS "recoveredPayments",
       (SELECT count(*)
-       FROM failed_payments failed
+       FROM failed_payment_events failed
        WHERE NOT EXISTS (
          SELECT 1
-         FROM public.billing_payments recovered
-         WHERE recovered."providerPaymentId" = failed."providerPaymentId"
-           AND recovered.status = 'SUCCEEDED'
-           AND recovered.currency = 'INR'
-           AND recovered."paidAt" < ${end}
+         FROM public.billing_webhook_events recovered
+         WHERE recovered.status = 'PROCESSED'
+           AND recovered."eventType" = 'subscription.charged'
+           AND recovered.payload #>> '{payment,status}' = 'captured'
+           AND recovered.payload #>> '{payment,id}' =
+                 failed."providerPaymentId"
+           AND recovered."eventCreatedAt" < ${end}
        ))::bigint AS "unresolvedFailures"
   `;
   if (rows.length !== 1 || !rows[0]) {

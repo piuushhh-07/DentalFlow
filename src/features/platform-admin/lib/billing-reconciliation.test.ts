@@ -129,7 +129,7 @@ test("failed-payment reconciliation separates recovered and unresolved failures"
   );
 });
 
-test("failed-payment reconciliation queries bounded local failed receipts", async () => {
+test("failed-payment reconciliation queries bounded local webhook failures", async () => {
   let queryText = "";
   const db = {
     $queryRaw: async (strings: TemplateStringsArray) => {
@@ -151,9 +151,12 @@ test("failed-payment reconciliation queries bounded local failed receipts", asyn
   assert.equal(report.unresolvedFailures, 2);
   assert.equal(report.start.toISOString(), "2026-01-02T00:00:00.000Z");
   assert.equal(report.end, asOf);
-  assert.match(queryText, /billing_payments/);
-  assert.match(queryText, /payment.status = 'FAILED'/);
-  assert.match(queryText, /recovered.status = 'SUCCEEDED'/);
+  assert.match(queryText, /billing_webhook_events/);
+  assert.match(queryText, /subscription\.pending/);
+  assert.match(queryText, /subscription\.halted/);
+  assert.match(queryText, /subscription\.charged/);
+  assert.match(queryText, /payment,status.*failed/);
+  assert.match(queryText, /payment,status.*captured/);
   assert.match(queryText, /providerPaymentId/);
   assert.doesNotMatch(queryText, /customerId|patient/);
 });
