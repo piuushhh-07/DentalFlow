@@ -20,6 +20,20 @@ export type BillingReconciliation = {
   chargeEventsWithoutPayment: number;
 };
 
+export type FailedPaymentRecoveryReconciliation = {
+  failedPayments: number;
+  recoveredPayments: number;
+  unresolvedFailures: number;
+  start: Date;
+  end: Date;
+};
+
+type FailedPaymentRecoveryRow = {
+  failedPayments: bigint;
+  recoveredPayments: bigint;
+  unresolvedFailures: bigint;
+};
+
 const countKeys = [
   "succeededPayments",
   "matchedPayments",
@@ -159,6 +173,85 @@ export async function readBillingReconciliation(
   }
   return {
     ...summarizeBillingReconciliation(rows[0]),
+    start,
+    end,
+  };
+}
+
+export function summarizeFailedPaymentRecovery(
+  row: FailedPaymentRecoveryRow,
+): Omit<FailedPaymentRecoveryReconciliation, "start" | "end"> {
+  const keys = [
+    "failedPayments",
+    "recoveredPayments",
+    "unresolvedFailures",
+  ] as const;
+  const counts = Object.fromEntries(
+    keys.map((key) => {
+      const value = row[key];
+      if (
+        typeof value !== "bigint" ||
+        value < BigInt(0) ||
+        value > BigInt(Number.MAX_SAFE_INTEGER)
+      ) {
+        throw new Error("Invalid failed-payment reconciliation aggregate.");
+      }
+      return [key, Number(value)];
+    }),
+  ) as Record<(typeof keys)[number], number>;
+
+  if (
+    counts.recoveredPayments + counts.unresolvedFailures !==
+    counts.failedPayments
+  ) {
+    throw new Error("Inconsistent failed-payment reconciliation aggregate.");
+  }
+  return counts;
+}
+
+export async function readFailedPaymentRecoveryReconciliation(
+  db: Pick<PrismaClient, "$queryRaw">,
+  asOf = new Date(),
+): Promise<FailedPaymentRecoveryReconciliation> {
+  const { start, end } = receiptWindow(asOf);
+  const rows = await db.$queryRaw<FailedPaymentRecoveryRow[]>`
+    WITH failed_payments AS NOT MATERIALIZED (
+      SELECT payment."providerPaymentId"
+      FROM public.billing_payments payment
+      WHERE payment.status = 'FAILED'
+        AND payment.currency = 'INR'
+        AND payment."amountMinor" > 0
+        AND payment."createdAt" >= ${start}
+        AND payment."createdAt" < ${end}
+    )
+    SELECT
+      (SELECT count(*) FROM failed_payments)::bigint AS "failedPayments",
+      (SELECT count(*)
+       FROM failed_payments failed
+       WHERE EXISTS (
+         SELECT 1
+         FROM public.billing_payments recovered
+         WHERE recovered."providerPaymentId" = failed."providerPaymentId"
+           AND recovered.status = 'SUCCEEDED'
+           AND recovered.currency = 'INR'
+           AND recovered."paidAt" < ${end}
+       ))::bigint AS "recoveredPayments",
+      (SELECT count(*)
+       FROM failed_payments failed
+       WHERE NOT EXISTS (
+         SELECT 1
+         FROM public.billing_payments recovered
+         WHERE recovered."providerPaymentId" = failed."providerPaymentId"
+           AND recovered.status = 'SUCCEEDED'
+           AND recovered.currency = 'INR'
+           AND recovered."paidAt" < ${end}
+       ))::bigint AS "unresolvedFailures"
+  `;
+  if (rows.length !== 1 || !rows[0]) {
+    throw new Error("Invalid failed-payment reconciliation aggregate row.");
+  }
+  return {
+    ...summarizeFailedPaymentRecovery(rows[0]),
     start,
     end,
   };

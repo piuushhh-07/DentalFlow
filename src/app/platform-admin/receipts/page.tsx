@@ -134,6 +134,35 @@ export default async function PlatformReceiptsPage() {
               reconciled.
             </p>
           )}
+          {report.failedPaymentRecovery ? (
+            <dl className="mt-5 grid gap-4 sm:grid-cols-3">
+              {[
+                [
+                  "Failed receipts",
+                  report.failedPaymentRecovery.failedPayments,
+                ],
+                [
+                  "Recovered by a later capture",
+                  report.failedPaymentRecovery.recoveredPayments,
+                ],
+                [
+                  "Unresolved failures",
+                  report.failedPaymentRecovery.unresolvedFailures,
+                ],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-sm text-slate-600">{label}</dt>
+                  <dd className="mt-1 text-2xl font-semibold">
+                    {new Intl.NumberFormat("en-IN").format(Number(value))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="mt-4 text-sm font-medium text-amber-800" role="alert">
+              Failed-payment recovery reconciliation is unavailable.
+            </p>
+          )}
           <p className="mt-4 text-sm text-slate-600">
             Test or demonstration records may be included. Verify against the
             provider before recognizing revenue or resolving an operational
