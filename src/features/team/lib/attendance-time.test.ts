@@ -12,7 +12,11 @@ test("converts India clinic local time to UTC", () => {
 
 test("converts a daylight-saving-aware clinic time", () => {
   assert.equal(
-    clinicLocalTimeToUtc("2026-01-15", "09:30", "America/New_York").toISOString(),
+    clinicLocalTimeToUtc(
+      "2026-01-15",
+      "09:30",
+      "America/New_York",
+    ).toISOString(),
     "2026-01-15T14:30:00.000Z",
   );
 });

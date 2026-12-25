@@ -147,11 +147,11 @@ export function AppointmentForm({
               {visits
                 .filter((visit) => visit.patientId === selectedPatientId)
                 .map((visit) => (
-                <option key={visit.id} value={visit.id}>
-                  {patientNames.get(visit.patientId) ?? "Patient"} ·{" "}
-                  {visit.treatmentPlan.name} · Visit {visit.visitNumber}
-                </option>
-              ))}
+                  <option key={visit.id} value={visit.id}>
+                    {patientNames.get(visit.patientId) ?? "Patient"} ·{" "}
+                    {visit.treatmentPlan.name} · Visit {visit.visitNumber}
+                  </option>
+                ))}
             </select>
           </label>
         </>

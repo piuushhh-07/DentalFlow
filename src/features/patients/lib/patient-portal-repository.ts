@@ -1,9 +1,6 @@
 import "server-only";
 
-import {
-  AppointmentStatus,
-  TreatmentEstimateStatus,
-} from "@prisma/client";
+import { AppointmentStatus, TreatmentEstimateStatus } from "@prisma/client";
 
 import { prisma } from "@/lib/db/prisma";
 import { listSuspendedClinicIds } from "@/features/clinic-access/lib/access-state";

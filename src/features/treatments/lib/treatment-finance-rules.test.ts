@@ -112,7 +112,6 @@ test("refunds cannot exceed net received payments and ledger handles credits", (
   );
 });
 
-
 test("financial idempotency hashes include payment references and audit reasons", () => {
   const base = treatmentFinancialEntrySchema.parse({
     entryType: "REFUND",

@@ -92,16 +92,15 @@ export function AppointmentRequestQueue({
   requests: readonly AppointmentRequest[];
 }) {
   if (requests.length === 0) {
-    return <p className="text-sm text-slate-600">No pending booking requests.</p>;
+    return (
+      <p className="text-sm text-slate-600">No pending booking requests.</p>
+    );
   }
 
   return (
     <ul className="space-y-3">
       {requests.map((request) => (
-        <li
-          className="rounded-lg border border-slate-200 p-4"
-          key={request.id}
-        >
+        <li className="rounded-lg border border-slate-200 p-4" key={request.id}>
           <p className="font-semibold text-slate-900">{request.patientName}</p>
           <p className="mt-1 text-sm text-slate-600">
             {request.phoneNumber} ·{" "}

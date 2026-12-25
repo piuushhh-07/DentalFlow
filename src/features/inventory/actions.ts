@@ -168,7 +168,11 @@ export async function recordInventoryMovement(
               clinicId: membership.clinicId,
               itemId: item.id,
               quantityRemaining: { gt: 0 },
-              ...(parsed.data.type === "WASTAGE" ? {} : { OR: [{ expiryDate: null }, { expiryDate: { gte: today } }] }),
+              ...(parsed.data.type === "WASTAGE"
+                ? {}
+                : {
+                    OR: [{ expiryDate: null }, { expiryDate: { gte: today } }],
+                  }),
             },
             orderBy: [
               { expiryDate: { sort: "asc", nulls: "last" } },
@@ -224,12 +228,18 @@ export async function recordInventoryMovement(
                 ? null
                 : new Prisma.Decimal(parsed.data.unitCost),
             reference: parsed.data.reference || null,
-            notes: [
-              parsed.data.type === "WASTAGE" && parsed.data.notes
-                ? `Wastage reason: ${parsed.data.notes}`
-                : parsed.data.notes || null,
-              batchUsage.length ? `FEFO batches: ${batchUsage.join(", ")}` : null,
-            ].filter(Boolean).join(" · ").slice(0, 500) || null,
+            notes:
+              [
+                parsed.data.type === "WASTAGE" && parsed.data.notes
+                  ? `Wastage reason: ${parsed.data.notes}`
+                  : parsed.data.notes || null,
+                batchUsage.length
+                  ? `FEFO batches: ${batchUsage.join(", ")}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+                .slice(0, 500) || null,
           },
         });
       },
@@ -244,11 +254,17 @@ export async function recordInventoryMovement(
     }
     if (
       error instanceof Error &&
-      ["INSUFFICIENT_NON_EXPIRED_BATCH_STOCK", "INSUFFICIENT_TRACKED_BATCH_STOCK"].includes(error.message)
+      [
+        "INSUFFICIENT_NON_EXPIRED_BATCH_STOCK",
+        "INSUFFICIENT_TRACKED_BATCH_STOCK",
+      ].includes(error.message)
     ) {
       redirect(inventoryPath(membership.clinicId, "insufficient-batch-stock"));
     }
-    if (error instanceof Error && error.message === "USE_PROCUREMENT_FOR_BATCH_STOCK_IN") {
+    if (
+      error instanceof Error &&
+      error.message === "USE_PROCUREMENT_FOR_BATCH_STOCK_IN"
+    ) {
       redirect(inventoryPath(membership.clinicId, "use-procurement"));
     }
     if (error instanceof Error && error.message === "ITEM_NOT_FOUND") {

@@ -34,10 +34,16 @@ const orderSchema = z.object({
   material: z.string().trim().max(120).optional(),
   shade: z.string().trim().max(40).optional(),
   instructions: z.string().trim().max(2000).optional(),
-  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
-    const parsed = new Date(`${value}T00:00:00.000Z`);
-    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-  }),
+  dueDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine((value) => {
+      const parsed = new Date(`${value}T00:00:00.000Z`);
+      return (
+        !Number.isNaN(parsed.getTime()) &&
+        parsed.toISOString().slice(0, 10) === value
+      );
+    }),
   quotedAmount: z.preprocess(
     (value) => (value === "" || value === undefined ? undefined : value),
     z.coerce.number().finite().min(0).max(1_000_000_000).optional(),
@@ -61,7 +67,9 @@ function dateOnly(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
 }
 
-export async function createDentalLabPartner(formData: FormData): Promise<never> {
+export async function createDentalLabPartner(
+  formData: FormData,
+): Promise<never> {
   const parsed = partnerSchema.safeParse({
     clinicId: formData.get("clinicId"),
     name: formData.get("name"),
@@ -72,10 +80,16 @@ export async function createDentalLabPartner(formData: FormData): Promise<never>
     notes: formData.get("notes") ?? "",
   });
   if (!parsed.success) redirect("/clinics");
-  const membership = await requireClinicRole(parsed.data.clinicId, [ClinicRole.OWNER]);
+  const membership = await requireClinicRole(parsed.data.clinicId, [
+    ClinicRole.OWNER,
+  ]);
   try {
     await prisma.$transaction(async (tx) => {
-      await assertFeatureEnabled(tx, membership.clinicId, "dentalLabManagement");
+      await assertFeatureEnabled(
+        tx,
+        membership.clinicId,
+        "dentalLabManagement",
+      );
       await tx.dentalLabPartner.create({
         data: {
           clinicId: membership.clinicId,
@@ -89,12 +103,19 @@ export async function createDentalLabPartner(formData: FormData): Promise<never>
       });
     });
   } catch (error) {
-    if (error instanceof BillingFeatureUnavailableError) redirect(labPath(membership.clinicId, "upgrade-required"));
-    if (error instanceof BillingAccessRestrictedError) redirect(labPath(membership.clinicId, "subscription-restricted"));
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (error instanceof BillingFeatureUnavailableError)
+      redirect(labPath(membership.clinicId, "upgrade-required"));
+    if (error instanceof BillingAccessRestrictedError)
+      redirect(labPath(membership.clinicId, "subscription-restricted"));
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
       redirect(labPath(membership.clinicId, "duplicate-partner"));
     }
-    console.error("Dental lab partner creation failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    console.error("Dental lab partner creation failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     redirect(labPath(membership.clinicId, "error"));
   }
   revalidatePath(`/clinic/${membership.clinicId}/lab`);
@@ -116,17 +137,31 @@ export async function createDentalLabOrder(formData: FormData): Promise<never> {
     quotedAmount: formData.get("quotedAmount") ?? "",
   });
   if (!parsed.success) redirect("/clinics");
-  const membership = await requireClinicRole(parsed.data.clinicId, [ClinicRole.OWNER]);
+  const membership = await requireClinicRole(parsed.data.clinicId, [
+    ClinicRole.OWNER,
+  ]);
   try {
     await prisma.$transaction(async (tx) => {
-      await assertFeatureEnabled(tx, membership.clinicId, "dentalLabManagement");
+      await assertFeatureEnabled(
+        tx,
+        membership.clinicId,
+        "dentalLabManagement",
+      );
       const [patient, partner, treatmentPlan] = await Promise.all([
         tx.patient.findFirst({
-          where: { id: parsed.data.patientId, clinicId: membership.clinicId, archivedAt: null },
+          where: {
+            id: parsed.data.patientId,
+            clinicId: membership.clinicId,
+            archivedAt: null,
+          },
           select: { id: true },
         }),
         tx.dentalLabPartner.findFirst({
-          where: { id: parsed.data.partnerId, clinicId: membership.clinicId, active: true },
+          where: {
+            id: parsed.data.partnerId,
+            clinicId: membership.clinicId,
+            active: true,
+          },
           select: { id: true },
         }),
         parsed.data.treatmentPlanId
@@ -141,7 +176,11 @@ export async function createDentalLabOrder(formData: FormData): Promise<never> {
             })
           : Promise.resolve(null),
       ]);
-      if (!patient || !partner || (parsed.data.treatmentPlanId && !treatmentPlan)) {
+      if (
+        !patient ||
+        !partner ||
+        (parsed.data.treatmentPlanId && !treatmentPlan)
+      ) {
         throw new Error("LAB_RELATION_NOT_FOUND");
       }
       await tx.dentalLabOrder.create({
@@ -157,22 +196,32 @@ export async function createDentalLabOrder(formData: FormData): Promise<never> {
           shade: optional(parsed.data.shade),
           instructions: optional(parsed.data.instructions),
           dueDate: dateOnly(parsed.data.dueDate),
-          quotedAmount: parsed.data.quotedAmount === undefined ? null : new Prisma.Decimal(parsed.data.quotedAmount),
+          quotedAmount:
+            parsed.data.quotedAmount === undefined
+              ? null
+              : new Prisma.Decimal(parsed.data.quotedAmount),
         },
       });
     });
   } catch (error) {
-    if (error instanceof BillingFeatureUnavailableError) redirect(labPath(membership.clinicId, "upgrade-required"));
-    if (error instanceof BillingAccessRestrictedError) redirect(labPath(membership.clinicId, "subscription-restricted"));
-    if (error instanceof Error && error.message === "LAB_RELATION_NOT_FOUND") redirect(labPath(membership.clinicId, "invalid-selection"));
-    console.error("Dental lab order creation failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    if (error instanceof BillingFeatureUnavailableError)
+      redirect(labPath(membership.clinicId, "upgrade-required"));
+    if (error instanceof BillingAccessRestrictedError)
+      redirect(labPath(membership.clinicId, "subscription-restricted"));
+    if (error instanceof Error && error.message === "LAB_RELATION_NOT_FOUND")
+      redirect(labPath(membership.clinicId, "invalid-selection"));
+    console.error("Dental lab order creation failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     redirect(labPath(membership.clinicId, "error"));
   }
   revalidatePath(`/clinic/${membership.clinicId}/lab`);
   redirect(labPath(membership.clinicId, "order-created"));
 }
 
-export async function updateDentalLabOrderStatus(formData: FormData): Promise<never> {
+export async function updateDentalLabOrderStatus(
+  formData: FormData,
+): Promise<never> {
   const parsed = statusSchema.safeParse({
     clinicId: formData.get("clinicId"),
     orderId: formData.get("orderId"),
@@ -181,10 +230,16 @@ export async function updateDentalLabOrderStatus(formData: FormData): Promise<ne
     remakeReason: formData.get("remakeReason") ?? "",
   });
   if (!parsed.success) redirect("/clinics");
-  const membership = await requireClinicRole(parsed.data.clinicId, [ClinicRole.OWNER]);
+  const membership = await requireClinicRole(parsed.data.clinicId, [
+    ClinicRole.OWNER,
+  ]);
   try {
     await prisma.$transaction(async (tx) => {
-      await assertFeatureEnabled(tx, membership.clinicId, "dentalLabManagement");
+      await assertFeatureEnabled(
+        tx,
+        membership.clinicId,
+        "dentalLabManagement",
+      );
       const current = await tx.dentalLabOrder.findFirst({
         where: { id: parsed.data.orderId, clinicId: membership.clinicId },
         select: { id: true, status: true },
@@ -193,28 +248,54 @@ export async function updateDentalLabOrderStatus(formData: FormData): Promise<ne
       if (!canTransitionDentalLabOrder(current.status, parsed.data.status)) {
         throw new Error("LAB_TRANSITION_NOT_ALLOWED");
       }
-      if (parsed.data.status === DentalLabOrderStatus.REMAKE_REQUESTED && !parsed.data.remakeReason?.trim()) {
+      if (
+        parsed.data.status === DentalLabOrderStatus.REMAKE_REQUESTED &&
+        !parsed.data.remakeReason?.trim()
+      ) {
         throw new Error("REMAKE_REASON_REQUIRED");
       }
       const updated = await tx.dentalLabOrder.updateMany({
-        where: { id: current.id, clinicId: membership.clinicId, status: current.status },
+        where: {
+          id: current.id,
+          clinicId: membership.clinicId,
+          status: current.status,
+        },
         data: {
           status: parsed.data.status,
-          ...(parsed.data.status === DentalLabOrderStatus.SENT_TO_LAB ? { sentAt: new Date() } : {}),
-          ...(parsed.data.status === DentalLabOrderStatus.RECEIVED ? { receivedAt: new Date() } : {}),
-          ...(parsed.data.trackingReference !== undefined ? { trackingReference: optional(parsed.data.trackingReference) } : {}),
-          ...(parsed.data.status === DentalLabOrderStatus.REMAKE_REQUESTED ? { remakeReason: parsed.data.remakeReason!.trim() } : {}),
+          ...(parsed.data.status === DentalLabOrderStatus.SENT_TO_LAB
+            ? { sentAt: new Date() }
+            : {}),
+          ...(parsed.data.status === DentalLabOrderStatus.RECEIVED
+            ? { receivedAt: new Date() }
+            : {}),
+          ...(parsed.data.trackingReference !== undefined
+            ? { trackingReference: optional(parsed.data.trackingReference) }
+            : {}),
+          ...(parsed.data.status === DentalLabOrderStatus.REMAKE_REQUESTED
+            ? { remakeReason: parsed.data.remakeReason!.trim() }
+            : {}),
         },
       });
       if (updated.count !== 1) throw new Error("LAB_TRANSITION_CONFLICT");
     });
   } catch (error) {
-    if (error instanceof BillingFeatureUnavailableError) redirect(labPath(membership.clinicId, "upgrade-required"));
-    if (error instanceof BillingAccessRestrictedError) redirect(labPath(membership.clinicId, "subscription-restricted"));
-    if (error instanceof Error && error.message === "LAB_ORDER_NOT_FOUND") redirect(labPath(membership.clinicId, "order-not-found"));
-    if (error instanceof Error && (error.message === "LAB_TRANSITION_NOT_ALLOWED" || error.message === "LAB_TRANSITION_CONFLICT")) redirect(labPath(membership.clinicId, "invalid-transition"));
-    if (error instanceof Error && error.message === "REMAKE_REASON_REQUIRED") redirect(labPath(membership.clinicId, "remake-reason-required"));
-    console.error("Dental lab order update failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    if (error instanceof BillingFeatureUnavailableError)
+      redirect(labPath(membership.clinicId, "upgrade-required"));
+    if (error instanceof BillingAccessRestrictedError)
+      redirect(labPath(membership.clinicId, "subscription-restricted"));
+    if (error instanceof Error && error.message === "LAB_ORDER_NOT_FOUND")
+      redirect(labPath(membership.clinicId, "order-not-found"));
+    if (
+      error instanceof Error &&
+      (error.message === "LAB_TRANSITION_NOT_ALLOWED" ||
+        error.message === "LAB_TRANSITION_CONFLICT")
+    )
+      redirect(labPath(membership.clinicId, "invalid-transition"));
+    if (error instanceof Error && error.message === "REMAKE_REASON_REQUIRED")
+      redirect(labPath(membership.clinicId, "remake-reason-required"));
+    console.error("Dental lab order update failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     redirect(labPath(membership.clinicId, "error"));
   }
   revalidatePath(`/clinic/${membership.clinicId}/lab`);

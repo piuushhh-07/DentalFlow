@@ -101,11 +101,22 @@ export const policyInputSchema = z
     policyNumber: z.string().trim().min(1).max(120),
     productName: optionalText(180),
     uin: optionalText(80),
-    dentalCoverageStatus: z.enum(["NOT_VERIFIED", "COVERED", "ACCIDENT_ONLY", "HOSPITALIZATION_ONLY", "OPD_ADDON", "EXCLUDED"]),
+    dentalCoverageStatus: z.enum([
+      "NOT_VERIFIED",
+      "COVERED",
+      "ACCIDENT_ONLY",
+      "HOSPITALIZATION_ONLY",
+      "OPD_ADDON",
+      "EXCLUDED",
+    ]),
     policyWordingReference: optionalText(500),
     customerInformationSheetReceived: z.boolean(),
-    preExistingWaitingMonths: z.union([z.literal(""), z.coerce.number().int().min(0).max(36)]).transform(v => v === "" ? null : v),
-    specificWaitingMonths: z.union([z.literal(""), z.coerce.number().int().min(0).max(36)]).transform(v => v === "" ? null : v),
+    preExistingWaitingMonths: z
+      .union([z.literal(""), z.coerce.number().int().min(0).max(36)])
+      .transform((v) => (v === "" ? null : v)),
+    specificWaitingMonths: z
+      .union([z.literal(""), z.coerce.number().int().min(0).max(36)])
+      .transform((v) => (v === "" ? null : v)),
     memberReference: optionalText(120),
     validFrom: z.string().date(),
     validUntil: z.string().date(),

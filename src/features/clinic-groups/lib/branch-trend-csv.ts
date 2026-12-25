@@ -1,11 +1,14 @@
 export type CsvValue = string | number;
 
-export function serializeBranchTrendCsv(rows: ReadonlyArray<ReadonlyArray<CsvValue>>): string {
+export function serializeBranchTrendCsv(
+  rows: ReadonlyArray<ReadonlyArray<CsvValue>>,
+): string {
   const csvCell = (value: CsvValue): string => {
     const text = String(value);
-    const safeText = typeof value === "string" && /^[=+@\-\t\r]/.test(text)
-      ? `'${text}`
-      : text;
+    const safeText =
+      typeof value === "string" && /^[=+@\-\t\r]/.test(text)
+        ? `'${text}`
+        : text;
     return `"${safeText.replaceAll('"', '""')}"`;
   };
 

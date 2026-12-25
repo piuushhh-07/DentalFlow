@@ -22,8 +22,24 @@ test("validates real calendar dates", () => {
 });
 
 test("detects intersecting leave date ranges including shared endpoints", () => {
-  assert.equal(leaveDateRangesOverlap("2026-11-10", "2026-11-12", "2026-11-12", "2026-11-15"), true);
-  assert.equal(leaveDateRangesOverlap("2026-11-10", "2026-11-12", "2026-11-13", "2026-11-15"), false);
+  assert.equal(
+    leaveDateRangesOverlap(
+      "2026-11-10",
+      "2026-11-12",
+      "2026-11-12",
+      "2026-11-15",
+    ),
+    true,
+  );
+  assert.equal(
+    leaveDateRangesOverlap(
+      "2026-11-10",
+      "2026-11-12",
+      "2026-11-13",
+      "2026-11-15",
+    ),
+    false,
+  );
 });
 
 test("counts leave days inclusively", () => {

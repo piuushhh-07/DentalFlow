@@ -18,7 +18,10 @@ export async function listStaffAttendanceForMonth(
       revokedAt: null,
       staffProfile: { is: { active: true } },
     },
-    orderBy: [{ staffProfile: { jobTitle: "asc" } }, { user: { displayName: "asc" } }],
+    orderBy: [
+      { staffProfile: { jobTitle: "asc" } },
+      { user: { displayName: "asc" } },
+    ],
     select: {
       userId: true,
       user: { select: { displayName: true, email: true } },

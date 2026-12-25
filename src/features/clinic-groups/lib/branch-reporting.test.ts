@@ -34,16 +34,40 @@ describe("branch report date filters", () => {
       "2026-10-31",
     );
     assert.equal(result.error, null);
-    assert.equal(result.range.startAt.toISOString(), "2026-09-30T18:30:00.000Z");
-    assert.equal(result.range.endExclusiveAt.toISOString(), "2026-10-31T18:30:00.000Z");
+    assert.equal(
+      result.range.startAt.toISOString(),
+      "2026-09-30T18:30:00.000Z",
+    );
+    assert.equal(
+      result.range.endExclusiveAt.toISOString(),
+      "2026-10-31T18:30:00.000Z",
+    );
   });
 
   it("rejects missing, malformed, reversed and overlong custom ranges", () => {
     for (const result of [
       resolveBranchReportRange(now, "Asia/Kolkata", "custom"),
-      resolveBranchReportRange(now, "Asia/Kolkata", "custom", "2026-02-30", "2026-03-01"),
-      resolveBranchReportRange(now, "Asia/Kolkata", "custom", "2026-11-19", "2026-11-18"),
-      resolveBranchReportRange(now, "Asia/Kolkata", "custom", "2025-11-18", "2026-11-19"),
+      resolveBranchReportRange(
+        now,
+        "Asia/Kolkata",
+        "custom",
+        "2026-02-30",
+        "2026-03-01",
+      ),
+      resolveBranchReportRange(
+        now,
+        "Asia/Kolkata",
+        "custom",
+        "2026-11-19",
+        "2026-11-18",
+      ),
+      resolveBranchReportRange(
+        now,
+        "Asia/Kolkata",
+        "custom",
+        "2025-11-18",
+        "2026-11-19",
+      ),
     ]) {
       assert.match(result.error ?? "", /no more than 366 days/);
       assert.equal(result.range.startDate, "2026-10-20");

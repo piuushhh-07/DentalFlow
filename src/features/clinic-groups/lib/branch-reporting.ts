@@ -5,7 +5,13 @@ import {
   type ClinicReportDateRange,
 } from "@/features/reports/lib/report-validation";
 
-export const BRANCH_REPORT_PRESETS = ["7", "30", "90", "month", "custom"] as const;
+export const BRANCH_REPORT_PRESETS = [
+  "7",
+  "30",
+  "90",
+  "month",
+  "custom",
+] as const;
 export type BranchReportPreset = (typeof BRANCH_REPORT_PRESETS)[number];
 
 export type ResolvedBranchReportRange = Readonly<{
@@ -80,7 +86,11 @@ export function resolveBranchReportRange(
     const startDate = `${last30Days.endDate.slice(0, 7)}-01`;
     return {
       preset,
-      range: getClinicReportDateRangeForDates(startDate, last30Days.endDate, timeZone),
+      range: getClinicReportDateRangeForDates(
+        startDate,
+        last30Days.endDate,
+        timeZone,
+      ),
       startDateInput: startDate,
       endDateInput: last30Days.endDate,
       error: null,

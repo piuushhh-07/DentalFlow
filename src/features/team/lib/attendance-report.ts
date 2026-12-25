@@ -25,5 +25,8 @@ export function attendanceDurationMinutes(
   checkOutAt: Date | null,
 ): number {
   if (!checkInAt || !checkOutAt) return 0;
-  return Math.max(0, Math.floor((checkOutAt.getTime() - checkInAt.getTime()) / 60_000));
+  return Math.max(
+    0,
+    Math.floor((checkOutAt.getTime() - checkInAt.getTime()) / 60_000),
+  );
 }

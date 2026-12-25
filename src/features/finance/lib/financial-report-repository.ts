@@ -2,7 +2,10 @@ import "server-only";
 
 import { Prisma, TreatmentPlanStatus } from "@prisma/client";
 
-import { buildReceivablesAging, type ReceivablesAgingSummary } from "@/features/finance/lib/receivables-aging";
+import {
+  buildReceivablesAging,
+  type ReceivablesAgingSummary,
+} from "@/features/finance/lib/receivables-aging";
 import { prisma } from "@/lib/db/prisma";
 
 type ReceivablePlanRow = {
@@ -19,9 +22,14 @@ type ReceivablePlanRow = {
 
 function localDateInZone(date: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
   }).formatToParts(date);
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  const values = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value]),
+  );
   return `${values.year}-${values.month}-${values.day}`;
 }
 
@@ -72,12 +80,17 @@ export async function getClinicReceivablesAging(
     ORDER BY tp."createdAt" ASC
   `;
 
-  return buildReceivablesAging(rows.map((row) => ({
-    ...row,
-    openedAt: new Date(`${localDateInZone(row.openedAt, timeZone)}T00:00:00.000Z`),
-    billedAmount: row.billedAmount.toString(),
-    discounts: row.discounts.toString(),
-    payments: row.payments.toString(),
-    refunds: row.refunds.toString(),
-  })), asOfDate);
+  return buildReceivablesAging(
+    rows.map((row) => ({
+      ...row,
+      openedAt: new Date(
+        `${localDateInZone(row.openedAt, timeZone)}T00:00:00.000Z`,
+      ),
+      billedAmount: row.billedAmount.toString(),
+      discounts: row.discounts.toString(),
+      payments: row.payments.toString(),
+      refunds: row.refunds.toString(),
+    })),
+    asOfDate,
+  );
 }

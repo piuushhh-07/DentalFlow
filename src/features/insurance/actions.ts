@@ -203,7 +203,8 @@ export async function createInsurancePolicyAction(formData: FormData) {
     uin: text(formData, "uin"),
     dentalCoverageStatus: text(formData, "dentalCoverageStatus"),
     policyWordingReference: text(formData, "policyWordingReference"),
-    customerInformationSheetReceived: text(formData, "customerInformationSheetReceived") === "on",
+    customerInformationSheetReceived:
+      text(formData, "customerInformationSheetReceived") === "on",
     preExistingWaitingMonths: text(formData, "preExistingWaitingMonths"),
     specificWaitingMonths: text(formData, "specificWaitingMonths"),
     memberReference: text(formData, "memberReference"),

@@ -1,4 +1,5 @@
-export type ReceivableAgeBucket = "CURRENT_0_30" | "DAYS_31_60" | "DAYS_61_90" | "OVER_90";
+export type ReceivableAgeBucket =
+  "CURRENT_0_30" | "DAYS_31_60" | "DAYS_61_90" | "OVER_90";
 
 export type ReceivablePlanInput = Readonly<{
   id: string;
@@ -32,13 +33,22 @@ export type ReceivablesAgingSummary = Readonly<{
 
 function toPaise(value: string | number): number {
   const amount = Number(value);
-  if (!Number.isFinite(amount)) throw new RangeError("Financial amounts must be finite.");
+  if (!Number.isFinite(amount))
+    throw new RangeError("Financial amounts must be finite.");
   return Math.round(amount * 100);
 }
 
 function daysBetween(start: Date, end: Date): number {
-  const startDay = Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate());
-  const endDay = Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate());
+  const startDay = Date.UTC(
+    start.getUTCFullYear(),
+    start.getUTCMonth(),
+    start.getUTCDate(),
+  );
+  const endDay = Date.UTC(
+    end.getUTCFullYear(),
+    end.getUTCMonth(),
+    end.getUTCDate(),
+  );
   return Math.max(0, Math.floor((endDay - startDay) / 86_400_000));
 }
 
@@ -74,21 +84,28 @@ export function buildReceivablesAging(
     const bucket = getReceivableAgeBucket(ageDays);
     buckets[bucket].count += 1;
     buckets[bucket].amountPaise += outstandingPaise;
-    return [{
-      id: plan.id,
-      patientName: plan.patientName,
-      patientPhone: plan.patientPhone,
-      treatmentName: plan.treatmentName,
-      openedAt: plan.openedAt,
-      ageDays,
-      bucket,
-      outstandingPaise,
-    }];
+    return [
+      {
+        id: plan.id,
+        patientName: plan.patientName,
+        patientPhone: plan.patientPhone,
+        treatmentName: plan.treatmentName,
+        openedAt: plan.openedAt,
+        ageDays,
+        bucket,
+        outstandingPaise,
+      },
+    ];
   });
 
-  items.sort((a, b) => b.ageDays - a.ageDays || b.outstandingPaise - a.outstandingPaise);
+  items.sort(
+    (a, b) => b.ageDays - a.ageDays || b.outstandingPaise - a.outstandingPaise,
+  );
   return {
-    totalOutstandingPaise: Object.values(buckets).reduce((sum, bucket) => sum + bucket.amountPaise, 0),
+    totalOutstandingPaise: Object.values(buckets).reduce(
+      (sum, bucket) => sum + bucket.amountPaise,
+      0,
+    ),
     totalPlans: items.length,
     buckets,
     items,

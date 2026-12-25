@@ -3,7 +3,10 @@ export type MonthOverMonthChange = Readonly<{
   percentageChange: number | null;
 }>;
 
-export function getMonthOverMonthChange(current: number, previous: number): MonthOverMonthChange {
+export function getMonthOverMonthChange(
+  current: number,
+  previous: number,
+): MonthOverMonthChange {
   if (!Number.isFinite(current) || !Number.isFinite(previous)) {
     throw new RangeError("Month-over-month values must be finite numbers.");
   }
@@ -11,6 +14,7 @@ export function getMonthOverMonthChange(current: number, previous: number): Mont
   const absoluteChange = current - previous;
   return {
     absoluteChange,
-    percentageChange: previous === 0 ? null : (absoluteChange / Math.abs(previous)) * 100,
+    percentageChange:
+      previous === 0 ? null : (absoluteChange / Math.abs(previous)) * 100,
   };
 }

@@ -10,7 +10,9 @@ import { clinicLocalTimeToUtc } from "@/features/team/lib/attendance-time";
 
 function parseUuid(value: FormDataEntryValue | null): string | null {
   if (typeof value !== "string") return null;
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    value,
+  )
     ? value
     : null;
 }
@@ -28,21 +30,34 @@ export async function saveStaffAttendance(formData: FormData): Promise<never> {
   const checkOut = formData.get("checkOut");
   const notes = formData.get("notes");
 
-  if (!clinicId || !userId || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (
+    !clinicId ||
+    !userId ||
+    typeof date !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(date)
+  ) {
     redirect("/clinics");
   }
   const actor = await requireClinicRole(clinicId, [ClinicRole.OWNER]);
-  if (!Object.values(StaffAttendanceStatus).includes(status as StaffAttendanceStatus)) {
+  if (
+    !Object.values(StaffAttendanceStatus).includes(
+      status as StaffAttendanceStatus,
+    )
+  ) {
     redirectStatus(clinicId, "invalid");
   }
   if (
     (checkIn !== null && typeof checkIn !== "string") ||
     (checkOut !== null && typeof checkOut !== "string") ||
     (notes !== null && typeof notes !== "string")
-  ) redirectStatus(clinicId, "invalid");
+  )
+    redirectStatus(clinicId, "invalid");
 
   const parsedDate = new Date(`${date}T00:00:00.000Z`);
-  if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
+  if (
+    !Number.isFinite(parsedDate.getTime()) ||
+    parsedDate.toISOString().slice(0, 10) !== date
+  ) {
     redirectStatus(clinicId, "invalid");
   }
   const clinic = await prisma.clinic.findUnique({
@@ -52,16 +67,24 @@ export async function saveStaffAttendance(formData: FormData): Promise<never> {
   if (!clinic) redirectStatus(clinicId, "unavailable");
 
   const selectedStatus = status as StaffAttendanceStatus;
-  const requiresTime = selectedStatus === StaffAttendanceStatus.PRESENT || selectedStatus === StaffAttendanceStatus.HALF_DAY;
+  const requiresTime =
+    selectedStatus === StaffAttendanceStatus.PRESENT ||
+    selectedStatus === StaffAttendanceStatus.HALF_DAY;
   const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
   if (
     requiresTime &&
     (typeof checkIn !== "string" || !timePattern.test(checkIn))
-  ) redirectStatus(clinicId, "invalid");
+  )
+    redirectStatus(clinicId, "invalid");
   if (typeof checkOut === "string" && checkOut && !timePattern.test(checkOut)) {
     redirectStatus(clinicId, "invalid");
   }
-  if (requiresTime && typeof checkOut === "string" && checkOut && checkOut < (checkIn as string)) {
+  if (
+    requiresTime &&
+    typeof checkOut === "string" &&
+    checkOut &&
+    checkOut < (checkIn as string)
+  ) {
     redirectStatus(clinicId, "invalid");
   }
 
@@ -81,16 +104,23 @@ export async function saveStaffAttendance(formData: FormData): Promise<never> {
   const checkInAt = requiresTime
     ? clinicLocalTimeToUtc(date, checkIn as string, clinic.timeZone)
     : null;
-  const checkOutAt = requiresTime && typeof checkOut === "string" && checkOut
-    ? clinicLocalTimeToUtc(date, checkOut, clinic.timeZone)
-    : null;
+  const checkOutAt =
+    requiresTime && typeof checkOut === "string" && checkOut
+      ? clinicLocalTimeToUtc(date, checkOut, clinic.timeZone)
+      : null;
   if (checkInAt && checkOutAt && checkOutAt < checkInAt) {
     redirectStatus(clinicId, "invalid");
   }
 
   try {
     await prisma.clinicStaffAttendance.upsert({
-      where: { userId_clinicId_attendanceDate: { userId, clinicId: actor.clinicId, attendanceDate: parsedDate } },
+      where: {
+        userId_clinicId_attendanceDate: {
+          userId,
+          clinicId: actor.clinicId,
+          attendanceDate: parsedDate,
+        },
+      },
       create: {
         clinicId: actor.clinicId,
         userId,
@@ -99,14 +129,16 @@ export async function saveStaffAttendance(formData: FormData): Promise<never> {
         status: selectedStatus,
         checkInAt,
         checkOutAt,
-        notes: typeof notes === "string" ? notes.trim().slice(0, 500) || null : null,
+        notes:
+          typeof notes === "string" ? notes.trim().slice(0, 500) || null : null,
       },
       update: {
         recordedByUserId: actor.userId,
         status: selectedStatus,
         checkInAt,
         checkOutAt,
-        notes: typeof notes === "string" ? notes.trim().slice(0, 500) || null : null,
+        notes:
+          typeof notes === "string" ? notes.trim().slice(0, 500) || null : null,
       },
     });
   } catch (error) {

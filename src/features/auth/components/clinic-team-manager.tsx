@@ -173,9 +173,7 @@ export function ClinicTeamManager({
                     "Clinic member"}
                 </p>
                 {member.user.displayName && member.user.email && (
-                  <p className="text-sm text-slate-600">
-                    {member.user.email}
-                  </p>
+                  <p className="text-sm text-slate-600">{member.user.email}</p>
                 )}
                 <p className="mt-1 text-xs text-slate-500">
                   {member.role === "OWNER"

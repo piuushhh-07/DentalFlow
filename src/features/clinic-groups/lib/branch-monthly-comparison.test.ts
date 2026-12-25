@@ -28,6 +28,9 @@ describe("branch month-over-month comparison", () => {
 
   it("rejects non-finite inputs", () => {
     assert.throws(() => getMonthOverMonthChange(Number.NaN, 1), RangeError);
-    assert.throws(() => getMonthOverMonthChange(1, Number.POSITIVE_INFINITY), RangeError);
+    assert.throws(
+      () => getMonthOverMonthChange(1, Number.POSITIVE_INFINITY),
+      RangeError,
+    );
   });
 });
