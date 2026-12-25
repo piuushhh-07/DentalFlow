@@ -1,14 +1,27 @@
 # DentalFlow migration approval report
 
-**Reviewed repository state:** `f1da0b2d647c534b554360f855c313cc8845ed98`
+**Reviewed repository state:** `01e0204c28417ca4bf73b2e6fda0784cdb698b87`
 
 ## Manifest classification
 
 - Repository migration count: 80
-- Current repository manifest: `53c97cbb1db3261aa2a6e3687e260fb3f7c5856c893e128082d5d78e0331698`
+- Current repository manifest: `6eb2b1e6a9b123fbeb4cb88df57d107b0282c42b96b94889962856414e92b6f6`
 - Owner-reviewed staging pin: `6eb2b1e6a9b123fbeb4cb88df57d107b0282c42b96b94889962856414e92b6f6`
 - Reviewed migration boundary: through `20261121150000_revoke_remaining_clinic_api_grants`
 - Pending migration count after boundary: 27
+
+The manifest was independently recalculated from the 80 committed Git blobs at
+`01e0204c28417ca4bf73b2e6fda0784cdb698b87`: hash each `migration.sql` blob,
+sort the `migration_name:sha256` entries by migration name, join them with
+commas, and hash the resulting UTF-8 bytes with SHA-256. The result exactly
+matches the owner-reviewed repository pin. No pin update is needed or made.
+
+The previously reported `53c97cbbf1db3261aa2a6e3687e260fb3f7c5856c893e128082d5d78e0331698`
+was calculated from this Windows working tree, not the committed Git blobs.
+Fifty-seven SQL files are LF in Git but CRLF in the working tree; converting
+those CRLF pairs to LF reproduces the Git blobs byte-for-byte. The earlier
+63-character report value was also not a valid repository manifest. The
+machine-readable manifest has been corrected to the committed-blob inventory.
 
 The complete machine-readable manifest is in
 [`MIGRATION_MANIFEST.json`](./MIGRATION_MANIFEST.json).
@@ -50,13 +63,137 @@ From the repository root, classify the exported staging ledger without
 connecting to Supabase:
 
 ```powershell
-Get-Content -Raw .\staging-migration-ledger.json |
+Get-Content -Raw 'D:\DentalFlow-Private\staging-migration-ledger.json' |
   node scripts/migration-readiness.mjs --explain-checksums
 ```
 
-For production, use the same read-only command with
-`production-migration-ledger.json`. The command must not show a successful
-result until ledger, migration ordering and checksums are reviewed.
+For production, use:
+
+```powershell
+Get-Content -Raw 'D:\DentalFlow-Private\production-migration-ledger.json' |
+  node scripts/migration-readiness.mjs --explain-checksums
+```
+
+### Export classification recorded 21 December 2026
+
+The supplied JSON exports were parsed locally and classified against the
+committed Git-blob SQL bytes. Rolled-back rows were preserved in the files and
+excluded from applied-migration and checksum classification as the checker
+specifies.
+
+| Environment | Ledger rows | Rolled back | Applied rows | Exact | Line-ending-only | Known historical | Unexplained | Checksum mismatches | Pending | Checker result |
+| ----------- | ----------: | ----------: | -----------: | ----: | ---------------: | ---------------: | ----------: | ------------------: | ------: | -------------- |
+| Staging     |          72 |           2 |           70 |    41 |               28 |                1 |           0 |                  29 |      10 | Blocked        |
+| Production  |          54 |           1 |           53 |     2 |               50 |                1 |           0 |                  51 |      27 | Blocked        |
+
+All line-ending-only results are byte-checksum differences explained by
+uniform LF/CRLF conversion. The known historical mismatch in each export is
+`20261118170000_patient_lead_conversion`, which the checker recognizes only
+as one of its explicitly recorded historical checksums. These classifications
+explain the mismatches; they do not make either ledger pass the check or
+authorize a migration. The existing strict gate remains blocked in both
+environments. No pending migration was applied, and no row or pin was edited.
+
+The 28 staging line-ending-only migrations are:
+
+```text
+20261015010000_preventive_recall_completion_and_deduplication
+20261015020000_follow_up_message_lookup_index
+20261015030000_manual_whatsapp_confirmation
+20261015040000_message_confirmation_consistency
+20261015050000_opened_at_is_optional
+20261015060000_treatment_plan_completion_timestamp
+20261015070000_clinic_report_indexes
+20261018010000_treatment_financial_management
+20261020120000_appointments
+20261020152000_insurance_workflow_completion
+20261020160000_insurance_document_ai
+20261024130000_treatment_finance_row_level_security
+20261024150000_unique_active_appointment_per_treatment_visit
+20261024160000_subscription_billing_foundation
+20261025100000_insurance_storage_exact_delete
+20261026120000_odontogram
+20261026130000_dental_clinical_records
+20261102010000_digital_prescriptions
+20261102020000_treatment_estimates
+20261102100000_schedule_resources_and_booking_requests
+20261106190000_dentist_staff_profiles_and_permissions
+20261109230000_clinic_membership_revocation
+20261111190000_lock_down_staff_tables_and_storage_rpc
+20261111200000_optimize_owner_billing_rls_policies
+20261111210000_add_missing_foreign_key_indexes
+20261111220000_fix_foreign_key_index_order
+20261111230000_revoke_insurance_storage_for_inactive_memberships
+20261121120000_indian_insurance_policy_fields
+```
+
+The 50 production line-ending-only migrations are:
+
+```text
+20261015010000_preventive_recall_completion_and_deduplication
+20261015020000_follow_up_message_lookup_index
+20261015030000_manual_whatsapp_confirmation
+20261015040000_message_confirmation_consistency
+20261015050000_opened_at_is_optional
+20261015060000_treatment_plan_completion_timestamp
+20261015070000_clinic_report_indexes
+20261018010000_treatment_financial_management
+20261020120000_appointments
+20261020152000_insurance_workflow_completion
+20261020160000_insurance_document_ai
+20261024130000_treatment_finance_row_level_security
+20261024150000_unique_active_appointment_per_treatment_visit
+20261024160000_subscription_billing_foundation
+20261025100000_insurance_storage_exact_delete
+20261026120000_odontogram
+20261026130000_dental_clinical_records
+20261102010000_digital_prescriptions
+20261102020000_treatment_estimates
+20261102100000_schedule_resources_and_booking_requests
+20261106190000_dentist_staff_profiles_and_permissions
+20261109230000_clinic_membership_revocation
+20261111190000_lock_down_staff_tables_and_storage_rpc
+20261111200000_optimize_owner_billing_rls_policies
+20261111210000_add_missing_foreign_key_indexes
+20261111220000_fix_foreign_key_index_order
+20261111230000_revoke_insurance_storage_for_inactive_memberships
+20261112000000_clinic_inventory
+20261112010000_clinic_expense_management
+20261112020000_clinic_working_hours
+20261114090000_patient_archive
+20261116150000_billing_scheduled_plan_changes
+20261116170000_dental_lab_management
+20261116190000_inventory_procurement
+20261116210000_sterilisation_infection_control
+20261116220000_equipment_maintenance
+20261117180000_daily_cash_register
+20261117183000_vendor_bills_payables
+20261117190000_dentist_payouts
+20261117193000_staff_attendance_register
+20261117200000_staff_leave_management
+20261118100000_patient_appointment_cancellation_requests
+20261118160000_patient_lead_crm
+20261118170500_patient_lead_conversion_fields
+20261118180000_patient_lead_activity_timeline
+20261118190000_multi_branch_clinic_groups
+20261120230000_finance_payment_idempotency_and_rls
+20261121120000_indian_insurance_policy_fields
+20261121120000_secure_clinic_operations_tables
+20261121150000_revoke_remaining_clinic_api_grants
+```
+
+### Migration rehearsal evidence
+
+The latest `Synthetic database restore` workflow on master completed
+successfully on 19 December 2026 at commit
+`34ddc77fe5feb3f953c7aea4d4a19c462fcdde5f`
+([run 81](https://github.com/piuushhh-07/DentalFlow/actions/runs/50517435542)).
+Its successful job ran `scripts/rehearse-database-restore.sh`, which includes
+the synthetic populated-migration upgrade, archive restore and fallback
+verification. This verifies the scripted synthetic rehearsal at that revision;
+it is not evidence of a Supabase backup restore, production Storage recovery,
+or achieved hosted RPO/RTO. Docker is unavailable on the current workstation,
+so the rehearsal was not repeated locally during this review.
 
 The mismatch is recorded as external evidence requiring owner review. No
 historical migration checksum or pinned manifest was modified.

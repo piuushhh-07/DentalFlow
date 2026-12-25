@@ -1,11 +1,49 @@
 # DentalFlow commercial launch gates
 
-Repository and GitHub evidence reviewed through 16 December 2026 IST. The
+Repository and GitHub evidence reviewed through 21 December 2026 IST. The
 hosted billing walkthrough below remains the separately reviewed 14 December
 staging observation at `a32447b`; it is not evidence from the current checkout.
 
 **Decision: NO-GO for paid-clinic onboarding.** Green repository CI does not
 establish hosted billing, recovery, migration or incident-response readiness.
+
+## Latest migration and recovery evidence — 21 December 2026
+
+- The 80-migration manifest recalculated from committed Git blobs is
+  `6eb2b1e6a9b123fbeb4cb88df57d107b0282c42b96b94889962856414e92b6f6`,
+  matching the existing owner-reviewed repository pin. No pin update or
+  migration-file change is required or made.
+- The owner-supplied read-only ledger exports contain 72 staging rows (70
+  applied, 2 rolled back) and 54 production rows (53 applied, 1 rolled back).
+  There are 10 pending repository migrations in staging and 27 in production;
+  neither export has an unfinished migration, unexpected record, duplicate
+  completion or applied-after-gap sequence.
+- Checksum diagnostics classify staging as 41 exact, 28 line-ending-only and
+  1 reviewed historical checksum; production is 2 exact, 50 line-ending-only
+  and 1 reviewed historical checksum. Neither has an unexplained mismatch.
+  The strict checker remains blocked for both ledgers; these classifications
+  do not authorize deployment or relax checksum enforcement. See the
+  [migration approval report](./MIGRATION_APPROVAL_REPORT.md) and
+  [manifest](./MIGRATION_MANIFEST.json).
+- The owner reports an encrypted staging snapshot and isolated restore passed.
+  No elapsed recovery measurements or independent evidence were supplied,
+  and no production recovery drill is verified. The one-hour RPO, eight-hour
+  RTO and 30-day recovery objectives therefore remain unproven.
+- GitHub reports the production health-monitor and cadence workflows as
+  active. Cadence run 26 failed closed at 09:40 UTC on 21 December with
+  `completed_run_too_old`; its latest preceding successful health-monitor
+  run was at 05:17 UTC. The next observed successful health check was at
+  13:12 UTC. The checked-in health schedule is every 15 minutes and the
+  cadence workflow is hourly. The cadence failure correctly records missing
+  scheduled evidence; no code defect or owner-approved hosted configuration
+  change was identified. Independent monitoring and schedule reliability
+  remain unverified.
+- Master CI run [#3707](https://github.com/piuushhh-07/DentalFlow/actions/runs/50864761108)
+  passed at `01e0204c28417ca4bf73b2e6fda0784cdb698b87` on 21 December. This
+  verifies repository checks at that commit only, not hosted readiness or
+  the unmerged pull-request branches.
+- No hosted migration, production configuration change, payment or paid
+  infrastructure activation was performed.
 
 ## Hosted launch blocker review — 18 December 2026 IST
 
@@ -171,8 +209,8 @@ private table privileges. No hosted migration or external message is sent.
 - **Support reply privacy and lint cleanup — local checkout.** The platform support queue now selects only `OPERATOR` replies and excludes customer-authored reply copy from this operator surface. A focused 7/7 support-queue test suite passes. React effect cleanup removed the eight existing lint warnings while preserving effect behavior, and Prisma validation plus TypeScript pass. No migration or hosted configuration changed.
 - **Production monitor retry hardening — local checkout.** The production-monitor cadence now retries only bounded transient GitHub inventory failures (429, 5xx and transport exceptions), uses no more than three attempts, preserves definitive 4xx and stale/failed/unavailable classification, and does not log private transport details. The focused 23/23 production monitor suite passes. Hosted GitHub scheduler delivery and alert acknowledgement remain external blockers.
 - **Billing reconciliation window correction — local checkout.** Stored payment and processed `subscription.charged` reconciliation now restricts webhook-event matching to the same bounded 30-day report window as payment rows. This prevents an older or later event from incorrectly satisfying a current-window payment match. The focused 3/3 reconciliation tests pass; provider API reconciliation remains external.
-- **Final browser responsive verification — local checkout.** A dedicated Playwright browser configuration now executes the existing checkout, onboarding, help, product-demo, mobile navigation and workspace-header suites. The final run passed 9/9 tests, including 375px onboarding and 320–1280px navigation/header checks. No accessibility, tenant, payment or hosted migration behavior was changed.
-- **Feature freeze evidence — master `b4164953`.** Independently executable development is complete for the reviewed local/CI surfaces: monitor retry hardening and billing reconciliation window fixes are merged; browser, onboarding, navigation and responsive suites pass; lint, typecheck, Prisma, dependency audit and production build pass; the security review found no exploitable findings in the reviewed changes. The full unit suite reports 739/744 because five staged hosted-migration fixture tests correctly remain blocked by the stale owner-reviewed repository manifest pin (`53c97c...` versus pinned `6eb2b1...`). These assertions will not be weakened or updated as a substitute for reviewed hosted evidence. External launch acceptance remains open for hosted migrations, Razorpay provider verification, scheduled monitor acknowledgement and production rollout.
+- **Final browser responsive verification — local checkout.** A dedicated Playwright browser configuration runs the checkout, onboarding, help, product-demo, mobile navigation and workspace-header suites. The complete run passed 9/9 tests, including 375px onboarding and navigation/header coverage at 320, 375, 768, 1024, 1280 and 1440px. No accessibility, tenant, payment or hosted migration behavior was changed.
+- **Feature freeze evidence — current review.** Independent checks on the local migration-fix branch passed 29/29 targeted migration tests, 745/745 full unit tests, 9/9 browser tests, TypeScript, ESLint with zero warnings, Prisma validation/generation, dependency audit with zero findings, Prettier and production build. Master CI run #3707 passed at `01e0204c`; follow-up documentation and test branches are not merged and do not represent new master CI evidence. The five hosted migration-gate fixture failures were caused by Windows CRLF working-tree bytes diverging from LF Git blobs, not by an invalid owner-reviewed pin. A fix is pushed for review and keeps strict checks intact. The owner-reviewed pin remains unchanged. Hosted migration approval, Razorpay provider verification, monitored alert acknowledgement and production rollout remain open.
 - **Stored billing reconciliation and unified operator history — local checkout, 15 December 2026.** The receipt report compares successful local INR payment rows against processed sanitized `subscription.charged` webhook records for a bounded 30-day window, matching payment ID, amount, currency, subscription and invoice. It reports aggregate matches, missing records and field discrepancies; it never contacts Razorpay and is not independent provider evidence. The protected audit view combines access decisions with immutable clinic-access and support transitions. Commercial flag/campaign rows are queried only behind a separate explicit setting after the commercial-controls migration is deployed. The view omits ticket bodies, campaign copy and clinical data. Final local verification passed 578/578 tests, Prisma validation, TypeScript, lint (eight existing warnings and no errors), changed-file formatting and the production build. The read-only disposable integration diagnostic reached the configured pooler but Prisma rejected its self-signed TLS chain before querying; TLS checks were not weakened. No production data, migration, hosted setting or payment was changed. Hosted migration, provider reconciliation, support replies and operator acceptance remain open.
 - **Billing transition consistency — local checkout.** A definitive Razorpay rejection of a scheduled plan change now releases only the still-matching local reservation; ambiguous provider/network outcomes retain it for reconciliation. Cycle-end cancellation now requires Razorpay to confirm `has_scheduled_changes`, `schedule_change_at=cycle_end`, and matching scheduled/current period-end timestamps before the local cancellation is persisted. A premature `cancelled` response or missing/mismatched schedule confirmation fails closed, preserving paid access. This follows the documented [Razorpay cancellation response](https://razorpay.com/docs/api/payments/subscriptions/cancel-subscription/) and its rule that cycle-end cancellation does not change status until the period ends. Regression tests cover definitive rejection, ambiguous failure, missing or premature provider confirmation, conflicting local writes and failed persistence. Local verification passed 580/580 tests, Prisma validation, TypeScript, changed-file formatting, lint (eight pre-existing warnings, no errors) and production build. These checks do not replace provider-backed lifecycle or hosted acceptance; signed delivery, real Test Mode cycle-end response semantics, and hosted acceptance remain open.
 - **Branch capacity — local checkout.** Adding a clinic to a group now checks the acting clinic's subscription inside the existing serializable transaction, requiring `multiBranchManagement` and enforcing `maxBranches`; plan-limit and unavailable-feature outcomes are shown explicitly. This uses the acting clinic's plan because `ClinicGroup` has no designated billing clinic. Existing group membership, reporting, removal and dissolution are unchanged, and no plan version or production data was modified. Current commercial configurations all set `multiBranchManagement=false` and `maxBranches=1`, so additional branch additions are intentionally denied under those configured entitlements; existing groups remain intact. Three focused entitlement tests and the full 583-test suite, Prisma validation, TypeScript, full lint (eight pre-existing warnings), production build and Prettier checks for the new helper/test, page copy and tracker passed. The pre-existing formatting in `clinic-groups/actions.ts` was preserved to avoid unrelated reformatting. Hosted acceptance remains open.
@@ -392,10 +430,10 @@ criteria in [issue #387](https://github.com/piuushhh-07/DentalFlow/issues/387).
 
 ## P0 — Production recovery and migrations
 
-| Hosted migration ledger | Completed | Pending | Unfinished |
-| ----------------------- | --------: | ------: | ---------: |
-| Staging                 |        70 |       0 |          0 |
-| Production              |        53 |      17 |          0 |
+| Hosted migration ledger (21 Dec export) | Rows | Applied | Rolled-back | Pending repository migrations | Unfinished |
+| --------------------------------------- | ---: | ------: | ----------: | ----------------------------: | ---------: |
+| Staging                                 |   72 |      70 |           2 |                            10 |          0 |
+| Production                              |   54 |      53 |           1 |                            27 |          0 |
 
 On 14 December 2026 IST, the completed, active migration names matched the first 53 repository migrations in production and all 70 in staging. Production has a contiguous pending batch. Neither project had unfinished active entries.
 
@@ -425,7 +463,10 @@ The [recovery inventory](./DISASTER_RECOVERY_RUNBOOK.md) confirms Free-tier prod
 
 On 13 December 2026, Piyush Kolte approved the [recovery targets](./DISASTER_RECOVERY_RUNBOOK.md#2-approved-recovery-objectives-and-ownership) and became the initial recovery and escalation owner. The maximum data loss is one hour, the maximum outage is eight hours and both data sources require 30 days of recoverable history. The [populated upgrade drill](https://github.com/piuushhh-07/DentalFlow/actions/runs/49070209894) preserved both synthetic clinic histories through migrations 54–70, restored the migration 53 archive to an empty database and successfully reapplied the pending SQL.
 
-The off-site destination, isolated hosted target and any spending remain unapproved. Verify actual backup freshness, separate Storage recovery and measured service restoration before opening the migration gate.
+The owner-reported staging drill does not establish a production off-site
+destination, timed restore, Storage recovery, or approval for spending. Verify
+actual backup freshness, separate Storage recovery and measured service
+restoration before opening the migration gate.
 See [recovery issue #324](https://github.com/piuushhh-07/DentalFlow/issues/324)
 and [Storage migration issue #329](https://github.com/piuushhh-07/DentalFlow/issues/329).
 
