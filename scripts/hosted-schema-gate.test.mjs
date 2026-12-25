@@ -24,7 +24,18 @@ const ready = { rows: [row], available: true };
 const pins = JSON.parse(
   readFileSync(new URL("staging-history.json", import.meta.url)),
 );
-const repository = expectedMigrationChecksums();
+const repository = new Map(
+  [...expectedMigrationChecksums()].map(([migration_name]) => {
+    const sql = readFileSync(
+      new URL(
+        `../prisma/migrations/${migration_name}/migration.sql`,
+        import.meta.url,
+      ),
+      "utf8",
+    ).replace(/\r\n/g, "\n");
+    return [migration_name, createHash("sha256").update(sql).digest("hex")];
+  }),
+);
 const windowsIndexes = new Set([
   1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
   23, 24, 25, 26, 27, 28, 50,
@@ -41,7 +52,7 @@ const completed = [...repository]
         "utf8",
       );
       checksum = createHash("sha256")
-        .update(sql.replace(/\n/g, "\r\n"))
+        .update(sql.replace(/\r\n/g, "\n").replace(/\n/g, "\r\n"))
         .digest("hex");
     }
     if (i === 45)
