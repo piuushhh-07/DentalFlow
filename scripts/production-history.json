@@ -1,0 +1,14 @@
+{
+  "repository": "6eb2b1e6a9b123fbeb4cb88df57d107b0282c42b96b94889962856414e92b6f6",
+  "rollback": "edd71a1c756d2e2f75506870f1860a9c137a17e9a93f5c654848315603ab6c96",
+  "preflight": {
+    "ledger": "1d693d55b1302c00a81da5afa421a4714875dd8fbf8c78e93ed21ff243ae8931",
+    "catalogue": "5227629cf98cad6177886150dcd488cfebd5ab4d0d2dcea9e967cdb7dda47cfc",
+    "security": "672f0f5e728e87d3a0bfc0c0ef29838a3ad32ea1a4320dacdc1b9a5eafdb6305"
+  },
+  "postflight": {
+    "ledger": "55fe7d79883d719b87a3a9d1d44b280a5e53a047f81a20a08c803832542734a7",
+    "catalogue": "21e79ca6c91bedc82fbd2edd983e218d9654653fc3acbb43b7f454c8aeec20c8",
+    "security": "bc8013879264a9e9d114ab7c0029ec1fa2f893e4109f97d02ec4fa9e96c4aed4"
+  }
+}

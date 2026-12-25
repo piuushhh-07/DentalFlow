@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { assessMigrationLedger } from "./migration-readiness.mjs";
 
 const read = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
-const pins = JSON.parse(read("staging-history.json"));
+const production = JSON.parse(read("production-history.json"));
+const staging = JSON.parse(read("staging-history.json"));
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 const manifest = (pairs) =>
   sha(
@@ -14,9 +15,15 @@ const manifest = (pairs) =>
   );
 
 // Called inside the same repeatable-read transaction as the ledger.
-export async function readStagingEvidence(client) {
+export async function readHistoryEvidence(client, productionPreflight) {
   const catalogue = await client.query(read("migration-catalogue.sql"));
-  const security = await client.query(read("staging-history-security.sql"));
+  const security = await client.query(
+    read(
+      productionPreflight
+        ? "production-preflight-security.sql"
+        : "staging-history-security.sql",
+    ),
+  );
   const grants = await client.query(read("migration-api-grants.sql"));
   return {
     catalogue: sha(
@@ -41,16 +48,36 @@ export async function readStagingEvidence(client) {
 // This approval covers exactly the two reviewed boundaries. Never derive
 // expected digests from a new deployment, normalize bytes or update rows.
 export function assessStagingHistory(expected, state, phase) {
+  return assessHistory(expected, state, phase, staging, 70, 29, 2);
+}
+
+export function assessProductionHistory(expected, state, phase) {
+  return assessHistory(expected, state, phase, production, 53, 51, 1);
+}
+
+function assessHistory(
+  expected,
+  state,
+  phase,
+  pins,
+  baseline,
+  mismatches,
+  rollbacks,
+) {
   const blocked = { status: "blocked" };
   const pin = pins[phase];
   const proof = state.evidence;
   if (
+    !["preflight", "postflight"].includes(phase) ||
     !pin ||
     expected.size !== 80 ||
     manifest([...expected]) !== pins.repository ||
     proof?.catalogue !== pin.catalogue ||
     proof?.security !== pin.security ||
-    proof?.grants !== "anon|3|0|0,authenticated|3|0|0,service_role|3|0|0"
+    proof?.grants !==
+      (pins === production && phase === "preflight"
+        ? "anon|3|3|0,authenticated|3|3|0,service_role|3|3|0"
+        : "anon|3|0|0,authenticated|3|0|0,service_role|3|0|0")
   )
     return blocked;
   const rows = state.rows;
@@ -70,13 +97,13 @@ export function assessStagingHistory(expected, state, phase) {
       row.checksum,
     ]);
   }
-  const count = phase === "preflight" ? 70 : 80;
+  const count = phase === "preflight" ? baseline : 80;
   if (
-    rolled.length !== 2 ||
+    rolled.length !== rollbacks ||
     manifest(rolled) !== pins.rollback ||
     applied.length !== count ||
     manifest(applied) !== pin.ledger ||
-    report.checksumMismatches !== 29 ||
+    report.checksumMismatches !== mismatches ||
     report.pending.length !== 80 - count ||
     report.unexpected ||
     report.duplicates ||
@@ -85,7 +112,7 @@ export function assessStagingHistory(expected, state, phase) {
   )
     return blocked;
   return {
-    status: count === 70 ? "pending" : "current",
+    status: count === baseline ? "pending" : "current",
     pending: report.pending,
   };
 }
