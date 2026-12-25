@@ -1,3 +1,4 @@
+import { checkMigrationApply } from "./check-migration-apply.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -107,4 +108,145 @@ test("both hosted workflows validate reviewed scope before migration writes", ()
       );
     }
   }
+});
+
+const point = "2026-12-21T08:00:00Z";
+const apply = {
+  ...environment,
+  GITHUB_REPOSITORY: "piuushhh-07/DentalFlow",
+  GH_TOKEN: "test-only",
+  CONFIRM_RECOVERY_AND_STAGING_ACCEPTANCE: "yes",
+  RECOVERY_POINT_UTC: point,
+};
+const ref = {
+  ref: environment.GITHUB_REF,
+  object: { type: "commit", sha: revision },
+};
+const live = async (url, options) => {
+  assert.equal(
+    url,
+    "https://api.github.com/repos/piuushhh-07/DentalFlow/git/ref/heads/master",
+  );
+  assert.equal(options.redirect, "error");
+  assert.equal(options.headers.Authorization, "Bearer test-only");
+  assert.ok(options.signal instanceof AbortSignal);
+  return Response.json(ref);
+};
+test("production checks the common point after the live branch lookup", async () => {
+  const now = Date.parse(point);
+  await checkMigrationApply("production", apply, live, () => now + 3599999);
+  for (const stamp of [
+    undefined,
+    "bad",
+    "2026-12-21",
+    "2026-12-21T08:00:01Z",
+    "2026-12-21T08:00:00+00:00",
+  ]) {
+    await assert.rejects(
+      checkMigrationApply(
+        "production",
+        { ...apply, RECOVERY_POINT_UTC: stamp },
+        live,
+        () => now,
+      ),
+      /recovery evidence/,
+    );
+  }
+  let instant = now;
+  await assert.rejects(
+    checkMigrationApply(
+      "production",
+      apply,
+      async (...args) => {
+        instant += 3600000;
+        return live(...args);
+      },
+      () => instant,
+    ),
+    /stale/,
+  );
+  await assert.rejects(
+    checkMigrationApply(
+      "production",
+      { ...apply, CONFIRM_RECOVERY_AND_STAGING_ACCEPTANCE: "no" },
+      live,
+      () => now,
+    ),
+    /recovery evidence/,
+  );
+});
+
+test("reject changed master, invalid target, redirects and unavailable GitHub", async () => {
+  const verify = (request, env = apply, target = "production") =>
+    checkMigrationApply(target, env, request, () => Date.parse(point));
+  for (const changes of [
+    { GH_TOKEN: "" },
+    { GITHUB_REPOSITORY: "other/repo" },
+    { GITHUB_REF: "refs/heads/other" },
+    { REVIEWED_MIGRATION_COMMIT: "b".repeat(40) },
+  ]) {
+    await assert.rejects(verify(live, { ...apply, ...changes }), /context/);
+  }
+  await assert.rejects(verify(live, apply, "unknown"), /context/);
+  for (const response of [
+    new Response(null, { status: 302 }),
+    new Response(null, { status: 403 }),
+    Response.json({}),
+    Response.json({ ...ref, ref: "refs/heads/other" }),
+    Response.json({ ...ref, object: { type: "commit", sha: "b".repeat(40) } }),
+    Response.json({ ...ref, object: { type: "tag", sha: revision } }),
+    new Response("invalid"),
+  ]) {
+    await assert.rejects(verify(async () => response));
+  }
+  await assert.rejects(
+    verify(async () => {
+      throw new Error("offline");
+    }),
+    /offline/,
+  );
+});
+
+test("staging retains its own snapshot and exact inventory checks", async () => {
+  const env = {
+    ...apply,
+    EXPECTED_PENDING_MIGRATIONS: "10",
+    BACKUP_STARTED_UTC: point,
+    CONFIRM_VERIFIED_RECOVERY: "yes",
+  };
+  const check = (overrides) =>
+    checkMigrationApply("staging", { ...env, ...overrides }, live, () =>
+      Date.parse(point),
+    );
+  await check({});
+  for (const changes of [
+    { BACKUP_STARTED_UTC: undefined },
+    { CONFIRM_VERIFIED_RECOVERY: "no" },
+    { EXPECTED_PENDING_MIGRATIONS: "27" },
+  ])
+    await assert.rejects(check(changes), /staging recovery/);
+});
+
+test("production checks freshness and removes the token immediately before the only write", () => {
+  const yaml = readFileSync(
+    new URL(
+      "../.github/workflows/production-prisma-migrations.yml",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.match(
+    yaml,
+    /recovery_point_utc:\s+description: [^\n]+\s+required: true/,
+  );
+  assert.match(yaml, /RECOVERY_POINT_UTC: .*inputs.recovery_point_utc/);
+  assert.match(
+    yaml,
+    /CONFIRM_RECOVERY_AND_STAGING_ACCEPTANCE: .*inputs.confirm_recovery_and_staging_acceptance/,
+  );
+  assert.match(
+    yaml,
+    /node scripts\/check-migration-apply\.mjs production\s+unset GH_TOKEN\s+npx prisma migrate deploy/,
+  );
+  assert.equal(yaml.match(/prisma migrate deploy/g)?.length, 1);
 });
