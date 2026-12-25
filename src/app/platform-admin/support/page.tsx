@@ -172,9 +172,6 @@ export default async function SupportQueuePage({
                               {event.toStatus.replaceAll("_", " ")}
                             </p>
                             <p>{dateFormat.format(event.createdAt)} IST</p>
-                            <p className="break-all">
-                              Operator: {event.actorUserId}
-                            </p>
                           </li>
                         ))}
                       </ol>
@@ -201,7 +198,6 @@ export default async function SupportQueuePage({
                               {reply.senderRole === "OPERATOR"
                                 ? "Operator"
                                 : "Customer"}{" "}
-                              · {reply.actorUserId}
                             </p>
                           </li>
                         ))}

@@ -1227,7 +1227,10 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           supportQueueFilters({ ticketId: ticket.id, status: "ALL" }),
         );
         assert.equal(queue.length, 1);
-        assert.equal(queue[0].transitions[0].actorUserId, actor);
+        assert.equal(
+          Object.hasOwn(queue[0].transitions[0], "actorUserId"),
+          false,
+        );
         const operatorReply = await tx.supportTicketReply.create({
           data: {
             ticketId: ticket.id,

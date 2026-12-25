@@ -24,6 +24,10 @@ export interface ClinicOnboardingRepository {
   >;
 }
 
+export function activeClinicMembershipLookup(userId: string) {
+  return { userId, active: true, revokedAt: null };
+}
+
 export class OnboardingAuthenticationRequiredError extends Error {
   constructor() {
     super("Authentication is required to create a clinic.");

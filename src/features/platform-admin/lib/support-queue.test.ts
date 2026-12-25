@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import type { PrismaClient } from "@prisma/client";
 
 import {
@@ -93,6 +94,17 @@ test("support category filter is allowlisted and combined with queue scope", asy
           priority: "HIGH",
           category: "SUBSCRIPTION",
           clinicId,
+        });
+
+        test("support queue UI does not expose operator identities", () => {
+          const page = readFileSync(
+            new URL(
+              "../../../app/platform-admin/support/page.tsx",
+              import.meta.url,
+            ),
+            "utf8",
+          );
+          assert.doesNotMatch(page, /actorUserId|Operator:/);
         });
         return [];
       },

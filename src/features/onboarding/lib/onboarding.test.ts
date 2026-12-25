@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  activeClinicMembershipLookup,
   onboardClinicForUser,
   OnboardingAuthenticationRequiredError,
   type ClinicOnboardingRepository,
@@ -60,6 +61,17 @@ test("denies onboarding without an authenticated user", async () => {
     OnboardingAuthenticationRequiredError,
   );
   assert.equal(repository.creates, 0);
+});
+
+test("membership lookups require active, non-revoked memberships", () => {
+  assert.deepEqual(
+    activeClinicMembershipLookup("10000000-0000-4000-8000-000000000001"),
+    {
+      userId: "10000000-0000-4000-8000-000000000001",
+      active: true,
+      revokedAt: null,
+    },
+  );
 });
 
 test("creates a clinic for the authenticated user and redirects to it", async () => {
