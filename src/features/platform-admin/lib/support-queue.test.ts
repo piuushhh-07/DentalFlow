@@ -95,17 +95,6 @@ test("support category filter is allowlisted and combined with queue scope", asy
           category: "SUBSCRIPTION",
           clinicId,
         });
-
-        test("support queue UI does not expose operator identities", () => {
-          const page = readFileSync(
-            new URL(
-              "../../../app/platform-admin/support/page.tsx",
-              import.meta.url,
-            ),
-            "utf8",
-          );
-          assert.doesNotMatch(page, /actorUserId|Operator:/);
-        });
         return [];
       },
     },
@@ -118,6 +107,14 @@ test("support category filter is allowlisted and combined with queue scope", asy
       category: "SUBSCRIPTION",
     }),
   );
+});
+
+test("support queue UI does not expose operator identities", () => {
+  const page = readFileSync(
+    new URL("../../../app/platform-admin/support/page.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(page, /actorUserId|Operator:/);
 });
 
 test("bounded support pagination preserves validated filters and hides the sentinel", async () => {
