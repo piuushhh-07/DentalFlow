@@ -20,6 +20,20 @@ export type BillingReconciliation = {
   chargeEventsWithoutPayment: number;
 };
 
+export type FailedPaymentRecoveryReconciliation = {
+  failedPayments: number;
+  recoveredPayments: number;
+  unresolvedFailures: number;
+  start: Date;
+  end: Date;
+};
+
+type FailedPaymentRecoveryRow = {
+  failedPayments: bigint;
+  recoveredPayments: bigint;
+  unresolvedFailures: bigint;
+};
+
 const countKeys = [
   "succeededPayments",
   "matchedPayments",
@@ -159,6 +173,90 @@ export async function readBillingReconciliation(
   }
   return {
     ...summarizeBillingReconciliation(rows[0]),
+    start,
+    end,
+  };
+}
+
+export function summarizeFailedPaymentRecovery(
+  row: FailedPaymentRecoveryRow,
+): Omit<FailedPaymentRecoveryReconciliation, "start" | "end"> {
+  const keys = [
+    "failedPayments",
+    "recoveredPayments",
+    "unresolvedFailures",
+  ] as const;
+  const counts = Object.fromEntries(
+    keys.map((key) => {
+      const value = row[key];
+      if (
+        typeof value !== "bigint" ||
+        value < BigInt(0) ||
+        value > BigInt(Number.MAX_SAFE_INTEGER)
+      ) {
+        throw new Error("Invalid failed-payment reconciliation aggregate.");
+      }
+      return [key, Number(value)];
+    }),
+  ) as Record<(typeof keys)[number], number>;
+
+  if (
+    counts.recoveredPayments + counts.unresolvedFailures !==
+    counts.failedPayments
+  ) {
+    throw new Error("Inconsistent failed-payment reconciliation aggregate.");
+  }
+  return counts;
+}
+
+export async function readFailedPaymentRecoveryReconciliation(
+  db: Pick<PrismaClient, "$queryRaw">,
+  asOf = new Date(),
+): Promise<FailedPaymentRecoveryReconciliation> {
+  const { start, end } = receiptWindow(asOf);
+  const rows = await db.$queryRaw<FailedPaymentRecoveryRow[]>`
+    WITH failed_payment_events AS NOT MATERIALIZED (
+      SELECT DISTINCT event.payload #>> '{payment,id}' AS "providerPaymentId"
+      FROM public.billing_webhook_events event
+      WHERE event.status = 'PROCESSED'
+        AND event."eventType" IN ('subscription.pending', 'subscription.halted')
+        AND event.payload #>> '{payment,status}' = 'failed'
+        AND event.payload #>> '{payment,currency}' = 'INR'
+        AND event."eventCreatedAt" >= ${start}
+        AND event."eventCreatedAt" < ${end}
+    )
+    SELECT
+      (SELECT count(*) FROM failed_payment_events)::bigint AS "failedPayments",
+      (SELECT count(*)
+       FROM failed_payment_events failed
+       WHERE EXISTS (
+         SELECT 1
+         FROM public.billing_webhook_events recovered
+         WHERE recovered.status = 'PROCESSED'
+           AND recovered."eventType" = 'subscription.charged'
+           AND recovered.payload #>> '{payment,status}' = 'captured'
+           AND recovered.payload #>> '{payment,id}' =
+                 failed."providerPaymentId"
+           AND recovered."eventCreatedAt" < ${end}
+       ))::bigint AS "recoveredPayments",
+      (SELECT count(*)
+       FROM failed_payment_events failed
+       WHERE NOT EXISTS (
+         SELECT 1
+         FROM public.billing_webhook_events recovered
+         WHERE recovered.status = 'PROCESSED'
+           AND recovered."eventType" = 'subscription.charged'
+           AND recovered.payload #>> '{payment,status}' = 'captured'
+           AND recovered.payload #>> '{payment,id}' =
+                 failed."providerPaymentId"
+           AND recovered."eventCreatedAt" < ${end}
+       ))::bigint AS "unresolvedFailures"
+  `;
+  if (rows.length !== 1 || !rows[0]) {
+    throw new Error("Invalid failed-payment reconciliation aggregate row.");
+  }
+  return {
+    ...summarizeFailedPaymentRecovery(rows[0]),
     start,
     end,
   };
