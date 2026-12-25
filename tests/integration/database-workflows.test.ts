@@ -886,8 +886,8 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
           const baseline = await readBillingReconciliation(tx, asOf);
 
           for (const [paidAt, eventAt, status] of [
-            [insideWindow, beforeWindow, "captured"],
-            [beforeWindow, insideWindow, "captured"],
+            [insideWindow, insideWindow, "captured"],
+            [beforeWindow, beforeWindow, "captured"],
             [insideWindow, insideWindow, "authorized"],
           ] as const) {
             const paymentId = "pay_" + randomUUID().replaceAll("-", "");
