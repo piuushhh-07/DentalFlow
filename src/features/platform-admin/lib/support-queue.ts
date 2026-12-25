@@ -95,7 +95,6 @@ export async function readSupportQueue(
         select: {
           fromStatus: true,
           toStatus: true,
-          actorUserId: true,
           createdAt: true,
         },
       },
@@ -106,7 +105,6 @@ export async function readSupportQueue(
         select: {
           id: true,
           senderRole: true,
-          actorUserId: true,
           body: true,
           createdAt: true,
         },

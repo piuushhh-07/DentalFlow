@@ -5,6 +5,7 @@ import { ClinicRole, Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db/prisma";
 import {
+  activeClinicMembershipLookup,
   OnboardingMembershipConflictError,
   type ClinicOnboardingRepository,
   type ExistingClinicMembership,
@@ -27,7 +28,7 @@ async function listMemberships(
   userId: string,
 ): Promise<ExistingClinicMembership[]> {
   const memberships = await prisma.clinicMembership.findMany({
-    where: { userId, revokedAt: null },
+    where: activeClinicMembershipLookup(userId),
     select: {
       clinicId: true,
       clinic: { select: { name: true } },
@@ -58,7 +59,7 @@ async function ensureOwnerClinic(
       `;
 
       const memberships = await transaction.clinicMembership.findMany({
-        where: { userId, revokedAt: null },
+        where: activeClinicMembershipLookup(userId),
         select: {
           clinicId: true,
           clinic: { select: { name: true } },
@@ -85,11 +86,13 @@ async function ensureOwnerClinic(
       const clinic = await transaction.clinic.create({
         data: {
           name: input.name,
-          publicBookingSlug: `${input.name
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-|-$/g, "")
-            .slice(0, 130) || "clinic"}-${randomUUID().slice(0, 8)}`,
+          publicBookingSlug: `${
+            input.name
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-|-$/g, "")
+              .slice(0, 130) || "clinic"
+          }-${randomUUID().slice(0, 8)}`,
           phoneNumber: input.phoneNumber,
           contactEmail: input.contactEmail,
           address: input.address,
