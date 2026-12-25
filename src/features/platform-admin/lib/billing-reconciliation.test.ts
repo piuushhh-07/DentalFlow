@@ -5,7 +5,9 @@ import type { PrismaClient } from "@prisma/client";
 
 import {
   readBillingReconciliation,
+  readFailedPaymentRecoveryReconciliation,
   summarizeBillingReconciliation,
+  summarizeFailedPaymentRecovery,
 } from "./billing-reconciliation";
 
 test("stored billing reconciliation separates matches, missing events and mismatches", () => {
@@ -94,5 +96,67 @@ test("reconciliation queries only bounded local INR payment and webhook records"
   assert.match(queryText, /event\."processedAt" </);
   assert.match(queryText, /'\{payment,status\}' = 'captured'/);
   assert.match(queryText, /\? 'invoiceId'/);
+  assert.doesNotMatch(queryText, /customerId|patient/);
+});
+
+test("failed-payment reconciliation separates recovered and unresolved failures", () => {
+  assert.deepEqual(
+    summarizeFailedPaymentRecovery({
+      failedPayments: BigInt(4),
+      recoveredPayments: BigInt(1),
+      unresolvedFailures: BigInt(3),
+    }),
+    {
+      failedPayments: 4,
+      recoveredPayments: 1,
+      unresolvedFailures: 3,
+    },
+  );
+
+  assert.throws(() =>
+    summarizeFailedPaymentRecovery({
+      failedPayments: BigInt(2),
+      recoveredPayments: BigInt(2),
+      unresolvedFailures: BigInt(1),
+    }),
+  );
+  assert.throws(() =>
+    summarizeFailedPaymentRecovery({
+      failedPayments: BigInt(1),
+      recoveredPayments: BigInt(Number.MAX_SAFE_INTEGER) + BigInt(1),
+      unresolvedFailures: BigInt(0),
+    }),
+  );
+});
+
+test("failed-payment reconciliation queries bounded local webhook failures", async () => {
+  let queryText = "";
+  const db = {
+    $queryRaw: async (strings: TemplateStringsArray) => {
+      queryText = strings.join(" ");
+      return [
+        {
+          failedPayments: BigInt(3),
+          recoveredPayments: BigInt(1),
+          unresolvedFailures: BigInt(2),
+        },
+      ];
+    },
+  } as unknown as Pick<PrismaClient, "$queryRaw">;
+  const asOf = new Date("2026-02-01T00:00:00.000Z");
+  const report = await readFailedPaymentRecoveryReconciliation(db, asOf);
+
+  assert.equal(report.failedPayments, 3);
+  assert.equal(report.recoveredPayments, 1);
+  assert.equal(report.unresolvedFailures, 2);
+  assert.equal(report.start.toISOString(), "2026-01-02T00:00:00.000Z");
+  assert.equal(report.end, asOf);
+  assert.match(queryText, /billing_webhook_events/);
+  assert.match(queryText, /subscription\.pending/);
+  assert.match(queryText, /subscription\.halted/);
+  assert.match(queryText, /subscription\.charged/);
+  assert.match(queryText, /payment,status.*failed/);
+  assert.match(queryText, /payment,status.*captured/);
+  assert.match(queryText, /providerPaymentId/);
   assert.doesNotMatch(queryText, /customerId|patient/);
 });
