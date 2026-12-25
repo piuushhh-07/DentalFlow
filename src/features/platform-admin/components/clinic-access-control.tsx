@@ -44,10 +44,14 @@ export function ClinicAccessControl({
       </label>
       <select
         className="min-h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm"
+        defaultValue=""
         id={`reason-${clinicId}`}
         name="reason"
         required
       >
+        <option value="" disabled>
+          Select a reason
+        </option>
         {targetSuspended ? (
           <>
             <option value="SECURITY">Security concern</option>
