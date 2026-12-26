@@ -2,6 +2,8 @@
 
 **NO-GO** · 17 gates · 0 accepted · 17 remaining. Each row is in progress or blocked as indicated. Update after each evidence run against [the acceptance criteria](../COMMERCIAL_LAUNCH_GATES.md) and [roadmap](https://github.com/piuushhh-07/DentalFlow/issues/387). Record the revision and sanitized evidence. A merged change alone cannot close a gate.
 
+Use the [hosted acceptance execution kit](./HOSTED_ACCEPTANCE_EXECUTION_KIT.md) to prepare owner-reviewed evidence runs; it does not change criteria or close a gate.
+
 ## Baseline
 
 At `0d68005` (#644), nine additional reviewed PRs (#635–#642 and #644) had passed their applicable checks before merge. Combined master CI was requested and must be independently confirmed at the final reviewed SHA. The production alias still serves READY `bbe807a`. Staging still has 70 completed migrations, two rolled-back attempts and no unfinished entries; production has 53 completed, one rolled-back attempt and no unfinished entries. The strict production guard remains necessary. The latest READY main Preview is `a32447bb`, not the current master. No hosted billing or final acceptance has passed at this revision.
