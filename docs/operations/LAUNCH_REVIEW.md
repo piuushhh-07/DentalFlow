@@ -4,6 +4,36 @@
 
 Use the [hosted acceptance execution kit](./HOSTED_ACCEPTANCE_EXECUTION_KIT.md) to prepare owner-reviewed evidence runs; it does not change criteria or close a gate.
 
+## Repository-only revalidation · 26 December 2026
+
+- Master remains `133c191b` (#658). The verification-only local candidate is
+  `5b5076c1`; it combines open PR heads #653, #654, #655, #656 and #659 with
+  the pushed formatting, Windows checksum and operator-reason branches. It
+  was not pushed or deployed, and no open PR was merged.
+- The candidate passed 752/752 unit/security tests, 10/10 local browser tests,
+  TypeScript, ESLint, Prisma validation, whole tracked-workspace formatting,
+  production build and the configured dependency audit. The build skipped the
+  hosted schema gate. Candidate audit found zero vulnerabilities; current
+  master still reports two high mysql2/Prisma dependency findings addressed
+  only in held PR #654.
+- The local browser inventory is 10 tests; the hosted E2E configuration lists
+  17 and was not run. An earlier report counted 35 browser tests; current
+  comparison shows no deleted browser specs, so the historical count remains
+  unreconciled rather than treated as intentional test removal.
+- Integrated disposable database tests were not run: Docker is unavailable
+  and the local PostgreSQL listener is not verified disposable. No database
+  was contacted. No hosted migration, recovery, production setting change or
+  payment was performed. Prior synthetic recovery evidence remains synthetic.
+- PR heads/checks were revalidated: #653 validate passed; #654 audit,
+  benchmark, validate and restore passed but its explicit release hold remains;
+  #655 validate passed; #656 validate passed; #659 validate and guarded
+  integration passed. No independent review records were present. Preserve
+  review and deployment gates.
+- The test inventory reports 752 unit/security tests versus the prior 748;
+  the candidate includes newer master and pending PR coverage. No intentional
+  test deletion was identified. All 17 launch gates remain open: **0 accepted,
+  17 remaining**.
+
 ## Baseline
 
 At `0d68005` (#644), nine additional reviewed PRs (#635–#642 and #644) had passed their applicable checks before merge. Combined master CI was requested and must be independently confirmed at the final reviewed SHA. The production alias still serves READY `bbe807a`. Staging still has 70 completed migrations, two rolled-back attempts and no unfinished entries; production has 53 completed, one rolled-back attempt and no unfinished entries. The strict production guard remains necessary. The latest READY main Preview is `a32447bb`, not the current master. No hosted billing or final acceptance has passed at this revision.
