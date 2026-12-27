@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { assessMigrationLedger } from "./migration-readiness.mjs";
+import {
+  assessMigrationLedger,
+  completionMicros,
+} from "./migration-readiness.mjs";
 
 const read = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
 const pins = JSON.parse(read("staging-history.json"));
@@ -55,6 +58,8 @@ export function assessStagingHistory(expected, state, phase) {
     return blocked;
   const rows = state.rows;
   const report = assessMigrationLedger(expected, rows);
+  if (report.reversed && !reviewedStagingOrder(rows, pin, phase))
+    return blocked;
   const rolled = [],
     applied = [];
   for (const row of rows) {
@@ -88,4 +93,26 @@ export function assessStagingHistory(expected, state, phase) {
     status: count === 70 ? "pending" : "current",
     pending: report.pending,
   };
+}
+
+// Only the pinned staging ledger may have 52,53,51. All original ledger,
+// rollback, schema, grants and security checks still apply to the unmodified rows.
+function reviewedStagingOrder(rows, pin, phase) {
+  if (pin.ledger !== JSON.parse(read("staging-history.json"))[phase]?.ledger)
+    return false;
+  const byName = new Map(
+    rows
+      .filter((r) => r.rolled_back_at === null)
+      .map((r) => [r.migration_name, completionMicros(r.finished_at)]),
+  );
+  const times = [...byName.keys()].sort().map((n) => byName.get(n));
+  const [insurance, operations, grants] = times.slice(50, 53);
+  if (
+    insurance !== completionMicros("2026-11-21T05:18:50.925285Z") ||
+    operations !== completionMicros("2026-11-20T19:02:51.955325Z") ||
+    grants !== completionMicros("2026-11-20T19:11:55.601108Z")
+  )
+    return false;
+  times.splice(50, 3, operations, grants, insurance);
+  return times.every((t, i) => i === 0 || t > times[i - 1]);
 }

@@ -27,6 +27,7 @@ test("reports current only when all expected migrations are completed", () => {
   assert.deepEqual(report, {
     status: "current",
     pending: [],
+    reversed: false,
     appliedAfterGap: [],
     unfinished: 0,
     unexpected: 0,
@@ -258,4 +259,23 @@ test("malformed ledger timestamps cannot qualify as completed or rolled back", (
       /Invalid migration ledger record/,
     );
   }
+});
+
+test("completion reversals block even with shuffled rows and matching checksums", () => {
+  const rows = [
+    row(expected[1]),
+    row(expected[0], { finished_at: "2026-12-06" }),
+  ];
+  assert.equal(assessMigrationLedger(checksums, rows).status, "blocked");
+  rows[1].finished_at = "2026-12-04";
+  assert.equal(assessMigrationLedger(checksums, rows).status, "current");
+});
+
+test("microsecond reversals survive timestamp parsing", () => {
+  const rows = expected.map((name, i) =>
+    row(name, {
+      finished_at: "2026-12-11 05:28:41." + (i ? "459127" : "459658") + "+00",
+    }),
+  );
+  assert.equal(assessMigrationLedger(checksums, rows).status, "blocked");
 });

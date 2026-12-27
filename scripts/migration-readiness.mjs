@@ -72,12 +72,22 @@ function validTimestamp(value) {
   );
 }
 
+// PostgreSQL records microseconds. Date.parse truncates the final three digits.
+export function completionMicros(value) {
+  const fraction = value.match(/:\d{2}\.(\d+)/)?.[1] ?? "";
+  return (
+    BigInt(Date.parse(value)) * 1000n +
+    BigInt(fraction.padEnd(6, "0").slice(3, 6))
+  );
+}
+
 export function assessMigrationLedger(expectedChecksums, rows) {
   const expectedNames = [...expectedChecksums.keys()].sort();
   if (!Array.isArray(rows) || expectedNames.length === 0) {
     throw new Error("Invalid migration inventory.");
   }
   const expected = new Set(expectedNames);
+  const completedAt = new Map();
   const applied = new Set();
   let unfinished = 0;
   let unexpected = 0;
@@ -100,6 +110,7 @@ export function assessMigrationLedger(expectedChecksums, rows) {
       continue;
     }
     if (applied.has(row.migration_name)) duplicates += 1;
+    completedAt.set(row.migration_name, completionMicros(row.finished_at));
     applied.add(row.migration_name);
     if (expected.has(row.migration_name)) {
       const checksum = expectedChecksums.get(row.migration_name);
@@ -117,7 +128,13 @@ export function assessMigrationLedger(expectedChecksums, rows) {
       : expectedNames
           .slice(firstPending + 1)
           .filter((name) => applied.has(name));
+  // Ledger query order is immaterial. Equal timestamps cannot prove a reversal.
+  const times = expectedNames
+    .filter((name) => applied.has(name))
+    .map((name) => completedAt.get(name));
+  const reversed = times.some((time, i) => i > 0 && time < times[i - 1]);
   const blocked =
+    reversed ||
     appliedAfterGap.length > 0 ||
     unfinished > 0 ||
     unexpected > 0 ||
@@ -126,6 +143,7 @@ export function assessMigrationLedger(expectedChecksums, rows) {
   return {
     status: blocked ? "blocked" : pending.length ? "pending" : "current",
     pending,
+    reversed,
     appliedAfterGap,
     unfinished,
     unexpected,
