@@ -567,3 +567,33 @@ test("manual staging inspection cannot run the write steps without an explicit y
     /CONFIRM_VERIFIED_RECOVERY: .*inputs.confirm_verified_recovery/,
   );
 });
+
+test("only the reviewed staging reversal survives the pinned history checks", () => {
+  for (const phase of ["preflight", "postflight"]) {
+    const state = fixture(phase);
+    const dates = [
+      "2026-11-21T05:18:50.925285Z",
+      "2026-11-20T19:02:51.955325Z",
+      "2026-11-20T19:11:55.601108Z",
+    ];
+    state.rows = state.rows.map((r, i) =>
+      r.finished_at === null
+        ? r
+        : {
+            ...r,
+            finished_at:
+              dates[i - 50] ??
+              new Date(
+                Date.parse(i < 50 ? "2026-11-01" : "2026-12-01") + i * 1000,
+              ).toISOString(),
+          },
+    );
+    const status = () => assessStagingHistory(repository, state, phase).status;
+    assert.equal(status(), phase === "preflight" ? "pending" : "current");
+    state.rows[50].finished_at = "2026-11-21T05:18:51Z";
+    assert.equal(status(), "blocked");
+    state.rows[50].finished_at = dates[0];
+    state.rows[55].finished_at = "2026-11-22";
+    assert.equal(status(), "blocked");
+  }
+});
