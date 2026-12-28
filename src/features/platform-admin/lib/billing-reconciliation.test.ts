@@ -94,6 +94,16 @@ test("reconciliation queries only bounded local INR payment and webhook records"
   assert.match(queryText, /FROM eligible_payments payment/);
   assert.match(queryText, /event\."eventCreatedAt" >=/);
   assert.match(queryText, /event\."processedAt" </);
+  // A payment inside the window can have a processed capture just before it.
+  const evidence = queryText
+    .split("eligible_charge_events AS")[1]
+    .split("successful_payments AS")[0];
+  assert.doesNotMatch(evidence, /event\."eventCreatedAt" >=/);
+  assert.match(evidence, /event\."eventCreatedAt" </);
+  assert.match(
+    queryText,
+    /processed_charge_events AS [\s\S]*?FROM eligible_charge_events event\s+WHERE event\."eventCreatedAt" >=/,
+  );
   assert.match(queryText, /'\{payment,status\}' = 'captured'/);
   assert.match(queryText, /\? 'invoiceId'/);
   assert.doesNotMatch(queryText, /customerId|patient/);
