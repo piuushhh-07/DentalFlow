@@ -1,4 +1,5 @@
-import type { BillingReminderData } from "./billing-reminder";
+import { remainingTrialDays } from "./trial-window";
+import { billingReminder, type BillingReminderData } from "./billing-reminder";
 
 type NotificationIntent = Readonly<{
   key: string;
@@ -193,4 +194,95 @@ export function cancellationEmailIntent(
       "Clinical records are retained. Review billing to restore access.",
     ],
   );
+}
+
+// Rebuild the same occurrence at scan and delivery. A late poll can only
+// produce the current stage, never a backlog of superseded reminders.
+export function subscriptionEmailIntent(
+  scope: Scope,
+  subscription: Parameters<typeof billingReminder>[0],
+  now: Date,
+  timeZone = "UTC",
+) {
+  if (!validScope(scope) || !validDate(now)) return null;
+  const reminder = billingReminder(subscription, now);
+  if (
+    !["TRIALING", "EXPIRED"].includes(subscription.status) ||
+    subscription.cancelAtPeriodEnd
+  ) {
+    return reminder ? reminderEmailIntent(scope, reminder, now) : null;
+  }
+  const { trialStartedAt: start, trialEndsAt: end } = subscription;
+  if (
+    !validDate(start) ||
+    !validDate(end) ||
+    +start > +now ||
+    subscription.payments.some((payment) => payment.status === "SUCCEEDED") ||
+    !remainingTrialDays({ ...subscription, status: "TRIALING" }, start)
+  )
+    return null;
+
+  const day = 86_400_000;
+  const left = +end - +now;
+  const dateLine = "Trial deadline: " + localDeadline(end, timeZone);
+  if (left <= 0) {
+    return left > -day
+      ? notification(
+          scope,
+          "TRIAL_EXPIRED",
+          end.toISOString(),
+          "Your free trial has ended",
+          [
+            dateLine,
+            "Review subscription status in Billing before taking any payment action.",
+          ],
+        )
+      : null;
+  }
+  if (subscription.status !== "TRIALING") return null;
+  if (+now - +start < day) {
+    return notification(
+      scope,
+      "TRIAL_WELCOME",
+      start.toISOString(),
+      "Welcome to your DentalFlow trial",
+      [
+        dateLine,
+        subscription.providerSubscriptionId
+          ? "Review your scheduled first charge and cancellation options in Billing."
+          : "No automatic charge is scheduled by this trial.",
+      ],
+    );
+  }
+  if (!reminder) return null;
+  const intent = reminderEmailIntent(scope, reminder, now);
+  if (!intent) return null;
+  const lastDay = left <= day;
+  // Preserve the existing three-day key for already queued or sent notices.
+  const title = lastDay
+    ? "24 hours or less remaining"
+    : "3 days or less remaining";
+  return {
+    ...intent,
+    key: lastDay
+      ? intent.key.replace(
+          ":" + reminder.kind + ":",
+          ":" + reminder.kind + "_24H:",
+        )
+      : intent.key,
+    subject: intent.subject + " · " + title,
+    text: title + "\n" + dateLine + "\n" + intent.text,
+  };
+}
+
+function localDeadline(end: Date, timeZone: string) {
+  try {
+    return new Intl.DateTimeFormat("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "long",
+      timeZone,
+    }).format(end);
+  } catch {
+    return end.toISOString();
+  }
 }
