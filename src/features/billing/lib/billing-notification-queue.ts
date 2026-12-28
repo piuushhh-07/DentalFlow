@@ -63,6 +63,16 @@ export async function enqueueClinicBillingNotifications(
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: PAYMENT_LIMIT + 1,
+    select: {
+      id: true,
+      clinicId: true,
+      subscriptionId: true,
+      status: true,
+      amountMinor: true,
+      currency: true,
+      paidAt: true,
+      createdAt: true,
+    },
   });
   if (payments.length > PAYMENT_LIMIT) {
     throw new Error("Billing notification payment scan limit exceeded.");
@@ -83,15 +93,20 @@ export async function enqueueClinicBillingNotifications(
     );
     if (intent) candidates.push({ key: intent.key, occurredAt: cancelledAt });
   }
-  const latestSuccess = await db.billingPayment.findFirst({
-    where: { ...scope, status: "SUCCEEDED", paidAt: { not: null } },
-    orderBy: { paidAt: "desc" },
-    select: { paidAt: true },
-  });
+  // Only a pending recovery notice needs evidence of a later capture.
+  const recovering = ["PAST_DUE", "GRACE_PERIOD"].includes(subscription.status);
+  const latestSuccess =
+    recovering && payments.some((payment) => payment.status === "FAILED")
+      ? await db.billingPayment.findFirst({
+          where: { ...scope, status: "SUCCEEDED", paidAt: { not: null } },
+          orderBy: { paidAt: "desc" },
+          select: { paidAt: true },
+        })
+      : null;
   for (const payment of payments) {
     if (
       payment.status === "FAILED" &&
-      (!["PAST_DUE", "GRACE_PERIOD"].includes(subscription.status) ||
+      (!recovering ||
         (latestSuccess?.paidAt && +latestSuccess.paidAt >= +payment.createdAt))
     ) {
       continue;
