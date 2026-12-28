@@ -1,4 +1,7 @@
-import { trialDashboardNotice } from "@/features/billing/lib/trial-window";
+import {
+  trialDashboardNotice,
+  formatTrialDeadline,
+} from "@/features/billing/lib/trial-window";
 import { HeartHandshake } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -37,6 +40,15 @@ export async function AppShell({
     }
   }
 
+  const zone =
+    trialNotice && activeSection === "dashboard"
+      ? (
+          await prisma.clinic.findUnique({
+            where: { id: clinicId },
+            select: { timeZone: true },
+          })
+        )?.timeZone
+      : undefined;
   return (
     <div className="min-h-svh bg-slate-50 text-slate-900">
       <a
@@ -85,14 +97,9 @@ export async function AppShell({
         >
           {trialNotice && activeSection === "dashboard" && (
             <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
-              Free trial ends{" "}
+              {trialNotice.remaining} remaining at page load. Free trial ends{" "}
               <time dateTime={trialNotice.endsAt}>
-                {new Date(trialNotice.endsAt).toLocaleString("en-GB", {
-                  timeZone: "Asia/Kolkata",
-                  dateStyle: "medium",
-                  timeStyle: "medium",
-                })}{" "}
-                IST
+                {formatTrialDeadline(trialNotice.endsAt, zone)}
               </time>
               . {trialNotice.detail}{" "}
               <Link

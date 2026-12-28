@@ -7,6 +7,7 @@ import {
   canConfirmTrialAuthorization,
   remainingTrialDays,
   trialDashboardNotice,
+  formatTrialDeadline,
   shouldCancelTrialImmediately,
 } from "./trial-window";
 
@@ -181,4 +182,24 @@ test("expiry does not restore access until a verified provider payment covers th
     canUsePaidEntitlements({ ...trial, status: "EXPIRED" }, start),
     false,
   );
+});
+
+test("dashboard reports the actual remaining time without rounding the final minute to a day", () => {
+  const deadline = +trial.trialEndsAt;
+  assert.equal(trialDashboardNotice(trial, start)?.remaining, "168h 0m");
+  assert.equal(
+    trialDashboardNotice(trial, new Date(deadline - 3599999))?.remaining,
+    "0h 59m",
+  );
+  assert.equal(
+    trialDashboardNotice(trial, new Date(deadline - 1))?.remaining,
+    "Less than one minute",
+  );
+  assert.equal(trialDashboardNotice(trial, new Date(deadline)), null);
+});
+
+test("clinic time zone affects only presentation of a UTC deadline", () => {
+  const iso = "2026-12-28T00:00:00.000Z";
+  assert.match(formatTrialDeadline(iso, "Asia/Kolkata"), /05:30:00/);
+  assert.equal(formatTrialDeadline(iso, "Invalid/Zone"), iso);
 });
