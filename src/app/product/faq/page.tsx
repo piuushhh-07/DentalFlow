@@ -48,12 +48,12 @@ const groups = [
       {
         question: "How does the seven-day trial work?",
         answer:
-          "When offered to an eligible new clinic, the trial requires verified recurring payment authorization. Review the exact charge date, amount and billing interval before authorizing. The provider may require a verification payment. A trial does not start merely by viewing pricing.",
+          "An invited clinic can receive one 168-hour trial at activation without a card or upfront payment. It does not renew automatically. Separate AutoPay offers require verified recurring payment authorization. Review the exact charge date, amount and billing interval before authorizing. The provider may require a verification payment. A trial does not start merely by viewing pricing.",
       },
       {
         question: "Will I be charged automatically?",
         answer:
-          "An authorized recurring subscription schedules its first subscription charge after the trial and subsequent charges at the agreed interval. The exact terms appear during authorization. Availability depends on provider configuration.",
+          "A card-free trial never charges automatically. A paid subscription renews at the agreed interval only after authorization. The exact terms appear during authorization. Availability depends on provider configuration.",
       },
       {
         question: "How can I cancel before the first charge?",

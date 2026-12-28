@@ -86,74 +86,84 @@ export async function startClinicTrial(
   clinicId: string,
   code: string,
 ) {
+  return prisma.$transaction((tx) =>
+    startClinicTrialInTransaction(tx, ownerId, clinicId, code),
+  );
+}
+
+// Clinic creation and its one-time claim must succeed or roll back together.
+export async function startClinicTrialInTransaction(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+  clinicId: string,
+  code: string,
+) {
   const plan = DENTALFLOW_COMMERCIAL_PLANS.find((entry) => entry.code === code);
   if (!plan) throw new BillingTrialUnavailableError();
-  return prisma.$transaction(async (tx) => {
-    const lockKey = `clinic-billing-checkout:${clinicId}`;
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NULL`;
-    const owner = await tx.clinicMembership.findFirst({
-      where: {
-        clinicId,
-        userId: ownerId,
-        role: "OWNER",
-        active: true,
-        revokedAt: null,
-      },
+  const lockKey = `clinic-billing-checkout:${clinicId}`;
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NULL`;
+  const owner = await tx.clinicMembership.findFirst({
+    where: {
+      clinicId,
+      userId: ownerId,
+      role: "OWNER",
+      active: true,
+      revokedAt: null,
+    },
+    select: { id: true },
+  });
+  if (
+    !owner ||
+    (await tx.clinicSubscription.findFirst({
+      where: { clinicId },
       select: { id: true },
-    });
-    if (
-      !owner ||
-      (await tx.clinicSubscription.findFirst({
-        where: { clinicId },
-        select: { id: true },
-      }))
-    )
-      throw new BillingTrialUnavailableError();
-    const claim = await tx.billingTrialClaim.createMany({
-      data: [{ ownerId, clinicId }],
-      skipDuplicates: true,
-    });
-    if (claim.count !== 1) throw new BillingTrialUnavailableError();
-    // Trial snapshots are independent of Razorpay configuration and paid versions.
-    const trialCode = `TRIAL_${plan.code}`;
-    const saleVersion = await tx.billingPlanVersion.findFirst({
-      where: {
-        code: plan.code,
-        availableForSale: true,
-        providerPlanId: { not: null },
+    }))
+  )
+    throw new BillingTrialUnavailableError();
+  const claim = await tx.billingTrialClaim.createMany({
+    data: [{ ownerId, clinicId }],
+    skipDuplicates: true,
+  });
+  if (claim.count !== 1) throw new BillingTrialUnavailableError();
+  // Trial snapshots are independent of Razorpay configuration and paid versions.
+  const trialCode = `TRIAL_${plan.code}`;
+  const saleVersion = await tx.billingPlanVersion.findFirst({
+    where: {
+      code: plan.code,
+      availableForSale: true,
+      providerPlanId: { not: null },
+    },
+    orderBy: { version: "desc" },
+    select: { id: true },
+  });
+  const version =
+    saleVersion ??
+    (await tx.billingPlanVersion.upsert({
+      where: { code_version: { code: trialCode, version: 1 } },
+      create: {
+        code: trialCode,
+        version: 1,
+        displayName: plan.displayName,
+        description: plan.description,
+        amountMinor: plan.amountMinor,
+        interval: plan.interval,
+        totalBillingCycles: plan.totalBillingCycles,
+        entitlements: plan.entitlements,
+        trialDays: 7,
       },
-      orderBy: { version: "desc" },
+      update: {},
       select: { id: true },
-    });
-    const version =
-      saleVersion ??
-      (await tx.billingPlanVersion.upsert({
-        where: { code_version: { code: trialCode, version: 1 } },
-        create: {
-          code: trialCode,
-          version: 1,
-          displayName: plan.displayName,
-          description: plan.description,
-          amountMinor: plan.amountMinor,
-          interval: plan.interval,
-          totalBillingCycles: plan.totalBillingCycles,
-          entitlements: plan.entitlements,
-          trialDays: 7,
-        },
-        update: {},
-        select: { id: true },
-      }));
-    const now = new Date();
-    await tx.clinicSubscription.create({
-      data: {
-        clinicId,
-        planVersionId: version.id,
-        status: "TRIALING",
-        trialStartedAt: now,
-        trialEndsAt: new Date(now.getTime() + TRIAL_DURATION),
-      },
-      select: { id: true },
-    });
+    }));
+  const now = new Date();
+  await tx.clinicSubscription.create({
+    data: {
+      clinicId,
+      planVersionId: version.id,
+      status: "TRIALING",
+      trialStartedAt: now,
+      trialEndsAt: new Date(now.getTime() + TRIAL_DURATION),
+    },
+    select: { id: true },
   });
 }
 

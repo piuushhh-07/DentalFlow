@@ -90,10 +90,29 @@ export function shouldCancelTrialImmediately(subscription: {
 export function trialDashboardNotice(trial: TrialWindow, now = new Date()) {
   const days = remainingTrialDays(trial, now);
   if (days === 0) return null;
+  const minutes = Math.floor((+trial.trialEndsAt! - +now) / 60000);
   return {
     days,
+    remaining:
+      minutes === 0
+        ? "Less than one minute"
+        : `${Math.floor(minutes / 60)}h ${minutes % 60}m`,
+    endsAt: trial.trialEndsAt!.toISOString(),
+    scheduled: hasScheduledProviderTrial(trial),
     detail: hasScheduledProviderTrial(trial)
       ? "Your subscription charge is scheduled after the trial. Review billing to cancel before the first charge."
       : "No automatic subscription charge is scheduled by this trial.",
   };
+}
+
+export function formatTrialDeadline(iso: string, timeZone = "UTC") {
+  try {
+    return new Date(iso).toLocaleString("en-GB", {
+      timeZone,
+      dateStyle: "medium",
+      timeStyle: "long",
+    });
+  } catch {
+    return iso;
+  }
 }

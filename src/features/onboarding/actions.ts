@@ -1,5 +1,6 @@
 "use server";
 
+import { invitedTrialPlan } from "./lib/trial-invitation";
 import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 
@@ -81,7 +82,8 @@ export async function createClinic(
       prismaClinicOnboardingRepository,
     );
     redirectTo =
-      result.kind === "created"
+      result.kind === "created" &&
+      !invitedTrialPlan(user.id, process.env.DENTALFLOW_TRIAL_INVITATIONS)
         ? `/clinic/${result.clinicId}/billing?required=1`
         : result.redirectTo;
   } catch (error) {

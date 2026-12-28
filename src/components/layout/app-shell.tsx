@@ -1,4 +1,7 @@
-import { trialDashboardNotice } from "@/features/billing/lib/trial-window";
+import {
+  trialDashboardNotice,
+  formatTrialDeadline,
+} from "@/features/billing/lib/trial-window";
 import { HeartHandshake } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -37,6 +40,15 @@ export async function AppShell({
     }
   }
 
+  const zone =
+    trialNotice && activeSection === "dashboard"
+      ? (
+          await prisma.clinic.findUnique({
+            where: { id: clinicId },
+            select: { timeZone: true },
+          })
+        )?.timeZone
+      : undefined;
   return (
     <div className="min-h-svh bg-slate-50 text-slate-900">
       <a
@@ -85,13 +97,18 @@ export async function AppShell({
         >
           {trialNotice && activeSection === "dashboard" && (
             <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
-              {trialNotice.days} {trialNotice.days === 1 ? "day" : "days"} left
-              in your free trial. {trialNotice.detail}{" "}
+              {trialNotice.remaining} remaining at page load. Free trial ends{" "}
+              <time dateTime={trialNotice.endsAt}>
+                {formatTrialDeadline(trialNotice.endsAt, zone)}
+              </time>
+              . {trialNotice.detail}{" "}
               <Link
-                className="font-semibold underline"
+                className="inline-flex rounded-md bg-teal-800 px-3 py-2 font-semibold text-white"
                 href={`/clinic/${clinicId}/billing`}
               >
-                View billing
+                {trialNotice.scheduled
+                  ? "View billing"
+                  : "Review upgrade plans"}
               </Link>
             </p>
           )}

@@ -91,7 +91,7 @@ function TextField({
   );
 }
 
-export function OnboardingForm() {
+export function OnboardingForm({ trialPlanName }: { trialPlanName?: string }) {
   const [state, formAction, pending] = useActionState(
     createClinic,
     initialState,
@@ -292,8 +292,16 @@ export function OnboardingForm() {
             <input key={name} name={name} value={value} type="hidden" />
           ))}
           <p className="text-sm leading-6 text-slate-600">
-            You will be assigned the owner role. Next, choose a subscription
-            plan. Creating a workspace does not authorize a payment.
+            You will be assigned the owner role.{" "}
+            {trialPlanName ? (
+              <>
+                Your seven-day {trialPlanName} trial starts when you create your
+                clinic. No card is needed. To continue after 168 hours, choose
+                and authorize a paid subscription in Billing.
+              </>
+            ) : (
+              "Next, choose a subscription plan. Creating a workspace does not authorize a payment."
+            )}
           </p>
           <div className="flex flex-wrap gap-3">
             <Button

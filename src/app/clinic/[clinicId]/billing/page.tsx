@@ -1,3 +1,5 @@
+import { canReadPatientArchive } from "@/features/billing/lib/record-portability";
+import { isClinicSuspended } from "@/features/clinic-access/lib/access-state";
 import Link from "next/link";
 import { ArrowLeft, HeartHandshake } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -131,6 +133,15 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
       }
     : null;
 
+  const archiveAvailable =
+    subscription &&
+    !canUsePaidEntitlements(
+      await readClinicSubscriptionAccess(prisma, membership.clinicId),
+      asOf,
+    ) &&
+    !(await isClinicSuspended(prisma, membership.clinicId)) &&
+    (await canReadPatientArchive(prisma, membership, asOf));
+
   const reminder =
     membership.role === "OWNER" && subscription
       ? billingReminder(subscription, asOf)
@@ -234,6 +245,16 @@ export default async function ClinicBillingPage({ params }: BillingPageProps) {
             payments.
           </p>
         </div>
+        {archiveAvailable && (
+          <p className="mb-4 text-sm">
+            <Link
+              className="font-semibold text-teal-800 underline"
+              href={`/clinic/${membership.clinicId}/billing/records`}
+            >
+              Read and export existing patient records
+            </Link>
+          </p>
+        )}
         {membership.role === "OWNER" && (
           <Link
             href={`/clinic/${membership.clinicId}/billing/history`}

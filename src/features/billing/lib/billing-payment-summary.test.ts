@@ -46,7 +46,7 @@ test("only a verified and unexpired provider trial quotes a first charge", () =>
     },
     now,
   );
-  assert.equal(legacy.label, "Legacy free trial");
+  assert.equal(legacy.label, "Card-free trial");
   assert.equal(legacy.amountMinor, null);
 });
 

@@ -7,6 +7,7 @@ import {
   canConfirmTrialAuthorization,
   remainingTrialDays,
   trialDashboardNotice,
+  formatTrialDeadline,
   shouldCancelTrialImmediately,
 } from "./trial-window";
 
@@ -152,4 +153,53 @@ test("dashboard distinguishes legacy trials from authorized AutoPay trials", () 
     trialDashboardNotice({ ...authorized, status: "CHECKOUT_PENDING" }, start),
     null,
   );
+});
+
+test("expiry does not restore access until a verified provider payment covers the new period", () => {
+  assert.equal(TRIAL_DURATION, 168 * 3600000);
+  assert.equal(
+    trialDashboardNotice(trial, start)?.endsAt,
+    trial.trialEndsAt.toISOString(),
+  );
+  assert.equal(trialDashboardNotice(trial, start)?.scheduled, false);
+  const now = trial.trialEndsAt;
+  const pending = {
+    ...trial,
+    status: "CHECKOUT_PENDING" as const,
+    providerSubscriptionId: "subscription",
+    currentPeriodEnd: new Date(+now + 86400000),
+  };
+  const active = { ...pending, status: "ACTIVE" as const };
+  assert.equal(canUsePaidEntitlements(pending, now), false);
+  assert.equal(canUsePaidEntitlements(active, now), false);
+  const verified = { ...active, payments: [{ id: "verified" }] };
+  assert.equal(canUsePaidEntitlements(verified, now), true);
+  assert.equal(
+    canUsePaidEntitlements(verified, verified.currentPeriodEnd),
+    false,
+  );
+  assert.equal(
+    canUsePaidEntitlements({ ...trial, status: "EXPIRED" }, start),
+    false,
+  );
+});
+
+test("dashboard reports the actual remaining time without rounding the final minute to a day", () => {
+  const deadline = +trial.trialEndsAt;
+  assert.equal(trialDashboardNotice(trial, start)?.remaining, "168h 0m");
+  assert.equal(
+    trialDashboardNotice(trial, new Date(deadline - 3599999))?.remaining,
+    "0h 59m",
+  );
+  assert.equal(
+    trialDashboardNotice(trial, new Date(deadline - 1))?.remaining,
+    "Less than one minute",
+  );
+  assert.equal(trialDashboardNotice(trial, new Date(deadline)), null);
+});
+
+test("clinic time zone affects only presentation of a UTC deadline", () => {
+  const iso = "2026-12-28T00:00:00.000Z";
+  assert.match(formatTrialDeadline(iso, "Asia/Kolkata"), /05:30:00/);
+  assert.equal(formatTrialDeadline(iso, "Invalid/Zone"), iso);
 });

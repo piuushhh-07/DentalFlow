@@ -1,3 +1,4 @@
+import { invitedTrialPlan } from "@/features/onboarding/lib/trial-invitation";
 import { HeartHandshake } from "lucide-react";
 import { redirect } from "next/navigation";
 
@@ -46,7 +47,14 @@ export default async function OnboardingPage() {
             will be assigned the owner role for this clinic.
           </p>
           <div className="mt-7">
-            <OnboardingForm />
+            <OnboardingForm
+              trialPlanName={
+                invitedTrialPlan(
+                  user.id,
+                  process.env.DENTALFLOW_TRIAL_INVITATIONS,
+                )?.displayName
+              }
+            />
           </div>
         </section>
         <p className="mt-5 text-center text-xs leading-5 text-slate-500">

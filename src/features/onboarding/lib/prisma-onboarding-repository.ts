@@ -1,4 +1,6 @@
 import "server-only";
+import { startClinicTrialInTransaction } from "@/features/billing/lib/billing-repository";
+import { invitedTrialPlan } from "./trial-invitation";
 
 import { randomUUID } from "node:crypto";
 import { ClinicRole, Prisma } from "@prisma/client";
@@ -85,11 +87,13 @@ async function ensureOwnerClinic(
       const clinic = await transaction.clinic.create({
         data: {
           name: input.name,
-          publicBookingSlug: `${input.name
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-|-$/g, "")
-            .slice(0, 130) || "clinic"}-${randomUUID().slice(0, 8)}`,
+          publicBookingSlug: `${
+            input.name
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-|-$/g, "")
+              .slice(0, 130) || "clinic"
+          }-${randomUUID().slice(0, 8)}`,
           phoneNumber: input.phoneNumber,
           contactEmail: input.contactEmail,
           address: input.address,
@@ -105,6 +109,18 @@ async function ensureOwnerClinic(
         select: { id: true },
       });
 
+      const plan = invitedTrialPlan(
+        userId,
+        process.env.DENTALFLOW_TRIAL_INVITATIONS,
+      );
+      if (plan) {
+        await startClinicTrialInTransaction(
+          transaction,
+          userId,
+          clinic.id,
+          plan.code,
+        );
+      }
       return { kind: "created" as const, clinicId: clinic.id };
     });
   } catch (error) {
