@@ -208,7 +208,7 @@ respectively remain unapplied. These counts do not authorize migration.
 
 - [#544](https://github.com/piuushhh-07/DentalFlow/pull/544) passed measured
   synthetic query tests at 10, 100, 1,000 and 10,000 clinics. This was a bounded
-  local SQL workload, not hosted throughput or a supported clinic count.
+- **Billing reconciliation window correction.** The 30-day window selects payments by paid time and charge events by event time independently. Exact captured counterparts can precede the window, as required by the reporting-boundary integration fixture. Both event creation and processing must precede the exclusive report cutoff. An older counterpart does not increment the in-window event count. Review this reporting interpretation before release. This local report does not confer access or replace provider reconciliation.
 - [#545](https://github.com/piuushhh-07/DentalFlow/pull/545) passed disposable
   integration and restore checks for coupon history protections.
 - [#547](https://github.com/piuushhh-07/DentalFlow/pull/547) added the
