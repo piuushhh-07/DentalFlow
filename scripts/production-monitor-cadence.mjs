@@ -76,7 +76,7 @@ export function evaluateMonitorCadence(runs, now = Date.now()) {
 export async function checkMonitorCadence({
   token,
   fetchImpl = fetch,
-  now = Date.now(),
+  now, // Default to the evaluation time in describeMonitorCadence after retries.
   log = () => {},
   maxAttempts = 3,
   retryDelayMs = 250,
