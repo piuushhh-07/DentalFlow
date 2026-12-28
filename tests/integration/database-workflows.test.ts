@@ -1,3 +1,4 @@
+import { exerciseThreeClinics } from "./three-clinics";
 import { exerciseAutoPayLifecycle } from "./autopay-lifecycle";
 import { exerciseDiscountedPaymentRecovery } from "./discounted-payment-recovery";
 import { exercisePatientDirectoryLoad } from "./patient-directory-load";
@@ -7571,6 +7572,11 @@ test("existing clinic workflows persist and enforce tenant boundaries", async (t
         isForeignKeyViolation,
       );
     },
+  );
+
+  await t.test(
+    "three clinics isolate records and exports in all six directions",
+    exerciseThreeClinics,
   );
 
   await t.test(
