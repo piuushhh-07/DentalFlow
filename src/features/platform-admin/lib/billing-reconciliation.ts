@@ -93,13 +93,14 @@ export async function readBillingReconciliation(
         AND payment."amountMinor" > 0
         AND payment."paidAt" < ${end}
     ),
+    -- Match evidence as of the cutoff, including captures preceding a
+    -- payment across midnight. Only the event count uses the lower bound.
     eligible_charge_events AS NOT MATERIALIZED (
       SELECT event.payload, event."eventCreatedAt"
       FROM public.billing_webhook_events event
       WHERE event.status = 'PROCESSED'
         AND event."eventType" = 'subscription.charged'
         AND event.payload->>'eventType' = 'subscription.charged'
-        AND event."eventCreatedAt" >= ${start}
         AND event."eventCreatedAt" < ${end}
         AND event."processedAt" < ${end}
     ),
@@ -108,8 +109,8 @@ export async function readBillingReconciliation(
       WHERE "paidAt" >= ${start}
     ),
     processed_charge_events AS (
-      SELECT payload FROM eligible_charge_events
-      WHERE "eventCreatedAt" >= ${start}
+      SELECT payload FROM eligible_charge_events event
+      WHERE event."eventCreatedAt" >= ${start}
         AND payload #>> '{payment,currency}' = 'INR'
     ),
     payment_matches AS (
