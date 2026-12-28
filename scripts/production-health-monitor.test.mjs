@@ -632,3 +632,34 @@ test("independent watch fails closed and only complete successful probes refresh
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("cadence uses the clock after the inventory arrives", async (t) => {
+  const start = Date.parse("2026-12-17T10:00:00Z");
+  let now = start;
+  t.mock.method(Date, "now", () => now);
+  for (const [offset, expected] of [
+    [-3599000, "stale"],
+    [1000, "healthy"],
+    [3000, "unavailable"],
+  ]) {
+    now = start;
+    const status = await checkMonitorCadence({
+      token: "synthetic",
+      fetchImpl: async () => {
+        now += 2000;
+        return Response.json({
+          workflow_runs: [
+            {
+              event: "schedule",
+              head_branch: "master",
+              status: "completed",
+              conclusion: "success",
+              created_at: new Date(start + offset).toISOString(),
+            },
+          ],
+        });
+      },
+    });
+    assert.equal(status, expected);
+  }
+});
