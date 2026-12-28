@@ -153,3 +153,32 @@ test("dashboard distinguishes legacy trials from authorized AutoPay trials", () 
     null,
   );
 });
+
+test("expiry does not restore access until a verified provider payment covers the new period", () => {
+  assert.equal(TRIAL_DURATION, 168 * 3600000);
+  assert.equal(
+    trialDashboardNotice(trial, start)?.endsAt,
+    trial.trialEndsAt.toISOString(),
+  );
+  assert.equal(trialDashboardNotice(trial, start)?.scheduled, false);
+  const now = trial.trialEndsAt;
+  const pending = {
+    ...trial,
+    status: "CHECKOUT_PENDING" as const,
+    providerSubscriptionId: "subscription",
+    currentPeriodEnd: new Date(+now + 86400000),
+  };
+  const active = { ...pending, status: "ACTIVE" as const };
+  assert.equal(canUsePaidEntitlements(pending, now), false);
+  assert.equal(canUsePaidEntitlements(active, now), false);
+  const verified = { ...active, payments: [{ id: "verified" }] };
+  assert.equal(canUsePaidEntitlements(verified, now), true);
+  assert.equal(
+    canUsePaidEntitlements(verified, verified.currentPeriodEnd),
+    false,
+  );
+  assert.equal(
+    canUsePaidEntitlements({ ...trial, status: "EXPIRED" }, start),
+    false,
+  );
+});

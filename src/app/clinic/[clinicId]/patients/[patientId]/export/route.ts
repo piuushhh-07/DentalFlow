@@ -20,16 +20,27 @@ export async function GET(
     { ClinicAccessDeniedError, ClinicRoleDeniedError },
     { requireClinicRole },
     { exportClinicPatientData },
+    { canReadPatientArchive },
+    { prisma },
   ] = await Promise.all([
     import("@/features/auth/lib/authorization"),
     import("@/features/auth/lib/server-auth"),
     import("@/features/patients/lib/patient-export-repository"),
+    import("@/features/billing/lib/record-portability"),
+    import("@/lib/db/prisma"),
   ]);
 
   try {
-    const membership = await requireClinicRole(clinicId.data, [
-      ClinicRole.OWNER,
-    ]);
+    const membership = await requireClinicRole(
+      clinicId.data,
+      [ClinicRole.OWNER],
+      { allowUnpaid: true },
+    );
+    if (!(await canReadPatientArchive(prisma, membership)))
+      return NextResponse.json(
+        { error: "Record access unavailable." },
+        { status: 403 },
+      );
     const exported = await exportClinicPatientData(
       membership.clinicId,
       patientId.data,

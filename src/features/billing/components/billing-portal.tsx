@@ -977,9 +977,12 @@ export function BillingPortal({
                     ? "Authorize recurring payments with Razorpay to start a free trial. Your first subscription charge is scheduled at least seven days after authorization."
                     : canStart
                       ? "Payment is due at checkout. Clinic access starts after verified payment."
-                      : subscription?.status === "CHECKOUT_PENDING"
-                        ? "Check your existing reservation before choosing another plan."
-                        : "Plan changes take effect at the end of the current billing period."}
+                      : subscription?.status === "TRIALING" &&
+                          !subscription.providerLinked
+                        ? "Compare upgrade options now. After your free trial ends, return here to choose a paid plan. Nothing will be charged automatically."
+                        : subscription?.status === "CHECKOUT_PENDING"
+                          ? "Check your existing reservation before choosing another plan."
+                          : "Plan changes take effect at the end of the current billing period."}
               </p>
             </div>
             {selection.intervals.length > 1 && (

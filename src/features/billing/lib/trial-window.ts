@@ -92,6 +92,8 @@ export function trialDashboardNotice(trial: TrialWindow, now = new Date()) {
   if (days === 0) return null;
   return {
     days,
+    endsAt: trial.trialEndsAt!.toISOString(),
+    scheduled: hasScheduledProviderTrial(trial),
     detail: hasScheduledProviderTrial(trial)
       ? "Your subscription charge is scheduled after the trial. Review billing to cancel before the first charge."
       : "No automatic subscription charge is scheduled by this trial.",

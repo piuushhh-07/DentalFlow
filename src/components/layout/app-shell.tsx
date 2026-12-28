@@ -85,13 +85,23 @@ export async function AppShell({
         >
           {trialNotice && activeSection === "dashboard" && (
             <p className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
-              {trialNotice.days} {trialNotice.days === 1 ? "day" : "days"} left
-              in your free trial. {trialNotice.detail}{" "}
+              Free trial ends{" "}
+              <time dateTime={trialNotice.endsAt}>
+                {new Date(trialNotice.endsAt).toLocaleString("en-GB", {
+                  timeZone: "Asia/Kolkata",
+                  dateStyle: "medium",
+                  timeStyle: "medium",
+                })}{" "}
+                IST
+              </time>
+              . {trialNotice.detail}{" "}
               <Link
-                className="font-semibold underline"
+                className="inline-flex rounded-md bg-teal-800 px-3 py-2 font-semibold text-white"
                 href={`/clinic/${clinicId}/billing`}
               >
-                View billing
+                {trialNotice.scheduled
+                  ? "View billing"
+                  : "Review upgrade plans"}
               </Link>
             </p>
           )}

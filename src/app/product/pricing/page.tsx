@@ -49,12 +49,14 @@ export default function ProductPricingPage() {
             Seven-day trial and billing
           </h2>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-300">
-            When offered to eligible new clinics, the seven-day trial requires
-            verified recurring payment authorization. The first subscription
-            charge is scheduled after the trial. Review the exact amount,
-            scheduled charge date and recurring interval in Billing before
-            authorizing. The payment provider may require a verification payment
-            for authorization.
+            An eligible invited clinic can start one 168-hour trial at
+            activation without upfront payment. No automatic charges follow a
+            card-free trial. A separate AutoPay offer requires verified
+            recurring payment authorization. The first subscription charge is
+            scheduled after the trial. Review the exact amount, scheduled charge
+            date and recurring interval in Billing before authorizing. The
+            payment provider may require a verification payment for
+            authorization.
           </p>
           <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-300">
             Request cancellation before the first scheduled charge and confirm

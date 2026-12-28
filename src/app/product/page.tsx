@@ -183,10 +183,10 @@ export default function ProductPage() {
               ))}
             </div>
             <p className="mt-5 text-sm leading-6 text-slate-600">
-              Features vary by plan. Trial availability is subject to
-              eligibility and verified payment authorization. Review the charge
-              date, recurring terms and cancellation conditions before
-              authorizing.
+              Features vary by plan. Eligible invited clinics can start a
+              card-free trial. Recurring billing requires separate
+              authorization. Review the charge date, recurring terms and
+              cancellation conditions before authorizing.
             </p>
             <Link className={`${primaryLink} mt-6`} href="/product/pricing">
               Compare plans

@@ -41,7 +41,7 @@ export const legalPolicies = [
     sections: [
       {
         title: "Trial authorization",
-        text: "Where offered, the seven-day trial requires verified recurring payment authorization. Review the amount, charge date and recurring interval before authorizing. The provider may require a verification payment.",
+        text: "Eligible invited clinics receive one seven-day trial (168 hours from clinic activation) with no upfront payment. At expiry, new billable operations are restricted. An active, authorized owner can export structured patient records. The card-free trial does not renew automatically. A separate AutoPay offer requires verified recurring payment authorization. Review the amount, charge date and recurring interval before authorizing. The provider may require a verification payment.",
       },
       {
         title: "Renewal and cancellation",

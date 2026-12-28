@@ -62,7 +62,7 @@ export function billingPaymentSummary(
     if (!subscription.providerSubscriptionId)
       return {
         ...base,
-        label: "Legacy free trial",
+        label: "Card-free trial",
         detail: "No automatic subscription charge is scheduled by this trial.",
         date: subscription.trialEndsAt,
       };

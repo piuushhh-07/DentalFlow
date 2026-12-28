@@ -1157,3 +1157,72 @@ test("standard checkout rejects an unexpected provider coupon on create or recov
     /offer does not match/,
   );
 });
+
+test("clinic activation uses one owner claim, preserves existing plans and starts exactly 168 hours without checkout", async () => {
+  const ownerId = "10000000-0000-4000-8000-000000000007";
+  let activeOwner = false;
+  let existing = true;
+  let claimed = false;
+  const subscriptions: {
+    status: string;
+    clinicId: string;
+    trialStartedAt: Date;
+    trialEndsAt: Date;
+  }[] = [];
+  const tx = {
+    $queryRaw: async () => [],
+    clinicMembership: {
+      findFirst: async ({ where }: { where: unknown }) => {
+        assert.deepEqual(where, {
+          clinicId,
+          userId: ownerId,
+          role: "OWNER",
+          active: true,
+          revokedAt: null,
+        });
+        return activeOwner ? { id: "member" } : null;
+      },
+    },
+    clinicSubscription: {
+      findFirst: async () => (existing ? { id: "paid" } : null),
+      create: async ({ data }: { data: (typeof subscriptions)[number] }) =>
+        subscriptions.push(data),
+    },
+    billingTrialClaim: {
+      createMany: async (input: unknown) => {
+        assert.deepEqual(input, {
+          data: [{ ownerId, clinicId }],
+          skipDuplicates: true,
+        });
+        if (claimed) return { count: 0 };
+        claimed = true;
+        return { count: 1 };
+      },
+    },
+    billingPlanVersion: { findFirst: async () => ({ id: planVersionId }) },
+  } as unknown as Parameters<Repository["startClinicTrialInTransaction"]>[0];
+  const start = () =>
+    repository.startClinicTrialInTransaction(
+      tx,
+      ownerId,
+      clinicId,
+      "STARTER_MONTHLY",
+    );
+  await assert.rejects(start, repository.BillingTrialUnavailableError);
+  activeOwner = true;
+  await assert.rejects(start, repository.BillingTrialUnavailableError);
+  assert.equal(claimed, false);
+  existing = false;
+  const results = await Promise.allSettled([start(), start()]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  await assert.rejects(start, repository.BillingTrialUnavailableError);
+  assert.equal(subscriptions.length, 1);
+  const activation = subscriptions[0];
+  assert.equal(activation.status, "TRIALING");
+  assert.equal(activation.clinicId, clinicId);
+  assert.equal(
+    +activation.trialEndsAt - +activation.trialStartedAt,
+    168 * 3600000,
+  );
+  assert.equal("providerSubscriptionId" in activation, false);
+});
