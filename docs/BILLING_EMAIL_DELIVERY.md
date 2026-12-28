@@ -203,3 +203,26 @@ clinic, cursor, event or provider identifiers. It does not send or retry an
 email or enable a schedule. The counters are operational evidence only;
 the current worker endpoints remain staging-only. Validate the hosted
 notification schedule, provider acceptance and inbox delivery independently.
+
+## Trial email eligibility
+
+The existing billing scan prepares welcome during the first 24 hours,
+the three-day reminder when more than 24 and at most 72 hours remain,
+the final reminder during the last 24 hours and expiry during the next
+24 hours. Use UTC elapsed time. Display the deadline in the clinic time
+zone with a UTC fallback. A missed stage is never backfilled. Preserve
+the existing three-day key and use separate recipient-scoped keys for
+the other stages. Delivery checks the current phase again.
+
+Owners can choose optional trial email under Billing → Billing
+notifications. The Supabase account metadata field
+`dentalflow_trial_emails` must be boolean true at delivery. Missing or
+malformed values skip optional messages. Metadata cannot authorize an
+owner or modify access. The existing scheduled first charge notice,
+payment, renewal and cancellation notices remain transactional.
+Opting in affects future deliveries and never replays a skipped email.
+
+Confirm NEXT_PUBLIC_SITE_URL is a reviewed, bare HTTPS origin before
+testing the upgrade link. Invalid or missing configuration retains
+manual Billing navigation. Transport remains limited to the staging
+allowlist. Do not enable a sender or schedule without separate approval.

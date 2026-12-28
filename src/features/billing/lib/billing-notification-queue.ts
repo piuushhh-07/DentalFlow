@@ -3,9 +3,8 @@ import type { Prisma } from "@prisma/client";
 import {
   cancellationEmailIntent,
   paymentEmailIntent,
-  reminderEmailIntent,
+  subscriptionEmailIntent,
 } from "./billing-email-intent";
-import { billingReminder } from "./billing-reminder";
 
 type Database = Pick<
   Prisma.TransactionClient,
@@ -69,8 +68,7 @@ export async function enqueueClinicBillingNotifications(
   }
 
   const candidates: Array<{ key: string; occurredAt: Date }> = [];
-  const reminder = billingReminder(subscription, now);
-  const reminderIntent = reminder && reminderEmailIntent(scope, reminder, now);
+  const reminderIntent = subscriptionEmailIntent(scope, subscription, now);
   if (reminderIntent) {
     candidates.push({ key: reminderIntent.key, occurredAt: now });
   }

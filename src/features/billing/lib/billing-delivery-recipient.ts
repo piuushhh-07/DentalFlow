@@ -4,9 +4,8 @@ import { z } from "zod";
 import {
   cancellationEmailIntent,
   paymentEmailIntent,
-  reminderEmailIntent,
+  subscriptionEmailIntent,
 } from "./billing-email-intent";
-import { billingReminder } from "./billing-reminder";
 
 type Database = Pick<
   Prisma.TransactionClient,
@@ -26,6 +25,7 @@ type AuthAccount = {
   email_confirmed_at?: string;
   banned_until?: string;
   is_anonymous?: boolean;
+  user_metadata?: Record<string, unknown>;
 };
 
 type Lookup = (userId: string) => Promise<AuthAccount | null>;
@@ -68,6 +68,7 @@ async function currentIntent(
     where: { clinicId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     include: {
+      clinic: { select: { timeZone: true } },
       planVersion: { select: { amountMinor: true, currency: true } },
       pendingPlanVersion: { select: { id: true } },
       payments: {
@@ -115,8 +116,12 @@ async function currentIntent(
         )
       : null;
   }
-  const reminder = billingReminder(subscription, now);
-  return reminder ? reminderEmailIntent(scope, reminder, now) : null;
+  return subscriptionEmailIntent(
+    scope,
+    subscription,
+    now,
+    subscription.clinic.timeZone,
+  );
 }
 
 export async function resolveBillingDelivery(
@@ -150,6 +155,19 @@ export async function resolveBillingDelivery(
   const now = clock();
   const email = confirmedBillingEmail(record.recipientUserId, account, now);
   if (!email) return null;
+  // Metadata controls only optional communications. Verified identity,
+  // ownership, payment and lease checks remain entirely server-side.
+  if (
+    [
+      "TRIAL_WELCOME",
+      "TRIAL_END",
+      "TRIAL_END_24H",
+      "FIRST_CHARGE_24H",
+      "TRIAL_EXPIRED",
+    ].includes(record.intentKey.split(":")[3]) &&
+    account?.user_metadata?.dentalflow_trial_emails !== true
+  )
+    return null;
   const intent = await currentIntent(db, record, now);
   if (!intent || intent.key !== record.intentKey) return null;
   const latest = await readClaim(clock());
@@ -161,5 +179,27 @@ export async function resolveBillingDelivery(
   ) {
     return null;
   }
-  return { email, subject: intent.subject, text: intent.text };
+  const link = billingLink(record.clinicId, process.env.NEXT_PUBLIC_SITE_URL);
+  return {
+    email,
+    subject: intent.subject,
+    text: link
+      ? intent.text + "\n\nManage or upgrade your subscription: " + link
+      : intent.text,
+  };
+}
+
+export function billingLink(clinicId: string, site: string | undefined) {
+  if (!site || !z.string().uuid().safeParse(clinicId).success) return null;
+  try {
+    const url = new URL(site);
+    if (
+      url.protocol !== "https:" ||
+      (site !== url.origin && site !== url.origin + "/")
+    )
+      return null;
+    return new URL("/clinic/" + clinicId + "/billing", url.origin).href;
+  } catch {
+    return null;
+  }
 }

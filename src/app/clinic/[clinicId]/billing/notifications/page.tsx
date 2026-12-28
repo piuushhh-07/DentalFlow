@@ -7,7 +7,11 @@ import {
   ClinicAccessDeniedError,
   ClinicRoleDeniedError,
 } from "@/features/auth/lib/authorization";
-import { requireClinicRole } from "@/features/auth/lib/server-auth";
+import { TrialEmailPreference } from "@/features/billing/components/trial-email-preference";
+import {
+  getAuthenticatedUser,
+  requireClinicRole,
+} from "@/features/auth/lib/server-auth";
 import {
   getBillingNotificationHistory,
   notificationFilter,
@@ -51,6 +55,7 @@ export default async function BillingNotificationHistory({
       notFound();
     throw error;
   }
+  const user = await getAuthenticatedUser();
   const query = await searchParams;
   const filter = notificationFilter(query.status);
   const data = await getBillingNotificationHistory(
@@ -84,6 +89,10 @@ export default async function BillingNotificationHistory({
             log.
           </p>
         </div>
+        <TrialEmailPreference
+          userId={membership.userId}
+          enabled={user.user_metadata?.dentalflow_trial_emails === true}
+        />
         {!data.available ? (
           <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm">
             Notification history is not available in this environment yet.
