@@ -132,7 +132,7 @@ test("outbox scans deduplicate per owner and delivery rechecks opt-in and elapse
       },
       findFirst: async () => ({
         ...scope,
-        intentKey: [...keys][0],
+        intentKey: Array.from(keys)[0],
         recipientUserId: "owner",
       }),
     },
