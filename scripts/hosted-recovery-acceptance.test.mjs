@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { evaluateHostedRecoveryAcceptance } from "./hosted-recovery-acceptance.mjs";
 
@@ -159,4 +161,49 @@ test("the newest common point must be within an hour of loss", () => {
   record.objects.usablePointsAt.splice(-2);
   record.objects.newestUsableAt = record.objects.usablePointsAt.at(-1);
   assert.ok(evaluate(record).findings.includes("paired_retention_coverage"));
+});
+
+function runReview(input) {
+  const script = fileURLToPath(
+    new URL("./hosted-recovery-acceptance.mjs", import.meta.url),
+  );
+  return spawnSync(process.execPath, [script], { input, encoding: "utf8" });
+}
+
+test("CLI accepts a formatted review with 1,000 points per source", () => {
+  const record = fixture();
+  for (const source of [record.database, record.objects]) {
+    for (const point of source.usablePointsAt.slice(0, 279)) {
+      source.usablePointsAt.push(
+        new Date(Date.parse(point) + 1_800_000).toISOString(),
+      );
+    }
+    source.usablePointsAt.sort();
+  }
+  const input = JSON.stringify(record, null, 2).replaceAll("2026-", "2020-");
+  assert.ok(Buffer.byteLength(input) > 64 * 1024);
+  const result = runReview(input);
+  assert.equal(result.status, 0);
+  assert.equal(JSON.parse(result.stdout).status, "review-ready");
+  assert.doesNotMatch(result.stdout + result.stderr, /private reference/);
+});
+
+test("CLI rejects malformed UTF-8 and oversized input without leaking evidence", () => {
+  const input = Buffer.from(
+    JSON.stringify(fixture()).replaceAll("2026-", "2020-"),
+  );
+  const corrupt = Buffer.from(input);
+  corrupt[corrupt.indexOf("private reference")] = 0xff;
+  for (const data of [
+    corrupt,
+    Buffer.concat([input, Buffer.alloc(128 * 1024, 32)]),
+  ]) {
+    const result = runReview(data);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.equal(
+      result.stderr.trim(),
+      "Invalid or unavailable hosted recovery record.",
+    );
+  }
 });

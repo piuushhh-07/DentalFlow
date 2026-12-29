@@ -168,14 +168,20 @@ if (
 ) {
   // Read the private review record locally. Never print evidence references,
   // source records, timestamps, paths or parse errors.
-  let input = "";
+  const chunks = [];
+  let bytes = 0;
   try {
     for await (const chunk of process.stdin) {
-      input += chunk.toString();
-      if (Buffer.byteLength(input) > 64 * 1024) {
+      // Allow two formatted 1,000-point inventories and evidence references.
+      bytes += chunk.length;
+      if (bytes > 128 * 1024) {
         throw new Error("Invalid recovery record");
       }
+      chunks.push(chunk);
     }
+    const input = new TextDecoder("utf-8", { fatal: true }).decode(
+      Buffer.concat(chunks),
+    );
     const report = evaluateHostedRecoveryAcceptance(JSON.parse(input));
     console.log(JSON.stringify(report));
     if (report.status !== "review-ready") process.exitCode = 1;
