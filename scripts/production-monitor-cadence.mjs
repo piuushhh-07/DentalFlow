@@ -4,6 +4,15 @@ import { fileURLToPath } from "node:url";
 const runsUrl =
   "https://api.github.com/repos/piuushhh-07/DentalFlow/actions/workflows/production-health-monitor.yml/runs?event=schedule&branch=master&per_page=10";
 
+// GitHub supplies UTC timestamps. Date.parse alone can roll invalid dates forward.
+function scheduledTime(value) {
+  if (typeof value !== "string") return NaN;
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return NaN;
+  const iso = new Date(time).toISOString();
+  return value === iso || value === iso.replace(".000Z", "Z") ? time : NaN;
+}
+
 export function describeMonitorCadence(runs, now = Date.now()) {
   if (!Array.isArray(runs) || !Number.isFinite(now)) {
     return { status: "unavailable", reason: "invalid_inventory" };
@@ -20,7 +29,7 @@ export function describeMonitorCadence(runs, now = Date.now()) {
   }
   const scheduled = runs
     .filter((run) => run?.event === "schedule" && run.head_branch === "master")
-    .map((run) => ({ run, createdAt: Date.parse(run.created_at) }));
+    .map((run) => ({ run, createdAt: scheduledTime(run.created_at) }));
   if (
     scheduled.some(
       ({ createdAt }) => !Number.isFinite(createdAt) || createdAt > now,
@@ -64,7 +73,14 @@ export function describeMonitorCadence(runs, now = Date.now()) {
   if (now - latest.createdAt > 60 * 60_000) {
     return { status: "stale", reason: "completed_run_too_old" };
   }
-  return latest.run.conclusion === "success"
+  // Tied timestamps give no evidence that the success followed the failure.
+  const latestFailed = scheduled.some(
+    ({ run, createdAt }) =>
+      createdAt === latest.createdAt &&
+      run.status === "completed" &&
+      run.conclusion !== "success",
+  );
+  return !latestFailed
     ? { status: "healthy", reason: "recent_success" }
     : { status: "failed", reason: "recent_run_unsuccessful" };
 }
