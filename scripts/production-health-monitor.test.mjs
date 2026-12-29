@@ -520,6 +520,51 @@ test("monitor cadence reports fixed diagnostic reasons without private run data"
   ]);
 });
 
+test("a simultaneous failed run cannot be hidden by inventory order", () => {
+  const now = Date.parse("2026-03-01T10:00:00Z");
+  const success = {
+    event: "schedule",
+    head_branch: "master",
+    status: "completed",
+    conclusion: "success",
+    created_at: "2026-03-01T09:30:00Z",
+  };
+  const failed = { ...success, conclusion: "failure" };
+  for (const runs of [
+    [success, failed],
+    [failed, success],
+  ]) {
+    assert.equal(evaluateMonitorCadence(runs, now), "failed");
+  }
+  assert.equal(evaluateMonitorCadence([success, success], now), "healthy");
+  const later = { ...success, created_at: "2026-03-01T09:31:00Z" };
+  assert.equal(
+    evaluateMonitorCadence([success, failed, later], now),
+    "healthy",
+  );
+});
+
+test("invalid scheduled timestamps cannot be normalized to recent successes", () => {
+  const now = Date.parse("2026-03-01T10:00:00Z");
+  for (const created_at of [
+    "2026-02-29T09:30:00Z",
+    "2026-03-01T09:30:00",
+    ["2026-03-01T09:30:00Z"],
+  ]) {
+    const run = {
+      event: "schedule",
+      head_branch: "master",
+      status: "completed",
+      conclusion: "success",
+      created_at,
+    };
+    assert.deepEqual(describeMonitorCadence([run], now), {
+      status: "unavailable",
+      reason: "invalid_timestamp",
+    });
+  }
+});
+
 test("malformed cadence inventory cannot hide behind a successful run", () => {
   const now = Date.parse("2026-12-17T10:00:00Z");
   const success = {
